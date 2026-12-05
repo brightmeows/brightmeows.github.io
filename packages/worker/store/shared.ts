@@ -252,11 +252,21 @@ export async function listSharedTrash(env: Env): Promise<SharedTrashRow[]> {
   return results.map(toTrashRow);
 }
 
-/** 清理超过保留期的回收站行（释放 id；R2 对象由管线的过期清理负责）。 */
-export async function purgeExpiredSharedTrash(env: Env, cutoffIso: string): Promise<void> {
-  await env.MIRROR_DB.prepare("DELETE FROM shared_trash WHERE removed_at < ?")
+/**
+ * 清理超过保留期的回收站行，返回被清理的 id（释放 id）。R2 内容对象正常路径
+ * 已随删除搬入 trash/ 由管线的过期清理负责；对象搬移失败残留的 shared/<id>/
+ * 由调用方按返回值兜底删除。
+ */
+export async function purgeExpiredSharedTrash(
+  env: Env,
+  cutoffIso: string
+): Promise<string[]> {
+  const { results } = await env.MIRROR_DB.prepare(
+    "DELETE FROM shared_trash WHERE removed_at < ? RETURNING id"
+  )
     .bind(cutoffIso)
-    .run();
+    .all<{ id: string }>();
+  return results.map((row) => row.id);
 }
 
 /** 按 id 读回收站记录。 */
