@@ -12,7 +12,7 @@ import { MIGRATION_STEPS } from "../packages/worker/schema-sql.ts";
 
 import { RESTORE_TABLES } from "./restore-user-layer.ts";
 
-/** 从建表语句里取列名：按括号深度截取表体，去掉 CHECK 与主键约束后再分行。 */
+/** 从建表语句与 ALTER 语句里取列名：按括号深度截取表体，去约束后分行。 */
 function columnsOf(ddl: string, table: string): string[] | null {
   const marker = `CREATE TABLE IF NOT EXISTS ${table} (`;
   const start = ddl.indexOf(marker);
@@ -29,11 +29,20 @@ function columnsOf(ddl: string, table: string): string[] | null {
     index += 1;
   }
   const body = ddl.slice(begin, index - 1);
-  return body
+  const columns = body
     .replace(/\([^()]*\)/gu, " ")
     .split(",")
     .map((part) => part.trim().split(/\s+/u)[0] ?? "")
     .filter((name) => name !== "" && name.toUpperCase() !== "PRIMARY");
+  // 升级步骤里的 ALTER TABLE ADD COLUMN 也算列（schema v4 起给既有表加列）
+  for (const match of ddl.matchAll(/ALTER TABLE (\w+) ADD COLUMN (\w+)/gu)) {
+    const alterTable = match[1];
+    const alterColumn = match[2];
+    if (alterTable === table && alterColumn !== undefined && !columns.includes(alterColumn)) {
+      columns.push(alterColumn);
+    }
+  }
+  return columns;
 }
 
 describe("恢复脚本与 schema 的列一致性", () => {

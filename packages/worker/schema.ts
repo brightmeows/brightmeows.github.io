@@ -29,10 +29,13 @@ export async function upgradeSchema(db: D1Database): Promise<void> {
     if (!(version in MIGRATION_STEPS)) {
       throw new Error(`缺少 schema 升级步骤：版本 ${version}`);
     }
-    // 整批原子执行：任一条失败即回滚，不会留下半个 schema
-    await db.batch(step.map((statement) => db.prepare(statement)));
     version += 1;
-    await db.prepare("INSERT INTO schema_version (version) VALUES (?)").bind(version).run();
+    // 步骤与版本记录同批原子执行：任一条失败整体回滚、版本号不前移，重跑
+    // 从当前版本重新开始（v4 起含非幂等的 ALTER TABLE，靠原子性替代重跑容忍）
+    await db.batch([
+      ...step.map((statement) => db.prepare(statement)),
+      db.prepare("INSERT INTO schema_version (version) VALUES (?)").bind(version),
+    ]);
   }
 }
 

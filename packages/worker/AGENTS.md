@@ -206,7 +206,7 @@ CI 的 `CLOUDFLARE_API_TOKEN` 必须在 **Manage Account → Account API Tokens*
 
 - 首个请求前经 `ensureSchemaOnce` 初始化（isolate 内只跑一次，失败可重试）。
 - 这样 CI 的部署流程不需要 D1 权限，本地 `wrangler dev` 也能零配置建库；代价是加列要自己写升级步骤（追加到 `MIGRATION_STEPS` 并递增 `SCHEMA_VERSION`）。
-- 当前 schema 版本见 `SCHEMA_VERSION`；最新一步建 `shared_tables`/`shared_alias`/`shared_trash` 并给 `audit` 加 `count` 列。`ALTER TABLE` 在版本步骤里安全，整批原子、失败回滚后可重跑。
+- 当前 schema 版本见 `SCHEMA_VERSION`；v3 建 `shared_tables`/`shared_alias`/`shared_trash` 并给 `audit` 加 `count` 列，v4 给 `shared_trash` 加 `updated_at` 列（恢复行沿用删除前的更新时间）。升级步骤与版本号 INSERT 同批原子，语句已应用则版本必已记录。
 
 - **D1 数据库需人工创建一次**：`wrangler d1 create brightmeows-user --location apac` 生成 `database_id` 并写进 `wrangler.jsonc`；Worker 无法自建库（binding 是部署期配置）。
 

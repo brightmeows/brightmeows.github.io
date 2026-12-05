@@ -41,6 +41,8 @@ export interface SharedTrashRow {
   entries: number;
   removed_at: string;
   trash_prefix: string;
+  /** 删除前的更新时间；v4 前删除的存量行为空串，恢复时回退 removed_at。 */
+  updated_at: string;
 }
 
 function toSharedRow(row: Record<string, unknown>): SharedRow {
@@ -66,6 +68,7 @@ function toTrashRow(row: Record<string, unknown>): SharedTrashRow {
     entries: typeof row.entries === "number" ? row.entries : 0,
     removed_at: text(row.removed_at),
     trash_prefix: text(row.trash_prefix),
+    updated_at: text(row.updated_at),
   };
 }
 
@@ -277,7 +280,7 @@ export async function moveSharedRowToTrash(
   await env.MIRROR_DB.batch([
     env.MIRROR_DB.prepare("DELETE FROM shared_tables WHERE id = ?").bind(row.id),
     env.MIRROR_DB.prepare(
-      "INSERT INTO shared_trash (id, author, role, name, symbol, created_at, entries, removed_at, trash_prefix) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+      "INSERT INTO shared_trash (id, author, role, name, symbol, created_at, entries, removed_at, trash_prefix, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
     ).bind(
       row.id,
       row.author,
@@ -287,7 +290,8 @@ export async function moveSharedRowToTrash(
       row.created_at,
       row.entries,
       removedAt,
-      trashPrefix
+      trashPrefix,
+      row.updated_at
     ),
   ]);
   return trashPrefix;
@@ -310,7 +314,7 @@ export async function restoreSharedRow(
       trash.name,
       trash.symbol,
       trash.created_at,
-      trash.removed_at,
+      trash.updated_at !== "" ? trash.updated_at : trash.removed_at,
       trash.entries
     ),
   ]);
