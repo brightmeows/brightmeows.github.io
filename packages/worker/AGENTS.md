@@ -192,7 +192,9 @@ CI 的 `CLOUDFLARE_API_TOKEN` 必须在 **Manage Account → Account API Tokens*
 
 `wrangler.jsonc` 的 `triggers.crons`（`30 18 * * *`，UTC）触发 Worker 的 `scheduled`。
 
-- 备份把镜像用户层六类索引、共享表三表元数据（`shared_tables`/`shared_alias`/`shared_trash` 原始行，读取失败宁可不写快照也不留缺段）与最近一段审计导出成 `backup/user-layer-<日期>.json`，保留 `BACKUP_RETENTION` 份（`packages/worker/backup.ts`）。
+- 备份把镜像用户层六类索引、共享表三表元数据（`shared_tables`/`shared_alias`/`shared_trash`
+  原始行，读取失败宁可不写快照也不留缺段）与最近一段审计导出成 `backup/user-layer-<日期>.json`，
+  保留 `BACKUP_RETENTION` 份（`packages/worker/backup.ts`）。
 - D1 免费版的 Time Travel 只回溯 7 天，这份快照是更长期的退路。
 - 恢复流程：从 R2 取快照、`node scripts/restore-user-layer.ts --file=<快照> --out=restore.sql`、review SQL、`wrangler d1 execute brightmeows-user --remote --file=restore.sql`；快照里的审计段只作存档，恢复脚本不导入。
 - 恢复脚本的列名与 `packages/worker/schema.ts` 建表语句的一致性由 `scripts/restore-user-layer.test.ts` 机械校验。
