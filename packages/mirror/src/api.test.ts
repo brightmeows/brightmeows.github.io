@@ -306,6 +306,15 @@ describe("narrowAdminOverview", () => {
     expect(narrowAdminOverview([])).toBeNull();
   });
 
+  it("audit 收下 recheck 动作（清单缺席曾让该类审计行静默丢失）", () => {
+    const result = narrowAdminOverview({
+      audit: [{ at: "t", actor: "a", role: "admin", action: "recheck", url: "u" }],
+    });
+    expect(result!.audit).toEqual([
+      { at: "t", actor: "a", role: "admin", action: "recheck", url: "u" },
+    ]);
+  });
+
   it("字段级兑底：counts 缺失回落 0，数组缺失回落空", () => {
     expect(narrowAdminOverview({})).toEqual({
       counts: { authorized: 0, disabled: 0, replace: 0, meta: 0, added: 0, removed: 0, trash: 0 },

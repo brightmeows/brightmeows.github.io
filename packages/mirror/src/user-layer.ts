@@ -108,28 +108,37 @@ export interface StatusEntry {
   updated_at: string;
 }
 
+/**
+ * 审计动作清单：单一来源，`AuditEntry["action"]` 由它派生。新增动作先进
+ * 这里再写写入侧，读取侧（mirror/api 窄化与 worker store 解析）共用同一份，
+ * 手抄清单漏项即类型错误（recheck 曾在两份手抄清单同时缺席，审计行写入
+ * 成功却在所有读取路径静默丢失）。
+ */
+export const AUDIT_ACTIONS = [
+  "add",
+  "remove",
+  "restore",
+  "authorize",
+  "deauthorize",
+  "disable",
+  "enable",
+  "replace",
+  "meta",
+  "recheck",
+  "migrate",
+  "shared_create",
+  "shared_save",
+  "shared_rename",
+  "shared_remove",
+  "shared_restore",
+] as const;
+
 /** 审计记录。 */
 export interface AuditEntry {
   at: string;
   actor: string;
   role: UserRole;
-  action:
-    | "add"
-    | "remove"
-    | "restore"
-    | "authorize"
-    | "deauthorize"
-    | "disable"
-    | "enable"
-    | "replace"
-    | "meta"
-    | "recheck"
-    | "migrate"
-    | "shared_create"
-    | "shared_save"
-    | "shared_rename"
-    | "shared_remove"
-    | "shared_restore";
+  action: (typeof AUDIT_ACTIONS)[number];
   url?: string | undefined;
   dir_name?: string | undefined;
   detail?: string | undefined;
