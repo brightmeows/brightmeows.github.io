@@ -26,11 +26,36 @@ function backupKey(now: Date): string {
   return `${BACKUP_PREFIX}user-layer-${now.toISOString().slice(0, 10)}.json`;
 }
 
-/** 快照内容：用户层记录加最近审计（审计只作存档，恢复脚本不导入它）。 */
+/** 共享表元数据三表的原始行（D1 行原样入快照，列名与 schema 一致）。 */
+export interface SharedLayerBackup {
+  tables: Record<string, unknown>[];
+  aliases: Record<string, unknown>[];
+  trash: Record<string, unknown>[];
+}
+
+/** 快照内容：用户层记录、共享表元数据与最近审计（审计只作存档，恢复脚本不导入它）。 */
 export interface UserLayerBackup {
   exported_at: string;
   layer: unknown;
+  /** 共享表段（含此段的快照格式为第二版）；旧快照缺省，恢复脚本按空处理。 */
+  shared: SharedLayerBackup;
   audit: unknown[];
+}
+
+/**
+ * 读取共享表三表的原始行。备份语境下读取失败直接抛出：镜像用户层走
+ * loadUserLayer 的“读不到按空”降级是清单可用性取舍，备份恰恰相反——
+ * 宁可本轮不写快照（明天 cron 重试），不留一份缺段的快照冒充完整。
+ */
+async function loadSharedRows(env: Env): Promise<SharedLayerBackup> {
+  const [tables, aliases, trash] = await Promise.all([
+    env.MIRROR_DB.prepare("SELECT * FROM shared_tables ORDER BY id").all<Record<string, unknown>>(),
+    env.MIRROR_DB.prepare("SELECT * FROM shared_alias ORDER BY alias").all<
+      Record<string, unknown>
+    >(),
+    env.MIRROR_DB.prepare("SELECT * FROM shared_trash ORDER BY id").all<Record<string, unknown>>(),
+  ]);
+  return { tables: tables.results, aliases: aliases.results, trash: trash.results };
 }
 
 /** 导出用户层快照并清理超出保留份数的旧快照。 */
@@ -38,9 +63,13 @@ export async function backupUserLayer(
   env: Env,
   now: Date
 ): Promise<{ key: string; pruned: string[] }> {
-  const [layer, audit] = await Promise.all([loadUserLayer(env), listAudit(env, 500)]);
+  const [layer, shared, audit] = await Promise.all([
+    loadUserLayer(env),
+    loadSharedRows(env),
+    listAudit(env, 500),
+  ]);
   const key = backupKey(now);
-  const snapshot: UserLayerBackup = { exported_at: now.toISOString(), layer, audit };
+  const snapshot: UserLayerBackup = { exported_at: now.toISOString(), layer, shared, audit };
   await env.MIRROR_BUCKET.put(key, serializeUserRecord(snapshot));
 
   const listed = await env.MIRROR_BUCKET.list({ prefix: BACKUP_PREFIX });

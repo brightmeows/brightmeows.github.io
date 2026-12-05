@@ -39,6 +39,20 @@ export const RESTORE_TABLES: Record<string, readonly string[]> = {
   replace_rules: ["from_url", "to_url", "author", "updated_at"],
   authorized: ["url", "dir_name", "author", "authorized_at"],
   meta_overrides: ["url", "name", "symbol", "tag1", "tag2", "tag_order", "updated_at"],
+  shared_alias: ["alias", "target", "created_at"],
+  shared_tables: ["id", "author", "role", "name", "symbol", "created_at", "updated_at", "entries"],
+  shared_trash: [
+    "id",
+    "author",
+    "role",
+    "name",
+    "symbol",
+    "created_at",
+    "entries",
+    "removed_at",
+    "trash_prefix",
+    "updated_at",
+  ],
 };
 
 /** 快照里的 user-layer 段；键与 UserLayer 的字段一致。 */
@@ -62,6 +76,48 @@ function parseLayer(value: unknown): UserLayer {
     authorized: list("authorized", parseAuthorizedEntry),
     meta: list("meta", parseMetaEntry),
   };
+}
+
+/** 快照里的共享表段（含此段的快照为第二版格式）；旧快照缺省按空处理。 */
+interface SharedSnapshot {
+  /** 快照是否携带共享表段；false 时恢复 SQL 只留说明注释。 */
+  present: boolean;
+  tables: Record<string, unknown>[];
+  aliases: Record<string, unknown>[];
+  trash: Record<string, unknown>[];
+}
+
+/** 解析共享表段：原始 D1 行，只验对象形状，列值交给列清单直取。 */
+function parseSharedLayer(value: unknown): SharedSnapshot {
+  if (value === undefined || value === null) {
+    return { present: false, tables: [], aliases: [], trash: [] };
+  }
+  if (!isRecord(value)) {
+    throw new Error("快照的 shared 段不是对象");
+  }
+  const readRows = (name: string): Record<string, unknown>[] => {
+    const raw = value[name];
+    if (raw === undefined || raw === null) return [];
+    if (!Array.isArray(raw)) throw new Error(`快照的 shared.${name} 不是数组`);
+    return raw.map((item, index): Record<string, unknown> => {
+      if (!isRecord(item)) throw new Error(`快照的 shared.${name}[${index}] 不是对象`);
+      return item;
+    });
+  };
+  return {
+    present: true,
+    tables: readRows("tables"),
+    aliases: readRows("aliases"),
+    trash: readRows("trash"),
+  };
+}
+
+/** 共享表段的行选取：快照是原始 D1 行，列名与 schema 一致。 */
+function sharedRowsForTable(table: string, shared: SharedSnapshot): Record<string, unknown>[] {
+  if (table === "shared_tables") return shared.tables;
+  if (table === "shared_alias") return shared.aliases;
+  if (table === "shared_trash") return shared.trash;
+  return [];
 }
 
 /** 把用户层映射为各表的行（键为列名）。 */
@@ -108,20 +164,30 @@ function sqlLiteral(value: unknown): string {
 }
 
 /** 生成恢复 SQL：逐行 INSERT OR REPLACE，重复执行结果一致。 */
-export function buildRestoreSql(layer: UserLayer): string {
+export function buildRestoreSql(layer: UserLayer, shared: SharedSnapshot): string {
   const statements = [
     "-- 用户层恢复：由备份快照生成，幂等（INSERT OR REPLACE）",
     `-- 生成时间：${new Date().toISOString()}`,
   ];
   let total = 0;
   for (const [table, columns] of Object.entries(RESTORE_TABLES)) {
-    for (const row of rowsForTable(table, layer)) {
+    const rows = table.startsWith("shared_")
+      ? shared.present
+        ? sharedRowsForTable(table, shared)
+        : []
+      : rowsForTable(table, layer);
+    for (const row of rows) {
       const values = columns.map((column) => sqlLiteral(row[column]));
       statements.push(
         `INSERT OR REPLACE INTO ${table} (${columns.join(", ")}) VALUES (${values.join(", ")});`
       );
       total += 1;
     }
+  }
+  if (!shared.present) {
+    statements.push(
+      "-- 快照未含共享表段（旧版快照格式），shared_tables/shared_alias/shared_trash 未恢复"
+    );
   }
   statements.push(`-- 共 ${total} 行`);
   return `${statements.join("\n")}\n`;
@@ -152,7 +218,8 @@ function main(argv: string[]): void {
     throw new Error("快照内容不是对象");
   }
   const layer = parseLayer(raw.layer);
-  const sql = buildRestoreSql(layer);
+  const shared = parseSharedLayer(raw.shared);
+  const sql = buildRestoreSql(layer, shared);
   if (out === undefined) {
     process.stdout.write(sql);
   } else {
