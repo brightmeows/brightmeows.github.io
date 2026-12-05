@@ -46,7 +46,11 @@ export async function movePrefixToTrash(
         continue;
       }
       const relative = object.key.slice(source.length);
-      await env.MIRROR_BUCKET.put(`${trashPrefix}/${relative}`, await body.arrayBuffer());
+      // 搬移保留原对象的 contentType 等元数据；裸 put 会让恢复后的对象类型降级
+      const bytes = await body.arrayBuffer();
+      await env.MIRROR_BUCKET.put(`${trashPrefix}/${relative}`, bytes, {
+        httpMetadata: body.httpMetadata,
+      });
       await env.MIRROR_BUCKET.delete(object.key);
     }
     cursor = listed.truncated ? listed.cursor : undefined;
@@ -75,7 +79,10 @@ export async function restorePrefixFromTrash(
         continue;
       }
       const relative = object.key.slice(prefix.length);
-      await env.MIRROR_BUCKET.put(`${target}${relative}`, await body.arrayBuffer());
+      const bytes = await body.arrayBuffer();
+      await env.MIRROR_BUCKET.put(`${target}${relative}`, bytes, {
+        httpMetadata: body.httpMetadata,
+      });
       await env.MIRROR_BUCKET.delete(object.key);
       restored += 1;
     }
