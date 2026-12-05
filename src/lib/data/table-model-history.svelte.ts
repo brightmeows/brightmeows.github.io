@@ -93,6 +93,9 @@ export function createHistoryLifecycle(deps: HistoryLifecycleDeps) {
   }
 
   // ---- 脏标记（基线比较派生：undo 回基线即恢复“与线上一致”语义） ----
+  // entries 的比较是引用相等：依赖“条目数组所有写入都整体换引用”的不变量
+  // （map/spread/removeIndices/moveItem，无原地元素改写；已核对全部写入口）。
+  // 引入原地改写路径时必须同步改这里，否则脏标记与草稿自动落盘会静默失效。
   const isDirty = $derived.by(() => {
     const base = baseline;
     if (base === null) return deps.baselineAbsentDirty();

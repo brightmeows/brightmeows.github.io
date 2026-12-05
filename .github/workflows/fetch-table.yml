@@ -15,7 +15,7 @@ on:
         required: true
         type: string
       requestId:
-        description: "添加请求 id（关联 user/status/<id>.json）"
+        description: "添加请求 id（关联 D1 抓取状态，前端经 /api/tables/status/<id> 轮询）"
         required: true
         type: string
       author:
