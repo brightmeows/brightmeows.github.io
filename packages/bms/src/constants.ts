@@ -1,10 +1,13 @@
 /** 约束值 → 显示文案 */
 const CONSTRAINT_LABELS: Record<string, string> = {
+  grade: "段位認定",
   grade_random: "RANDOM 許可",
   grade_mirror: "MIRROR 許可",
   no_speed: "HI-SPEED 禁止",
   no_good: "GOOD 无效",
   no_great: "GREAT 无效",
+  cn: "CN 谱面",
+  hcn: "HCN 谱面",
   ln: "LN 譜面",
   gauge_lr2: "LR2 段位槽",
   gauge_5k: "5K 段位槽",
