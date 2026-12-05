@@ -20,6 +20,7 @@ import {
 import { OAUTH_CALLBACK_PATH, OAUTH_STATE_COOKIE, PREVIEW_USER_AGENT, type Env } from "../env.ts";
 import { isRecord } from "../guards.ts";
 import { json } from "../http.ts";
+import { detectLocale, pageText } from "../i18n.ts";
 import { readOperationCount } from "../store/quota.ts";
 
 /** GET /api/me：当前登录态与今日剩余配额（未登录返回 null login）。 */
@@ -186,6 +187,7 @@ export async function handleCallback(
   url: URL,
   now: Date
 ): Promise<Response> {
+  const locale = detectLocale(request);
   if (isInstallCallback(url)) {
     return installationNotice(url);
   }
@@ -193,11 +195,11 @@ export async function handleCallback(
   const statePayload = decodeStatePayload(cookies.get(OAUTH_STATE_COOKIE) ?? "");
   const returnedState = url.searchParams.get("state");
   if (statePayload === null || returnedState === null || statePayload.state !== returnedState) {
-    return oauthError("state 校验失败，请重新登录。");
+    return oauthError(pageText(locale, "oauth_state_mismatch"));
   }
   const code = url.searchParams.get("code");
   if (code === null || code === "") {
-    return oauthError("缺少 code 参数。");
+    return oauthError(pageText(locale, "oauth_code_missing"));
   }
 
   const tokenResponse = await fetch("https://github.com/login/oauth/access_token", {
@@ -214,13 +216,15 @@ export async function handleCallback(
     }),
   });
   if (!tokenResponse.ok) {
-    return oauthError(`换取访问令牌失败（HTTP ${tokenResponse.status}）。`);
+    return oauthError(
+      pageText(locale, "oauth_token_failed", { status: String(tokenResponse.status) })
+    );
   }
   const oauthRaw: unknown = await tokenResponse.json();
   const oauthBody = isRecord(oauthRaw) ? oauthRaw : {};
   const accessToken = typeof oauthBody.access_token === "string" ? oauthBody.access_token : "";
   if (accessToken === "") {
-    return oauthError("换取访问令牌失败。");
+    return oauthError(pageText(locale, "oauth_token_missing"));
   }
 
   const userResponse = await fetch("https://api.github.com/user", {
@@ -231,13 +235,15 @@ export async function handleCallback(
     },
   });
   if (!userResponse.ok) {
-    return oauthError(`读取 GitHub 用户信息失败（HTTP ${userResponse.status}）。`);
+    return oauthError(
+      pageText(locale, "oauth_user_failed", { status: String(userResponse.status) })
+    );
   }
   const userRaw: unknown = await userResponse.json();
   const user = isRecord(userRaw) ? userRaw : {};
   const login = typeof user.login === "string" ? user.login : "";
   if (login === "") {
-    return oauthError("GitHub 账号缺少 login 字段。");
+    return oauthError(pageText(locale, "oauth_login_missing"));
   }
 
   let token: string;
@@ -245,7 +251,7 @@ export async function handleCallback(
     token = await createSessionToken(env, login, now);
   } catch {
     // 登录流程只有在 SESSION_SECRET 未配置时才会走到这里
-    return oauthError("服务端会话密钥未配置，请联系站长。");
+    return oauthError(pageText(locale, "oauth_session_secret"));
   }
   const landing = statePayload.returnTo ?? MIRROR_LIST_PATH;
   const headers = new Headers({
