@@ -26,6 +26,7 @@ import { failure, json, readJsonBody } from "../http.ts";
 import { invalidateMergedManifest, loadMergedManifest } from "../manifest.ts";
 import { writeAudit } from "../store/audit.ts";
 import { readFetchStatus, writeFetchStatus } from "../store/fetch-status.ts";
+import { refundOperation } from "../store/quota.ts";
 import { moveTableToTrash, restoreTableFromTrash } from "../store/trash.ts";
 import {
   deleteAddedById,
@@ -148,6 +149,8 @@ export async function handleAdd(request: Request, env: Env, now: Date): Promise<
       author: session.login,
     });
   } catch {
+    // 触发失败是服务端故障：回补这次扣减的配额（“失败请求不扣量”覆盖到派发）
+    await refundOperation(env, session.login, now);
     await writeFetchStatus(env, {
       ...pending,
       state: "failed",

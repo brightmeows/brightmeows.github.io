@@ -471,6 +471,7 @@ export async function handleSharedCheckId(
 export async function handleSharedRemoved(
   request: Request,
   env: Env,
+  ctx: ExecutionContext,
   now: Date
 ): Promise<Response> {
   const session = await getSession(env, request, now);
@@ -478,7 +479,21 @@ export async function handleSharedRemoved(
     return failure(401, "Log in with GitHub first", { code: API_ERROR_CODES.loginRequired });
   }
   const cutoffIso = trashCutoffIso(now);
-  await purgeExpiredSharedTrash(env, cutoffIso);
+  const purgedIds = await purgeExpiredSharedTrash(env, cutoffIso);
+  if (purgedIds.length > 0) {
+    // 过期行释放 id 时兜底清残留对象：正常路径内容已随删除搬入 trash/（此处
+    // 是空前缀 no-op），搬移失败残留的 shared/<id>/ 在这里删；挂 waitUntil
+    // 不占响应路径，失败只记日志
+    ctx.waitUntil(
+      Promise.allSettled(
+        purgedIds.map((id) =>
+          deleteSharedObjects(env, id).catch((error: unknown) => {
+            console.warn(`共享表回收站过期清理：删除残留对象失败 ${id}`, error);
+          })
+        )
+      )
+    );
+  }
   const entries = (await listSharedTrash(env))
     .filter((item) => session.role === "admin" || item.author === session.login)
     .filter((item) => item.removed_at >= cutoffIso)

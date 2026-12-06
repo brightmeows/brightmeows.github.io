@@ -67,13 +67,15 @@ export function resolveCourses(courseRaw: unknown, charts: ChartData[]): Resolve
   // 构建 hash→chart 索引
   const chartByHash = new Map<string, ChartData>();
   for (const chart of charts) {
-    if (chart.md5) chartByHash.set(chart.md5, chart);
-    if (chart.sha256) chartByHash.set(chart.sha256, chart);
+    // 哈希归一小写（与编辑器 normalizeHash、hash-list 应用同一口径）：
+    // 段位引用大写十六进制时原样键会解析不到条目
+    if (chart.md5) chartByHash.set(chart.md5.trim().toLowerCase(), chart);
+    if (chart.sha256) chartByHash.set(chart.sha256.trim().toLowerCase(), chart);
   }
 
   // 将单个 md5/sha256 解析为 CourseChartInfo
   function resolveHash(hash: string): CourseChartInfo {
-    const chart = chartByHash.get(hash);
+    const chart = chartByHash.get(hash.trim().toLowerCase());
     if (chart) {
       return {
         md5: chart.md5,
@@ -103,7 +105,7 @@ export function resolveCourses(courseRaw: unknown, charts: ChartData[]): Resolve
           const md5 = typeof obj.md5 === "string" ? obj.md5 : undefined;
           const sha256 = typeof obj.sha256 === "string" ? obj.sha256 : undefined;
           if (md5 || sha256) {
-            const chart = chartByHash.get(md5 ?? sha256!);
+            const chart = chartByHash.get((md5 ?? sha256!).trim().toLowerCase());
             if (chart) {
               result.push({
                 md5: chart.md5,

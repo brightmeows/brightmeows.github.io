@@ -328,7 +328,7 @@ export default {
 
     // 写接口与登录回调：方法校验与鉴权都在 api.ts 内部完成
     if (path === "/api" || path.startsWith("/api/")) {
-      return handleApi(request, env, url);
+      return handleApi(request, env, url, ctx);
     }
 
     if (request.method !== "GET" && request.method !== "HEAD") {

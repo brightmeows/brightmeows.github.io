@@ -19,6 +19,7 @@
  */
 
 import { isRecord } from "./types.ts";
+import { AUDIT_ACTIONS } from "./user-layer.ts";
 import type {
   AddedEntry,
   AuditEntry,
@@ -440,24 +441,6 @@ function narrowRemovedEntry(item: Record<string, unknown>): RemovedEntry | null 
     trash_prefix: trashPrefix,
   };
 }
-
-const AUDIT_ACTIONS: readonly AuditEntry["action"][] = [
-  "add",
-  "remove",
-  "restore",
-  "authorize",
-  "deauthorize",
-  "disable",
-  "enable",
-  "replace",
-  "meta",
-  "migrate",
-  "shared_create",
-  "shared_save",
-  "shared_rename",
-  "shared_remove",
-  "shared_restore",
-];
 
 function isAuditAction(value: string): value is AuditEntry["action"] {
   return AUDIT_ACTIONS.some((action) => action === value);

@@ -82,6 +82,19 @@ describe("resolveCourses", () => {
     expect(chartB).toMatchObject({ title: "B", resolved: true });
   });
 
+  it("段位哈希大写也能解析到条目（匹配归一小写，展示保留原值）", () => {
+    const upperMd5 = "a".repeat(32).toUpperCase();
+    const upperSha256 = "b".repeat(64).toUpperCase();
+    const result = resolveCourses(
+      [{ name: "c", md5: [upperMd5], charts: [{ md5: upperSha256 }] }],
+      charts
+    );
+    // 合并顺序 charts → md5 → sha256：charts 项在前，md5 清单项在后
+    const [byChart, byList] = result[0]![0]!.charts;
+    expect(byChart).toMatchObject({ title: "B", resolved: true });
+    expect(byList).toMatchObject({ title: "A", resolved: true });
+  });
+
   it("hash 未命中时按长度归入 md5 或 sha256 且 resolved=false", () => {
     const unknownMd5 = "c".repeat(32);
     const unknownSha256 = "d".repeat(64);

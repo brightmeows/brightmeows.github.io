@@ -161,7 +161,10 @@ CI 的 `CLOUDFLARE_API_TOKEN` 必须在 **Manage Account → Account API Tokens*
 端点：`create`/`save`/`rename`/`delete`/`restore`（POST，Origin 白名单 + 登录）与 `check-id`/`removed`（GET，需登录）。
 
 - **刻意不调 `consumeOperation`**：镜像的每日配额（`DAILY_OPERATION_LIMIT`）不适用于共享表，因为整包保存是高频动作。
-- 替代防线是每人持有上限（`shared_tables` 行数，上限见 `SHARED_MAX_TABLES_PER_USER`，含 admin；回收站行在 `shared_trash` 不占名额，`TRASH_RETENTION_DAYS` 后经 `purgeExpiredSharedTrash` 清理释放）、保存类审计折叠（见下）与 admin 删除权（可删不可编辑他人内容，权限判定在处理层，前端仅显隐）。
+- 替代防线是每人持有上限（`shared_tables` 行数，上限见 `SHARED_MAX_TABLES_PER_USER`，含 admin；回收站行在
+  `shared_trash` 不占名额，`TRASH_RETENTION_DAYS` 后经 `purgeExpiredSharedTrash` 清理释放，清理时兜底删除搬移
+  失败残留的 `shared/<id>/` 对象）、保存类审计折叠（见下）与 admin 删除权（可删不可编辑他人内容，权限判定在处理层，
+  前端仅显隐）。
 - `check-id` 同时返回 `wasAliased`（曾被分发的旧 id，认领时前端弹知情确认）。
 
 - **创建与改 id 的失败形态是刻意选的**：创建按“D1 占位先行”：`shared_tables` 主键 INSERT（与撤销旧别名同批原子，冲突即 409 且别名不被误删）成功后才写 R2，R2 失败回滚删行：宁可留“可查询、可再次创建覆盖的空壳行”，不留“占着 id 的孤儿对象”。
@@ -192,7 +195,9 @@ CI 的 `CLOUDFLARE_API_TOKEN` 必须在 **Manage Account → Account API Tokens*
 
 `wrangler.jsonc` 的 `triggers.crons`（`30 18 * * *`，UTC）触发 Worker 的 `scheduled`。
 
-- 备份把用户层与最近一段审计导出成 `backup/user-layer-<日期>.json`，保留 `BACKUP_RETENTION` 份（`packages/worker/backup.ts`）。
+- 备份把镜像用户层六类索引、共享表三表元数据（`shared_tables`/`shared_alias`/`shared_trash`
+  原始行，读取失败宁可不写快照也不留缺段）与最近一段审计导出成 `backup/user-layer-<日期>.json`，
+  保留 `BACKUP_RETENTION` 份（`packages/worker/backup.ts`）。
 - D1 免费版的 Time Travel 只回溯 7 天，这份快照是更长期的退路。
 - 恢复流程：从 R2 取快照、`node scripts/restore-user-layer.ts --file=<快照> --out=restore.sql`、review SQL、`wrangler d1 execute brightmeows-user --remote --file=restore.sql`；快照里的审计段只作存档，恢复脚本不导入。
 - 恢复脚本的列名与 `packages/worker/schema.ts` 建表语句的一致性由 `scripts/restore-user-layer.test.ts` 机械校验。
@@ -206,7 +211,7 @@ CI 的 `CLOUDFLARE_API_TOKEN` 必须在 **Manage Account → Account API Tokens*
 
 - 首个请求前经 `ensureSchemaOnce` 初始化（isolate 内只跑一次，失败可重试）。
 - 这样 CI 的部署流程不需要 D1 权限，本地 `wrangler dev` 也能零配置建库；代价是加列要自己写升级步骤（追加到 `MIGRATION_STEPS` 并递增 `SCHEMA_VERSION`）。
-- 当前 schema 版本见 `SCHEMA_VERSION`；最新一步建 `shared_tables`/`shared_alias`/`shared_trash` 并给 `audit` 加 `count` 列。`ALTER TABLE` 在版本步骤里安全，整批原子、失败回滚后可重跑。
+- 当前 schema 版本见 `SCHEMA_VERSION`；v3 建 `shared_tables`/`shared_alias`/`shared_trash` 并给 `audit` 加 `count` 列，v4 给 `shared_trash` 加 `updated_at` 列（恢复行沿用删除前的更新时间）。升级步骤与版本号 INSERT 同批原子，语句已应用则版本必已记录。
 
 - **D1 数据库需人工创建一次**：`wrangler d1 create brightmeows-user --location apac` 生成 `database_id` 并写进 `wrangler.jsonc`；Worker 无法自建库（binding 是部署期配置）。
 

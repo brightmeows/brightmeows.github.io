@@ -2,30 +2,11 @@
  * 审计行：每次操作一行（折叠写按“表×日”并量，共享表保存类控量用）。
  */
 
-import type { AuditEntry } from "@brightmeows/mirror/user-layer";
+import { AUDIT_ACTIONS, type AuditEntry } from "@brightmeows/mirror/user-layer";
 
 import type { Env } from "../env.ts";
 
 import { optionalText, text, toRole } from "./rows.ts";
-
-/** 审计动作字面量表（与 AuditEntry["action"] 联合同源，由 satisfies 锁定）。 */
-const AUDIT_ACTIONS = [
-  "add",
-  "remove",
-  "restore",
-  "authorize",
-  "deauthorize",
-  "disable",
-  "enable",
-  "replace",
-  "meta",
-  "migrate",
-  "shared_create",
-  "shared_save",
-  "shared_rename",
-  "shared_remove",
-  "shared_restore",
-] as const satisfies readonly AuditEntry["action"][];
 
 function toAuditEntry(row: Record<string, unknown>): AuditEntry | null {
   const action = AUDIT_ACTIONS.find((candidate) => candidate === row.action);

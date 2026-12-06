@@ -12,7 +12,7 @@
  */
 
 /** 当前 schema 版本；新增升级步骤时同步递增。 */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 /** 把分行的 SQL 片段合成单行。D1 的 `exec()` 按换行切分语句，batch 里的语句
  * 也保持单行最不容易出错。 */
@@ -21,9 +21,10 @@ function sql(...lines: string[]): string {
 }
 
 /**
- * 升级步骤：索引 i 对应“从版本 i 升到 i+1”的语句列表，整批经 `batch()`
- * 原子执行（任一条失败则整体回滚）。语句必须幂等（IF NOT EXISTS），失败后
- * 重跑不产生副作用。
+ * 升级步骤：索引 i 对应“从版本 i 升到 i+1”的语句列表，与版本号 INSERT 同批
+ * 经 `batch()` 原子执行（任一条失败整体回滚，版本号不前移，不会出现“语句已
+ * 应用、版本未记录”的中间态）。既有语句仍保持 IF NOT EXISTS 形态；v4 起允许
+ * 非幂等语句（ALTER TABLE），安全性由同批原子承担。
  */
 export const MIGRATION_STEPS: readonly (readonly string[])[] = [
   [
@@ -171,4 +172,7 @@ export const MIGRATION_STEPS: readonly (readonly string[])[] = [
     ),
     "ALTER TABLE audit ADD COLUMN count INTEGER NOT NULL DEFAULT 1",
   ],
+  // 版本 4：共享表回收站补记 updated_at（恢复行沿用删除前的更新时间，不再
+  // 回落 removed_at 使列表“最近更新”错位）。存量行保持 NULL，读取侧回退。
+  [sql("ALTER TABLE shared_trash ADD COLUMN updated_at TEXT")],
 ];

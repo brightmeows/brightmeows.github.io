@@ -2,7 +2,8 @@
  * `/api/admin/*` 的路由表：校验站长身份后分派到 worker/handlers/governance.ts。
  *
  * 只做访问控制与分派：登录态、ADMIN_LOGIN 身份、写操作的同源校验都在这里；
- * 治理动作本身在 handlers 里，且都写审计、失效清单缓存并触发部署。
+ * 治理动作本身在 handlers 里，都写审计并失效清单缓存（不再触发部署：运行时
+ * 读 R2/D1，见根 AGENTS.md 的列表变动与部署决策）。
  */
 
 import { API_ERROR_CODES } from "@brightmeows/mirror/api";

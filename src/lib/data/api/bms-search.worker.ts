@@ -63,6 +63,8 @@ let hashUpdatedAt: string | null = null;
 const TEXT_INDEX_NAMES = ["title", "artist"] as const satisfies readonly CompactSearchIndexName[];
 const HASH_INDEX_NAMES = ["md5", "sha256"] as const satisfies readonly CompactSearchIndexName[];
 const MANIFEST_URL = `${R2_INDEXES_BASE}/manifest.json`;
+/** 单个索引文件与 manifest 的下载超时；Worker 线程无页面级取消信号可依托。 */
+const INDEX_FETCH_TIMEOUT_MS = 60_000;
 
 function post(out: WorkerMessage): void {
   self.postMessage(out);
@@ -106,15 +108,19 @@ function postHashReady(error?: string, stale = false, updatedAt?: string): void 
 
 async function fetchManifest(): Promise<CompactSearchIndexManifest | null> {
   try {
-    const { bytes, total } = await fetchStream(MANIFEST_URL, undefined, (progress) => {
-      postIndexProgress("manifest", 0, 3, {
-        status: "loading",
-        phase: "downloading",
-        loaded: progress.loaded,
-        sizeBytes: 0,
-        totalBytes: progress.total,
-      });
-    });
+    const { bytes, total } = await fetchStream(
+      MANIFEST_URL,
+      AbortSignal.timeout(INDEX_FETCH_TIMEOUT_MS),
+      (progress) => {
+        postIndexProgress("manifest", 0, 3, {
+          status: "loading",
+          phase: "downloading",
+          loaded: progress.loaded,
+          sizeBytes: 0,
+          totalBytes: progress.total,
+        });
+      }
+    );
     postIndexProgress("manifest", 0, 3, {
       status: "loading",
       phase: "parsing",
@@ -225,15 +231,19 @@ async function loadIndexFile(
         sizeBytes: expected.bytes,
         totalBytes: 0,
       });
-      const { bytes, total } = await fetchStream(target, undefined, (progress) => {
-        report({
-          status: "loading",
-          phase: "downloading",
-          loaded: progress.loaded,
-          sizeBytes: expected.bytes,
-          totalBytes: progress.total,
-        });
-      });
+      const { bytes, total } = await fetchStream(
+        target,
+        AbortSignal.timeout(INDEX_FETCH_TIMEOUT_MS),
+        (progress) => {
+          report({
+            status: "loading",
+            phase: "downloading",
+            loaded: progress.loaded,
+            sizeBytes: expected.bytes,
+            totalBytes: progress.total,
+          });
+        }
+      );
       report({
         status: "loading",
         phase: "verifying",

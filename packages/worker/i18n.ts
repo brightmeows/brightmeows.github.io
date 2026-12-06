@@ -103,6 +103,41 @@ const PAGE_TEXT = {
     "zh-cn": "清单数据不完整：{error}",
     ja: "マニフェストのデータが不完全です：{error}",
   },
+  oauth_state_mismatch: {
+    en: "OAuth state validation failed, please sign in again.",
+    "zh-cn": "state 校验失败，请重新登录。",
+    ja: "OAuth state の検証に失敗しました。もう一度サインインしてください。",
+  },
+  oauth_code_missing: {
+    en: "Missing authorization code.",
+    "zh-cn": "缺少 code 参数。",
+    ja: "認可コードがありません。",
+  },
+  oauth_token_failed: {
+    en: "Failed to exchange the access token (HTTP {status}).",
+    "zh-cn": "换取访问令牌失败（HTTP {status}）。",
+    ja: "アクセストークンの交換に失敗しました（HTTP {status}）。",
+  },
+  oauth_token_missing: {
+    en: "The authorization server did not return an access token.",
+    "zh-cn": "授权服务器未返回访问令牌。",
+    ja: "認可サーバーがアクセストークンを返しませんでした。",
+  },
+  oauth_user_failed: {
+    en: "Failed to read the GitHub account (HTTP {status}).",
+    "zh-cn": "读取 GitHub 用户信息失败（HTTP {status}）。",
+    ja: "GitHub ユーザー情報の読み取りに失敗しました（HTTP {status}）。",
+  },
+  oauth_login_missing: {
+    en: "The GitHub account has no login field.",
+    "zh-cn": "GitHub 账号缺少 login 字段。",
+    ja: "GitHub アカウントに login フィールドがありません。",
+  },
+  oauth_session_secret: {
+    en: "Server session secret is not configured, contact the site owner.",
+    "zh-cn": "服务端会话密钥未配置，请联系站长。",
+    ja: "サーバーのセッション鍵が未設定です。サイト管理者にご連絡ください。",
+  },
 } as const satisfies Record<string, Record<Locale, string>>;
 
 export type PageTextKey = keyof typeof PAGE_TEXT;

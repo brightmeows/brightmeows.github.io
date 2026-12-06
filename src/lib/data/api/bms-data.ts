@@ -9,6 +9,10 @@ import { formatBytes } from "#lib/utils/infra/format.js";
 import { isRecord } from "#lib/utils/infra/object.js";
 import { resolveUrl, resolveUrlAs } from "#lib/utils/infra/url.js";
 
+/** 下载超时：header 小文件 30 秒；data 上限 10MB 级，给足 120 秒。 */
+const HEADER_DOWNLOAD_TIMEOUT_MS = 30_000;
+const DATA_DOWNLOAD_TIMEOUT_MS = 120_000;
+
 /**
  * JSONP 请求
  */
@@ -45,7 +49,11 @@ export function fetchJsonp(url: string, timeoutMs = 10000): Promise<unknown> {
  * 带进度跟踪的 fetch。
  * 委托 fetchStream 处理流式读取，将字节级进度转换为 ProgressCallback 格式。
  */
-async function fetchWithProgress(url: string, onProgress?: ProgressCallback): Promise<Response> {
+async function fetchWithProgress(
+  url: string,
+  onProgress?: ProgressCallback,
+  timeoutMs = DATA_DOWNLOAD_TIMEOUT_MS
+): Promise<Response> {
   const onStreamProgress = onProgress
     ? ({ loaded, total }: { loaded: number; total: number }) => {
         if (total) {
@@ -71,7 +79,7 @@ async function fetchWithProgress(url: string, onProgress?: ProgressCallback): Pr
       }
     : undefined;
 
-  const { response } = await fetchStream(url, undefined, onStreamProgress);
+  const { response } = await fetchStream(url, AbortSignal.timeout(timeoutMs), onStreamProgress);
 
   // 无 Content-Length 时，fetchStream 完成即表示下载完毕
   if (onProgress && !response.headers.get("Content-Length")) {
@@ -103,7 +111,7 @@ export async function fetchBmsHeader(
 
   let headerResponse: Response;
   try {
-    headerResponse = await fetchWithProgress(headerUrlBase, onProgress);
+    headerResponse = await fetchWithProgress(headerUrlBase, onProgress, HEADER_DOWNLOAD_TIMEOUT_MS);
   } catch (err) {
     throw new Error(
       m["bmsdata.header.load_failed"]({
@@ -177,7 +185,7 @@ export async function fetchBmsTableData(
     try {
       const { response: dataResponse } = await fetchStream(
         requestUrl,
-        undefined,
+        AbortSignal.timeout(DATA_DOWNLOAD_TIMEOUT_MS),
         onProgress
           ? ({ loaded, total }) => {
               const pct = total ? Math.min(Math.round((loaded / total) * 100), 100) : 50;

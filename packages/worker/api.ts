@@ -33,12 +33,22 @@ import {
 import { checkSameOrigin, failure } from "./http.ts";
 
 /** 分发 `/api/*` 请求；未匹配的路径返回 404。API 只接受同源请求。 */
-export async function handleApi(request: Request, env: Env, url: URL): Promise<Response> {
-  return routeApi(request, env, url);
+export async function handleApi(
+  request: Request,
+  env: Env,
+  url: URL,
+  ctx: ExecutionContext
+): Promise<Response> {
+  return routeApi(request, env, url, ctx);
 }
 
 /** 路由表主体：路径与方法分派。 */
-async function routeApi(request: Request, env: Env, url: URL): Promise<Response> {
+async function routeApi(
+  request: Request,
+  env: Env,
+  url: URL,
+  ctx: ExecutionContext
+): Promise<Response> {
   const now = new Date();
   const path = url.pathname;
   if (path === "/api/admin" || path.startsWith("/api/admin/")) {
@@ -98,7 +108,7 @@ async function routeApi(request: Request, env: Env, url: URL): Promise<Response>
     return handleSharedCheckId(request, env, url, now);
   }
   if (path === "/api/shared/removed" && request.method === "GET") {
-    return handleSharedRemoved(request, env, now);
+    return handleSharedRemoved(request, env, ctx, now);
   }
   return failure(404, "Unknown endpoint", { code: API_ERROR_CODES.unknownEndpoint });
 }

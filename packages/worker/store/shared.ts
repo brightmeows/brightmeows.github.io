@@ -41,6 +41,8 @@ export interface SharedTrashRow {
   entries: number;
   removed_at: string;
   trash_prefix: string;
+  /** 删除前的更新时间；v4 前删除的存量行为空串，恢复时回退 removed_at。 */
+  updated_at: string;
 }
 
 function toSharedRow(row: Record<string, unknown>): SharedRow {
@@ -66,6 +68,7 @@ function toTrashRow(row: Record<string, unknown>): SharedTrashRow {
     entries: typeof row.entries === "number" ? row.entries : 0,
     removed_at: text(row.removed_at),
     trash_prefix: text(row.trash_prefix),
+    updated_at: text(row.updated_at),
   };
 }
 
@@ -249,11 +252,18 @@ export async function listSharedTrash(env: Env): Promise<SharedTrashRow[]> {
   return results.map(toTrashRow);
 }
 
-/** 清理超过保留期的回收站行（释放 id；R2 对象由管线的过期清理负责）。 */
-export async function purgeExpiredSharedTrash(env: Env, cutoffIso: string): Promise<void> {
-  await env.MIRROR_DB.prepare("DELETE FROM shared_trash WHERE removed_at < ?")
+/**
+ * 清理超过保留期的回收站行，返回被清理的 id（释放 id）。R2 内容对象正常路径
+ * 已随删除搬入 trash/ 由管线的过期清理负责；对象搬移失败残留的 shared/<id>/
+ * 由调用方按返回值兜底删除。
+ */
+export async function purgeExpiredSharedTrash(env: Env, cutoffIso: string): Promise<string[]> {
+  const { results } = await env.MIRROR_DB.prepare(
+    "DELETE FROM shared_trash WHERE removed_at < ? RETURNING id"
+  )
     .bind(cutoffIso)
-    .run();
+    .all<{ id: string }>();
+  return results.map((row) => row.id);
 }
 
 /** 按 id 读回收站记录。 */
@@ -277,7 +287,7 @@ export async function moveSharedRowToTrash(
   await env.MIRROR_DB.batch([
     env.MIRROR_DB.prepare("DELETE FROM shared_tables WHERE id = ?").bind(row.id),
     env.MIRROR_DB.prepare(
-      "INSERT INTO shared_trash (id, author, role, name, symbol, created_at, entries, removed_at, trash_prefix) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+      "INSERT INTO shared_trash (id, author, role, name, symbol, created_at, entries, removed_at, trash_prefix, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
     ).bind(
       row.id,
       row.author,
@@ -287,7 +297,8 @@ export async function moveSharedRowToTrash(
       row.created_at,
       row.entries,
       removedAt,
-      trashPrefix
+      trashPrefix,
+      row.updated_at
     ),
   ]);
   return trashPrefix;
@@ -310,7 +321,7 @@ export async function restoreSharedRow(
       trash.name,
       trash.symbol,
       trash.created_at,
-      trash.removed_at,
+      trash.updated_at !== "" ? trash.updated_at : trash.removed_at,
       trash.entries
     ),
   ]);

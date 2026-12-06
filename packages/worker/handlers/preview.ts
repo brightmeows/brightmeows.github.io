@@ -3,6 +3,11 @@
  *
  * 提取刻意不走管线的完整回退链（含 parse5）：免费计划每请求 10ms CPU 预算下解析
  * 大 HTML 有超限风险；预览失败不影响正式抓取，工作流会用完整逻辑重试。
+ *
+ * 抓取目标不做管线侧的私网校验（net-guard）：Workers 运行时的 fetch 不路由到
+ * 私网/链路本地地址（连接层即失败），叠加登录门槛、超时与体量上限，SSRF 面
+ * 已被收窄；管线的 net-guard 防的是 GitHub Actions runner（云元数据可达），
+ * 两者环境不同，不搬过来。
  */
 
 import { API_ERROR_CODES } from "@brightmeows/mirror/api";
@@ -22,6 +27,12 @@ async function fetchTextLimited(url: string): Promise<string> {
   });
   if (!response.ok) {
     throw new Error(`HTTP ${response.status}（${url}）`);
+  }
+  // 声明长度先拒：超大响应在下载前就挡掉；分块响应无声明长度，读完后按
+  // 实际字节数复查（与 handlers/external-data 的两段式检查同款）
+  const declaredLength = Number(response.headers.get("content-length") ?? "0");
+  if (declaredLength > PREVIEW_MAX_BYTES) {
+    throw new Error("响应体过大，无法预览");
   }
   const buffer = await response.arrayBuffer();
   if (buffer.byteLength > PREVIEW_MAX_BYTES) {
