@@ -367,6 +367,11 @@ export default {
       // `new/` 是预渲染页，不在此分支：让它落入下方的静态树分发（带语言映射）
       return handleSharedPage(request, env, url, sharedView[1], locale);
     }
+    // 与 mirror 前缀同构的尾斜杠归一：共享表页不预渲染，静态层的
+    // auto-trailing-slash 兜不到，无尾斜杠的外传链接此前直接 404；
+    // `new` 补斜杠后落静态层预渲染页，与原先的静态层 308 行为等价
+    const sharedSlash = canonicalSlashRedirect(SHARED_ROOT, path, url.origin);
+    if (sharedSlash !== null) return sharedSlash;
     // 自托管个人表迁入共享表的遗留地址 301（见 legacy-self-tables.ts）；
     // 旧 JSON 子路径不命中，落静态层 404
     const legacy = legacySelfTableRedirect(path, url.origin, url.search);
