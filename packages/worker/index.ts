@@ -50,6 +50,7 @@ import { legacySelfTableRedirect } from "./legacy-self-tables.ts";
 import { MANIFEST_MAX_AGE, loadMergedManifest } from "./manifest.ts";
 import { ensureSchemaOnce } from "./schema.ts";
 import { getSharedAlias, getSharedRow, listSharedRows, sharedRowToItem } from "./store/shared.ts";
+import { isSvelteKitDataPath } from "./sveltekit-data.ts";
 
 const MIRROR_ROOT = "/bms/table/mirror/";
 const SHARED_ROOT = "/bms/table/shared/";
@@ -293,6 +294,12 @@ export default {
     const cleanPath = cleanInternalPath(path);
     if (cleanPath !== null) {
       return Response.redirect(new URL(`${cleanPath}${url.search}`, url.origin).toString(), 301);
+    }
+
+    // SvelteKit 数据请求交静态树按语言分发：框架内部形态，不进镜像/共享
+    // 域判定（含 D1 初始化），依据见 sveltekit-data.ts 头注
+    if (isSvelteKitDataPath(path)) {
+      return serveLocalizedAsset(request, env, url, locale);
     }
 
     // 外部表数据代理：白名单转发，不经过用户层与静态树
