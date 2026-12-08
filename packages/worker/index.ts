@@ -50,6 +50,7 @@ import { legacySelfTableRedirect } from "./legacy-self-tables.ts";
 import { MANIFEST_MAX_AGE, loadMergedManifest } from "./manifest.ts";
 import { ensureSchemaOnce } from "./schema.ts";
 import { getSharedAlias, getSharedRow, listSharedRows, sharedRowToItem } from "./store/shared.ts";
+import { isSvelteKitDataPath } from "./sveltekit-data.ts";
 
 const MIRROR_ROOT = "/bms/table/mirror/";
 const SHARED_ROOT = "/bms/table/shared/";
@@ -295,6 +296,12 @@ export default {
       return Response.redirect(new URL(`${cleanPath}${url.search}`, url.origin).toString(), 301);
     }
 
+    // SvelteKit 数据请求交静态树按语言分发：框架内部形态，不进镜像/共享
+    // 域判定（含 D1 初始化），依据见 sveltekit-data.ts 头注
+    if (isSvelteKitDataPath(path)) {
+      return serveLocalizedAsset(request, env, url, locale);
+    }
+
     // 外部表数据代理：白名单转发，不经过用户层与静态树
     if (path === "/api/table-data" && request.method === "GET") {
       return handleExternalData(ctx, url);
@@ -347,7 +354,7 @@ export default {
 
     // 与站点全局 trailingSlash="always" 对齐：无尾斜杠的表名补成带尾斜杠
     // （必须在带斜杠分支之后调用，见 canonical-slash.ts）
-    const mirrorSlash = canonicalSlashRedirect(MIRROR_ROOT, path, url.origin);
+    const mirrorSlash = canonicalSlashRedirect(MIRROR_ROOT, path, url.origin, url.search);
     if (mirrorSlash !== null) return mirrorSlash;
 
     // 共享表：清单、查看页（含别名 301）与尾斜杠重定向；
@@ -360,6 +367,11 @@ export default {
       // `new/` 是预渲染页，不在此分支：让它落入下方的静态树分发（带语言映射）
       return handleSharedPage(request, env, url, sharedView[1], locale);
     }
+    // 与 mirror 前缀同构的尾斜杠归一：共享表页不预渲染，静态层的
+    // auto-trailing-slash 兜不到，无尾斜杠的外传链接此前直接 404；
+    // `new` 补斜杠后落静态层预渲染页，与原先的静态层 308 行为等价
+    const sharedSlash = canonicalSlashRedirect(SHARED_ROOT, path, url.origin, url.search);
+    if (sharedSlash !== null) return sharedSlash;
     // 自托管个人表迁入共享表的遗留地址 301（见 legacy-self-tables.ts）；
     // 旧 JSON 子路径不命中，落静态层 404
     const legacy = legacySelfTableRedirect(path, url.origin, url.search);

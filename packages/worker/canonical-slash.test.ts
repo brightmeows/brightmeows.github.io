@@ -40,4 +40,14 @@ describe("canonicalSlashRedirect", () => {
     const res = canonicalSlashRedirect(ROOT, "/bms/table/mirror/abc", ORIGIN);
     expect(res?.status).toBe(301);
   });
+
+  it("透传 query（与 legacy 301、共享表别名 301 同口径）", () => {
+    const res = canonicalSlashRedirect(ROOT, "/bms/table/mirror/abc", ORIGIN, "?edit=1");
+    expect(res?.headers.get("location")).toBe(`${ORIGIN}/bms/table/mirror/abc/?edit=1`);
+  });
+
+  it("search 缺省时不带 query", () => {
+    const res = canonicalSlashRedirect(ROOT, "/bms/table/mirror/abc", ORIGIN);
+    expect(res?.headers.get("location")).toBe(`${ORIGIN}/bms/table/mirror/abc/`);
+  });
 });
