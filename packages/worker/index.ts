@@ -354,7 +354,7 @@ export default {
 
     // 与站点全局 trailingSlash="always" 对齐：无尾斜杠的表名补成带尾斜杠
     // （必须在带斜杠分支之后调用，见 canonical-slash.ts）
-    const mirrorSlash = canonicalSlashRedirect(MIRROR_ROOT, path, url.origin);
+    const mirrorSlash = canonicalSlashRedirect(MIRROR_ROOT, path, url.origin, url.search);
     if (mirrorSlash !== null) return mirrorSlash;
 
     // 共享表：清单、查看页（含别名 301）与尾斜杠重定向；
@@ -370,7 +370,7 @@ export default {
     // 与 mirror 前缀同构的尾斜杠归一：共享表页不预渲染，静态层的
     // auto-trailing-slash 兜不到，无尾斜杠的外传链接此前直接 404；
     // `new` 补斜杠后落静态层预渲染页，与原先的静态层 308 行为等价
-    const sharedSlash = canonicalSlashRedirect(SHARED_ROOT, path, url.origin);
+    const sharedSlash = canonicalSlashRedirect(SHARED_ROOT, path, url.origin, url.search);
     if (sharedSlash !== null) return sharedSlash;
     // 自托管个人表迁入共享表的遗留地址 301（见 legacy-self-tables.ts）；
     // 旧 JSON 子路径不命中，落静态层 404
