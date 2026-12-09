@@ -97,8 +97,9 @@
     hideUnassigned = $bindable(false),
   }: Props = $props();
 
-  // 只读面走 $derived 别名，模板与派生式保持原引用；可写面（entries、staged、
-  // levelHints）经模型访问器直写，setter 压撤销快照（与原 bind 链同语义）。
+  // 只读面走 $derived 别名，模板与派生式保持原引用；可写面经模型访问器直写：
+  // entries 的 setter 压撤销快照（与原 bind 链同径），staged 与 levelHints
+  // 直写不压栈（原 bind 链同）；markDirty 只清 ok 类通知，不压栈。
   const entries = $derived(model.entries);
   const levels = $derived(model.levels);
   const symbol = $derived(model.symbol);
