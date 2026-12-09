@@ -287,9 +287,7 @@
 </script>
 
 <style>
-  /* 收起态上滑触发的菜单按钮提示：一次轻摇，触发频率由滚动状态机的冷却控制。
-     reduced-motion 下跳过动画（animationend 不再触发，nudging 保持 true 无
-     副作用，冷却照常节流）。 */
+  /* 收起态上滑触发的菜单按钮提示：一次轻摇，触发频率由滚动状态机的冷却控制；reduced-motion 下跳过动画（animationend 不再触发，nudging 保持 true 无副作用，冷却照常节流）。 */
   @keyframes dock-menu-nudge {
     0%,
     100% {
