@@ -9,7 +9,6 @@
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import X from "@lucide/svelte/icons/x";
   import { onMount, onDestroy } from "svelte";
-  import { SvelteMap } from "svelte/reactivity";
 
   import BmsSearchResult from "#lib/components/bms/BmsSearchResult.svelte";
   import SearchIndexProgress from "#lib/components/bms/SearchIndexProgress.svelte";
@@ -24,21 +23,19 @@
     inputSearchMono,
     spinnerLg,
   } from "#lib/constants/ui-classes.js";
-  import { createEpochGuard, runTableLoad } from "#lib/controllers/table-load.js";
   import type { CandidateEntry, QueryType } from "#lib/data/api/bms-search.js";
   import {
     detectQueryType,
     filterChartsByKeys,
     loadFullTableData,
-    loadTableHeader,
   } from "#lib/data/api/bms-search.js";
   import { IncrementalAggregator } from "#lib/data/api/search-aggregator.js";
   import type { SearchResult } from "#lib/data/api/search-aggregator.js";
+  import { createSearchSession, type SessionTableRef } from "#lib/data/search-session.svelte.js";
   import { searchConverters } from "#lib/data/store/search-converters.svelte.js";
   import { SearchIndexClient } from "#lib/data/store/search-index-client.svelte.js";
   import { m } from "#lib/paraglide/messages.js";
   import { getLocale } from "#lib/paraglide/runtime.js";
-  import type { TableLoadState } from "#lib/types/bms-view.js";
   import { formatRelativeTime } from "#lib/utils/infra/date.js";
   import { buildSearchNeedles } from "#lib/utils/mirror-tables.js";
 
@@ -56,13 +53,14 @@
     "idle"
   );
   let indexSearchProgress = $state({ done: 0, total: 0 });
-  // $state 包裹是必要的：tableStates 会被整体重赋值
-  let tableStates = $state(new SvelteMap<string, TableLoadState>());
+  const session = createSearchSession({
+    loadCharts: (tableId, _keySet, _queryType, signal, onProgress) =>
+      loadFullTableData(tableId, signal, onProgress),
+    onParsed: (tableId, name, symbol, charts) => {
+      tableData.set(tableId, { name, symbol, charts });
+    },
+  });
   let batchResults = $state<Record<string, SearchResult[]>>({});
-
-  // 取消控制（未决索引搜索的取消走 indexClient.cancelPending）
-  const epochs = createEpochGuard();
-  let abortController: AbortController | null = null;
 
   // 已加载表数据（非响应式：仅异步回调中读写，不参与模板追踪）
   let tableData = new Map<
@@ -72,6 +70,10 @@
 
   // 预览展开
   let expandedQuery = $state<string | null>(null);
+  /** 当前批次代际：单表重试后据此丢弃被新批次取代的聚合回写。 */
+  let currentEpoch = 0;
+  /** 逐词候选与类型：Phase 3 聚合与重试后的重聚合共用。 */
+  let perQuery: PerQueryInfo[] = [];
 
   // ---- 派生值 ----
   const isProcessing = $derived(
@@ -82,11 +84,11 @@
   const tableSummary = $derived.by(() => {
     let done = 0;
     let error = 0;
-    for (const s of tableStates.values()) {
+    for (const s of session.states.values()) {
       if (s.status === "done") done++;
       else if (s.status === "error") error++;
     }
-    return { total: tableStates.size, done, error, processed: done + error };
+    return { total: session.states.size, done, error, processed: done + error };
   });
   const totalCharts = $derived(
     Object.values(batchResults).reduce((sum, arr) => sum + arr.length, 0)
@@ -98,40 +100,6 @@
       .filter(Boolean).length
   );
   const resultQueries = $derived(Object.keys(batchResults));
-
-  // ---- tableStates 更新辅助 ----
-
-  function isEpochValid(epoch: number): boolean {
-    return epochs.isCurrent(epoch);
-  }
-
-  // ---- 单表全量加载（Phase 2）----
-
-  async function loadSingleTableFull(tableId: string, epoch: number): Promise<void> {
-    await runTableLoad(
-      tableId,
-      {
-        isEpochValid: () => isEpochValid(epoch),
-        getState: (id) => tableStates.get(id),
-        setState: (id, state) => tableStates.set(id, state),
-        signal: abortController?.signal,
-      },
-      {
-        loadHeader: (signal, onProgress) =>
-          loadTableHeader(
-            tableId,
-            signal,
-            onProgress ? (progress) => onProgress(progress.loaded, progress.total) : undefined
-          ),
-        loadCharts: (signal, onProgress) => loadFullTableData(tableId, signal, onProgress),
-        onParsed: (_tableId, name, symbol, charts) => {
-          tableData.set(tableId, { name, symbol, charts });
-        },
-      }
-    );
-  }
-
-  // ---- 主流程 ----
 
   interface PerQueryInfo {
     query: string;
@@ -146,16 +114,12 @@
       .filter(Boolean);
     if (queries.length === 0 || indexClient.phase !== "ready") return;
 
-    // 取消上一批次
-    abortController?.abort();
+    // 取消上一批次（未决索引搜索的取消走 indexClient.cancelPending）
     indexClient.cancelPending();
-
-    const ctrl = new AbortController();
-    abortController = ctrl;
-    const epoch = epochs.next();
+    const epoch = session.begin();
+    currentEpoch = epoch;
 
     batchResults = {};
-    tableStates = new SvelteMap();
     tableData = new Map();
     expandedQuery = null;
 
@@ -163,7 +127,7 @@
     batchPhase = "index-searching";
     indexSearchProgress = { done: 0, total: queries.length };
 
-    const perQuery: PerQueryInfo[] = [];
+    perQuery = [];
     for (const [i, query] of queries.entries()) {
       if (!isEpochValid(epoch)) return;
       const queryType = detectQueryType(query);
@@ -176,39 +140,47 @@
     }
 
     // 收集候选表并集（函数内局部变量，无需响应式）
-    const allTableIds = new Set<string>();
+    const refs: SessionTableRef[] = [];
+    const seen = new Set<string>();
     for (const info of perQuery) {
       for (const c of info.candidates) {
-        allTableIds.add(c.tableId);
+        if (!seen.has(c.tableId)) {
+          seen.add(c.tableId);
+          refs.push({ tableId: c.tableId, matchedKeys: [] });
+        }
       }
     }
 
-    if (allTableIds.size === 0) {
+    if (refs.length === 0) {
       batchPhase = "done";
       return;
     }
 
     // ===== Phase 2: 并行加载每张表一次 =====
-    const states = new SvelteMap<string, TableLoadState>();
-    for (const tid of allTableIds) {
-      states.set(tid, { status: "waiting", tableId: tid });
-    }
-    tableStates = states;
+    session.prepare(refs);
     batchPhase = "loading-tables";
 
-    await Promise.allSettled([...allTableIds].map((tid) => loadSingleTableFull(tid, epoch)));
+    await session.loadTables(refs, epoch, "text");
     if (!isEpochValid(epoch)) return;
 
     // ===== Phase 3: 逐词过滤 + 聚合 =====
     batchPhase = "aggregating";
+    aggregateAll();
+    batchPhase = "done";
+  }
 
+  function isEpochValid(epoch: number): boolean {
+    return session.isCurrent(epoch);
+  }
+
+  /** Phase 3：逐词过滤 + 聚合。加载失败的表没有缓存项，自然跳过。 */
+  function aggregateAll(): void {
     const results: Record<string, SearchResult[]> = {};
     for (const info of perQuery) {
-      if (!isEpochValid(epoch)) return;
       const agg = new IncrementalAggregator();
       for (const candidate of info.candidates) {
         const tableInfo = tableData.get(candidate.tableId);
-        if (!tableInfo) continue; // 该表加载失败，跳过
+        if (!tableInfo) continue;
         const keySet = new Set(candidate.matchedKeys.map((mk) => mk.key));
         const filtered = filterChartsByKeys(tableInfo.charts, keySet, info.queryType);
         if (filtered.length === 0) continue;
@@ -216,20 +188,13 @@
       }
       results[info.query] = agg.finalize();
     }
-
-    if (!isEpochValid(epoch)) return;
-
     batchResults = results;
-    batchPhase = "done";
   }
 
   function cancelBatch(): void {
-    epochs.next();
-    abortController?.abort();
-    abortController = null;
+    session.cancel();
     indexClient.cancelPending();
     batchPhase = "idle";
-    tableStates = new SvelteMap();
   }
 
   // ---- 下载 ----
@@ -252,10 +217,13 @@
     URL.revokeObjectURL(url);
   }
 
-  // 预览中重试按钮的占位（批量结果已聚合，不实现单表重试）
-  const noopRetry = (tid: string): void => {
-    void tid;
-  };
+  /** 批量结果的单表重试：重载该表后重跑聚合（补全原 noopRetry 占位）。 */
+  function retryTable(tableId: string): void {
+    if (batchPhase !== "done") return;
+    void session.loadTable(tableId, new Set(), "text", currentEpoch).then(() => {
+      if (session.isCurrent(currentEpoch)) aggregateAll();
+    });
+  }
 
   // ---- 生命周期 ----
 
@@ -453,7 +421,7 @@
               {#if expandedQuery === query}
                 <div class="mt-2">
                   {#each results as result (result.id)}
-                    <BmsSearchResult {result} {tableStates} onretry={noopRetry} />
+                    <BmsSearchResult {result} tableStates={session.states} onretry={retryTable} />
                   {/each}
                 </div>
               {/if}
