@@ -240,9 +240,36 @@
     admin = await loadOverviewIfNeeded(admin, deps(), force);
   }
 
-  /** 串行执行管理写操作：成功后提示，失败展示错误；忙时忽略新点击。 */
-  async function runAdmin(action: () => Promise<void>, okText: string): Promise<boolean> {
-    const result = await runAdminAction(admin, action, okText);
+  /**
+   * 管理写操作的统一入口：isAdmin 守卫、可选确认弹层、串行执行、清单重载
+   * 与成功提示（提示与错误分流在 controllers/mirror-admin 的 runAdminAction）。
+   * act 内做 api 调用与本地状态更新，执行后重拉清单；reloadOverview 时同步
+   * 重拉管理区总览。返回是否执行成功（守卫与取消按 false），replace 与回收站
+   * 动作的返回值供面板收起表单。
+   */
+  async function adminRun(spec: {
+    confirmText?: string | undefined;
+    destructive?: boolean | undefined;
+    reloadOverview?: boolean | undefined;
+    act: () => Promise<void>;
+    okText: string;
+  }): Promise<boolean> {
+    if (!isAdmin) return false;
+    if (
+      spec.confirmText !== undefined &&
+      !(await confirmDialog.ask(spec.confirmText, { destructive: spec.destructive ?? false }))
+    ) {
+      return false;
+    }
+    const result = await runAdminAction(
+      admin,
+      async () => {
+        await spec.act();
+        await loadTables(true);
+        if (spec.reloadOverview) await loadOverview(true);
+      },
+      spec.okText
+    );
     admin = result.state;
     return result.ok;
   }
@@ -297,75 +324,61 @@
     if (adminPanelOpen) void loadOverview(false);
   }
 
-  async function handleAuthorize(item: MirrorTableItem): Promise<void> {
-    if (!isAdmin) return;
+  function handleAuthorize(item: MirrorTableItem): void {
     const action: "add" | "remove" = item.protected === true ? "remove" : "add";
     const label = tableLabelOf(item);
-    const confirmText =
-      action === "add"
-        ? m["mirror.auth_confirm_add"]({ name: label })
-        : m["mirror.auth_confirm_remove"]({ name: label });
-    if (!(await confirmDialog.ask(confirmText, { destructive: action === "remove" }))) return;
-    void runAdmin(
-      async () => {
+    void adminRun({
+      confirmText:
+        action === "add"
+          ? m["mirror.auth_confirm_add"]({ name: label })
+          : m["mirror.auth_confirm_remove"]({ name: label }),
+      destructive: action === "remove",
+      act: async () => {
         await adminAuthorize(sourceUrlOf(item), item.dir_name, action);
         tables = setTableProtected(tables, item.url, action === "add");
-        await loadTables(true);
       },
-      action === "add"
-        ? m["admin.auth.added"]({ name: label })
-        : m["admin.auth.removed"]({ name: label })
-    );
+      okText:
+        action === "add"
+          ? m["admin.auth.added"]({ name: label })
+          : m["admin.auth.removed"]({ name: label }),
+    });
   }
 
-  async function handleDisable(item: MirrorTableItem, note: string): Promise<void> {
-    if (!isAdmin) return;
+  function handleDisable(item: MirrorTableItem, note: string): void {
     const label = tableLabelOf(item);
-    if (
-      !(await confirmDialog.ask(m["mirror.disable_confirm"]({ name: label }), {
-        destructive: true,
-      }))
-    ) {
-      return;
-    }
-    void runAdmin(
-      async () => {
+    void adminRun({
+      confirmText: m["mirror.disable_confirm"]({ name: label }),
+      destructive: true,
+      act: async () => {
         await adminDisable(sourceUrlOf(item), item.dir_name, "add", note === "" ? undefined : note);
         tables = removeTableByUrl(tables, item.url);
         admin = collapseAdminEdit(admin, item.url);
-        await loadTables(true);
-        await loadOverview(true);
       },
-      m["admin.disabled.disabled"]({ name: label })
-    );
+      reloadOverview: true,
+      okText: m["admin.disabled.disabled"]({ name: label }),
+    });
   }
 
   function handleMetaSave(item: MirrorTableItem, fields: MirrorMetaFields): void {
-    if (!isAdmin) return;
-    const label = tableLabelOf(item);
-    void runAdmin(
-      async () => {
+    void adminRun({
+      act: async () => {
         await adminMeta(sourceUrlOf(item), "set", fields);
         admin = { ...admin, expandedUrl: null };
-        await loadTables(true);
-        await loadOverview(true);
       },
-      m["admin.meta.saved"]({ name: label })
-    );
+      reloadOverview: true,
+      okText: m["admin.meta.saved"]({ name: tableLabelOf(item) }),
+    });
   }
 
   function handleMetaClear(item: MirrorTableItem): void {
-    if (!isAdmin) return;
-    const label = tableLabelOf(item);
-    void runAdmin(
-      async () => {
+    void adminRun({
+      act: async () => {
         await adminMeta(sourceUrlOf(item), "clear", {});
         admin = { ...admin, expandedUrl: null };
-        await loadTables(true);
-        await loadOverview(true);
       },
-      m["admin.meta.cleared"]({ name: label })
-    );
+      reloadOverview: true,
+      okText: m["admin.meta.cleared"]({ name: tableLabelOf(item) }),
+    });
   }
 
   async function handleRecheck(item: MirrorTableItem): Promise<void> {
@@ -395,41 +408,43 @@
   }
 
   function handleReplaceAdd(from: string, to: string): Promise<boolean> {
-    return runAdmin(async () => {
-      await adminReplace(from, to, "add");
-      await loadTables(true);
-      await loadOverview(true);
-    }, m["admin.replace.added"]());
+    return adminRun({
+      act: async () => {
+        await adminReplace(from, to, "add");
+      },
+      reloadOverview: true,
+      okText: m["admin.replace.added"](),
+    });
   }
 
   function handleReplaceRemove(from: string): Promise<boolean> {
-    return runAdmin(async () => {
-      await adminReplace(from, undefined, "remove");
-      await loadTables(true);
-      await loadOverview(true);
-    }, m["admin.replace.removed"]());
+    return adminRun({
+      act: async () => {
+        await adminReplace(from, undefined, "remove");
+      },
+      reloadOverview: true,
+      okText: m["admin.replace.removed"](),
+    });
   }
 
   function handleEnable(entry: DisabledEntry): Promise<boolean> {
-    return runAdmin(
-      async () => {
+    return adminRun({
+      act: async () => {
         await adminDisable(entry.url, entry.dir_name, "remove");
-        await loadTables(true);
-        await loadOverview(true);
       },
-      m["admin.disable.enabled"]({ name: entry.dir_name ?? entry.url })
-    );
+      reloadOverview: true,
+      okText: m["admin.disable.enabled"]({ name: entry.dir_name ?? entry.url }),
+    });
   }
 
   function handleRestore(entry: TrashEntry): Promise<boolean> {
-    return runAdmin(
-      async () => {
+    return adminRun({
+      act: async () => {
         await adminRestore(entry.dir_name);
-        await loadTables(true);
-        await loadOverview(true);
       },
-      m["admin.trash.restored"]({ dir: entry.dir_name })
-    );
+      reloadOverview: true,
+      okText: m["admin.trash.restored"]({ dir: entry.dir_name }),
+    });
   }
 
   const adminUi = $derived<MirrorAdminUi>({
