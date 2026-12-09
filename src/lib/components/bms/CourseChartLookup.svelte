@@ -163,11 +163,13 @@
     const source = sharedSources.find((item) => item.id === sharedValue);
     if (source === undefined) return;
     const hashes = { md5: chart.md5, sha256: chart.sha256 };
-    const stamp = hashKey;
+    // 守卫带选源维度：换源后旧源的迟到响应不得写回（sharedValue 的 effect
+    // 已清展示态，这里挡住数据侧的错位写入）
+    const stamp = `${hashKey}\u0000${sharedValue}`;
     sharedSearched = true;
     sharedResults = [];
     await browser.select(sourceKeyOf(source));
-    if (hashKey !== stamp) return;
+    if (`${hashKey}\u0000${sharedValue}` !== stamp) return;
     const entry = findChartByHashes(browser.sourceEntries, hashes);
     sharedResults = entry === null ? [] : [{ tableId: source.id, entry }];
   }

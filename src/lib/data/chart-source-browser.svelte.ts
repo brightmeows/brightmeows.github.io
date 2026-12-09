@@ -1,7 +1,9 @@
 /**
- * 跨表来源浏览器的响应式编排：清单加载（三消费方共用同一份）、来源过滤、
- * 选源拉数据（带代际守卫与进度）。消费方：段位 picker（CourseChartPicker）、
- * 段位反查共享通道（CourseChartLookup）、条目导入面板（TableEntryImportPanel）。
+ * 跨表来源浏览器的响应式编排：清单加载、来源过滤、选源拉数据（带代际
+ * 守卫与进度）。消费方：段位 picker（CourseChartPicker）、段位反查共享
+ * 通道（CourseChartLookup）、条目导入面板（TableEntryImportPanel）——
+ * 共用的是实现：各组件建各自实例，清单各自加载（Picker 与 Lookup 可同树
+ * 共存，各拉各的）。
  * 纯决策（过滤与键解析）在 chart-source-browser-state.ts；本壳按
  * dropdown-panel 的先例不进 vitest。
  */
@@ -74,9 +76,9 @@ export function createChartSourceBrowser(options: ChartSourceBrowserOptions = {}
     dataProgress = { loaded: 0, total: 0 };
     const parsed = parseSourceKey(key);
     if (parsed === null) return;
-    loading = true;
     const source = sources.find((item) => item.kind === parsed.kind && item.id === parsed.id);
     if (source === undefined) return;
+    loading = true;
     try {
       const data = await loadChartSourceData(source, (progress) => {
         dataProgress = { loaded: progress.loaded, total: progress.total };
