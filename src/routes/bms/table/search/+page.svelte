@@ -5,7 +5,6 @@
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import X from "@lucide/svelte/icons/x";
   import { onMount, onDestroy } from "svelte";
-  import { SvelteMap } from "svelte/reactivity";
 
   import BmsSearchResult from "#lib/components/bms/BmsSearchResult.svelte";
   import SearchIndexProgress from "#lib/components/bms/SearchIndexProgress.svelte";
@@ -18,20 +17,15 @@
     inputSearchLg,
     spinnerLg,
   } from "#lib/constants/ui-classes.js";
-  import { createEpochGuard, runTableLoad, waitingState } from "#lib/controllers/table-load.js";
   import type { CandidateEntry } from "#lib/data/api/bms-search.js";
-  import {
-    detectQueryType,
-    loadTableHeader,
-    loadTableDataWithProgress,
-  } from "#lib/data/api/bms-search.js";
+  import { detectQueryType, loadTableDataWithProgress } from "#lib/data/api/bms-search.js";
   import type { SearchResult } from "#lib/data/api/search-aggregator.js";
   import { IncrementalAggregator } from "#lib/data/api/search-aggregator.js";
+  import { createSearchSession } from "#lib/data/search-session.svelte.js";
   import { searchConverters } from "#lib/data/store/search-converters.svelte.js";
   import { SearchIndexClient } from "#lib/data/store/search-index-client.svelte.js";
   import { m } from "#lib/paraglide/messages.js";
   import { getLocale } from "#lib/paraglide/runtime.js";
-  import type { TableLoadState } from "#lib/types/bms-view.js";
   import { formatRelativeTime } from "#lib/utils/infra/date.js";
   import { buildSearchNeedles } from "#lib/utils/mirror-tables.js";
 
@@ -53,13 +47,19 @@
   // ---- 搜索状态 ----
   let searchPhase = $state<"idle" | "searching" | "loading-tables" | "done">("idle");
   let searchResults = $state<SearchResult[]>([]);
-  // $state 包裹是必要的：tableStates 在后续被整体重赋值（不只是 .set/.delete）
-  let tableStates = $state(new SvelteMap<string, TableLoadState>());
+  const session = createSearchSession({
+    loadCharts: (tableId, keySet, queryType, signal, onProgress) =>
+      loadTableDataWithProgress(tableId, keySet, queryType, signal, onProgress),
+    onParsed: (tableId, name, symbol, charts) => {
+      if (aggregator) searchResults = aggregator.addTable(tableId, name, charts, symbol);
+    },
+    onFailed: (id) => {
+      aggregator?.removeTable(id);
+    },
+  });
   // 普通 Map（非 SvelteMap）：仅在 loadSingleTable 异步回调中读取，不参与模板响应式追踪
   let candidateMap = new Map<string, CandidateEntry>();
-  const epochs = createEpochGuard();
   let currentSearchType: ReturnType<typeof detectQueryType> = "text";
-  let abortController: AbortController | null = null;
   let aggregator: IncrementalAggregator | null = null;
 
   // ---- 派生值 ----
@@ -69,11 +69,11 @@
   const sortedSearchResults = $derived(
     [...searchResults].sort((a, b) => {
       const loadedA = a.appearances.some((entry) => {
-        const state = tableStates.get(entry.tableId);
+        const state = session.states.get(entry.tableId);
         return state?.status === "done";
       });
       const loadedB = b.appearances.some((entry) => {
-        const state = tableStates.get(entry.tableId);
+        const state = session.states.get(entry.tableId);
         return state?.status === "done";
       });
       if (loadedA !== loadedB) return loadedA ? -1 : 1;
@@ -81,17 +81,13 @@
     })
   );
 
-  async function handleSearchResult(
-    candidates: CandidateEntry[],
-    signal?: AbortSignal
-  ): Promise<void> {
+  async function handleSearchResult(candidates: CandidateEntry[], epoch: number): Promise<void> {
     if (candidates.length === 0) {
       searchPhase = "done";
       searchResults = [];
       return;
     }
 
-    const epoch = epochs.current();
     const cmap = new Map(candidates.map((c) => [c.tableId, c]));
     candidateMap = cmap;
     const agg = new IncrementalAggregator();
@@ -100,82 +96,29 @@
     // 预创建占位
     searchResults = agg.preCreate(candidates);
 
-    // 初始化 tableStates
-    const states = new SvelteMap<string, TableLoadState>();
-    for (const { tableId } of candidates) {
-      states.set(tableId, { status: "waiting", tableId });
-    }
-    tableStates = states;
+    session.prepare(candidates);
 
     searchPhase = "loading-tables";
 
-    // 并行加载所有表
-    const promises = candidates.map((c) => loadSingleTable(c.tableId, epoch));
-    await Promise.allSettled(promises);
-
-    if (signal?.aborted) return;
+    await session.loadTables(candidates, epoch, currentSearchType);
+    if (!session.isCurrent(epoch)) return;
 
     // finalize
     searchResults = agg.finalize();
     searchPhase = "done";
   }
 
-  /** 检查当前操作是否仍属于当前搜索，未被取消或新搜索取代 */
-  function isEpochValid(epoch: number): boolean {
-    return epochs.isCurrent(epoch);
-  }
-
-  // ---- tableStates 更新辅助函数 ----
-
-  async function loadSingleTable(tableId: string, epoch: number): Promise<void> {
-    const entry = candidateMap.get(tableId);
-    if (!entry) return;
-    const keySet = new Set(entry.matchedKeys.map((mk) => mk.key));
-
-    await runTableLoad(
-      tableId,
-      {
-        isEpochValid: () => isEpochValid(epoch),
-        getState: (id) => tableStates.get(id),
-        setState: (id, state) => tableStates.set(id, state),
-        signal: abortController?.signal,
-      },
-      {
-        loadHeader: (signal, onProgress) =>
-          loadTableHeader(
-            tableId,
-            signal,
-            onProgress ? (progress) => onProgress(progress.loaded, progress.total) : undefined
-          ),
-        loadCharts: (signal, onProgress) =>
-          loadTableDataWithProgress(tableId, keySet, currentSearchType, signal, onProgress),
-        onParsed: (_tableId, name, symbol, charts) => {
-          // 聚合结果
-          if (aggregator) {
-            searchResults = aggregator.addTable(tableId, name, charts, symbol);
-          }
-        },
-        onFailed: (id) => {
-          // 清理 aggregator 中该表的占位 appearance，避免残缺数据残留
-          aggregator?.removeTable(id);
-        },
-      }
-    );
-  }
-
   function cancelSearch(): void {
-    abortController?.abort();
-    abortController = new AbortController();
     searchResults = [];
-    tableStates = new SvelteMap();
     candidateMap = new Map();
     searchPhase = "idle";
     aggregator = null;
   }
 
   function retryTable(tableId: string): void {
-    tableStates.set(tableId, waitingState(tableId));
-    void loadSingleTable(tableId, epochs.current());
+    const entry = candidateMap.get(tableId);
+    if (!entry) return;
+    session.retry(entry, currentSearchType);
   }
 
   // ---- 搜索入口 ----
@@ -191,16 +134,11 @@
       return;
     }
 
-    abortController?.abort();
-    const ctrl = new AbortController();
-    abortController = ctrl;
-
-    const epoch = epochs.next();
+    const epoch = session.begin();
     currentSearchType = detectQueryType(q);
 
     searchPhase = "searching";
     searchResults = [];
-    tableStates = new SvelteMap();
     candidateMap = new Map();
     aggregator = null;
 
@@ -208,8 +146,8 @@
       currentSearchType === "text" ? buildSearchNeedles(q, searchConverters.list) : undefined;
 
     const candidates = await indexClient.search(q, needles);
-    if (!epochs.isCurrent(epoch)) return; // 已被新搜索取代
-    await handleSearchResult(candidates, abortController?.signal);
+    if (!session.isCurrent(epoch)) return; // 已被新搜索取代
+    await handleSearchResult(candidates, epoch);
   }
 
   function onKeydown(e: KeyboardEvent): void {
@@ -225,6 +163,7 @@
   });
 
   onDestroy(() => {
+    session.dispose();
     indexClient.dispose();
   });
 </script>
@@ -333,7 +272,7 @@
       <div>
         <p class="mb-4 text-white-70">{m["search.found_count"]({ count: searchResults.length })}</p>
         {#each sortedSearchResults as result (result.id)}
-          <BmsSearchResult {result} {tableStates} onretry={retryTable} />
+          <BmsSearchResult {result} tableStates={session.states} onretry={retryTable} />
         {/each}
       </div>
     {:else if searchPhase === "searching"}
