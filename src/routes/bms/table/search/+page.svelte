@@ -109,6 +109,8 @@
   }
 
   function cancelSearch(): void {
+    // 终止在途下载并推进代际：否则在途表继续落状态表，直到下一次搜索才被掐断
+    session.cancel();
     searchResults = [];
     candidateMap = new Map();
     searchPhase = "idle";
