@@ -35,6 +35,7 @@
     type PanelAlign,
     type PanelPosition,
   } from "#lib/utils/ui/panel-position.js";
+  import { SCROLL_REVEAL_THRESHOLDS, applyScrollReveal } from "#lib/utils/ui/scroll-accumulator.js";
   import { page } from "$app/state";
 
   /**
@@ -46,7 +47,7 @@
    * （含 TableDock 避让），不再进顶栏。
    *
    * 显隐与弹层动画共用一套滚动信号：下滑隐藏、上滑显示用累积阈值
-   * （utils/ui/topbar-scroll），另有顶部悬停带与键盘焦点唤出（原“距文档底部
+   * （utils/ui/scroll-accumulator），另有顶部悬停带与键盘焦点唤出（原“距文档底部
    * 自动显示”随回到顶部迁出撤销）；滚动即收弹层并隐藏顶栏。弹层悬停协议：
    * 意图延迟 HOVER_OPEN_DELAY/HOVER_CLOSE_DELAY，
    * 移入面板保持；悬停展开后首次点击钉住，二次点击或外点/Escape 才收；面板内
@@ -68,9 +69,6 @@
   // 隐藏位移取 -250%（约 120px）：目录浮动件 absolute 挂在本容器下方
   // 88px 深处且不占容器高度，-150%（72px）只够藏胶囊本身，会在视口上缘
   // 露出目录件下缘约 28px 的残边；按目录件底缘（视口内约 100px）加深。
-
-  const SCROLL_DOWN_THRESHOLD = 50;
-  const SCROLL_UP_THRESHOLD = 20;
 
   // 悬停意图：停够 150ms 才展开，离开后留 250ms 给指针移入面板。
   const HOVER_OPEN_DELAY = 150;
@@ -300,27 +298,14 @@
       return;
     }
 
-    if (topbarVisibility.visible) {
-      if (delta > 0) {
-        accumulatedDelta += delta;
-        if (accumulatedDelta >= SCROLL_DOWN_THRESHOLD) {
-          topbarVisibility.hide();
-          accumulatedDelta = 0;
-        }
-      } else {
-        accumulatedDelta = 0;
-      }
-    } else {
-      if (delta < 0) {
-        accumulatedDelta += -delta;
-        if (accumulatedDelta >= SCROLL_UP_THRESHOLD) {
-          topbarVisibility.show();
-          accumulatedDelta = 0;
-        }
-      } else {
-        accumulatedDelta = 0;
-      }
-    }
+    const next = applyScrollReveal(
+      { shown: topbarVisibility.visible, accumulated: accumulatedDelta },
+      delta,
+      SCROLL_REVEAL_THRESHOLDS
+    );
+    accumulatedDelta = next.accumulated;
+    if (next.shown) topbarVisibility.show();
+    else topbarVisibility.hide();
   }
 
   // Escape 在 capture 阶段先于面板组的关闭与回焦执行：清掉悬停定时器，

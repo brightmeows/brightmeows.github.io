@@ -10,14 +10,10 @@
  * - 手动切换随时可用，守卫只约束滚动驱动的收起。
  */
 
+import { SCROLL_REVEAL_THRESHOLDS, applyScrollReveal } from "#lib/utils/ui/scroll-accumulator.js";
+
 export type DockExpansion = "expanded" | "collapsed";
 export type DockMode = "view" | "edit";
-
-/** 展开态下滑收起的累积阈值（px），对齐顶栏下滑隐藏阈值。 */
-export const DOCK_COLLAPSE_THRESHOLD = 50;
-
-/** 收起态上滑展开的累积阈值（px），对齐顶栏上滑显示阈值。 */
-export const DOCK_EXPAND_THRESHOLD = 20;
 
 /** 滚动事件时刻的外部守卫状态，由组件在事件处理器内现读现传。 */
 export interface DockGuards {
@@ -31,11 +27,10 @@ export interface DockGuards {
   keyboardFocus: boolean;
 }
 
-/** 滚动累积状态：expansion 为当前收展态，两个累积器分别服务收起与展开。 */
+/** 滚动累积状态：expansion 为当前收展态，accumulated 为当前方向累积量。 */
 export interface DockScrollState {
   expansion: DockExpansion;
-  accumulatedDown: number;
-  accumulatedUp: number;
+  accumulated: number;
 }
 
 /** 模式对应的初值收展态：编辑态展开、查看态收起。 */
@@ -47,14 +42,13 @@ export function initialDockExpansion(mode: DockMode): DockExpansion {
 export function createDockScrollState(mode: DockMode): DockScrollState {
   return {
     expansion: initialDockExpansion(mode),
-    accumulatedDown: 0,
-    accumulatedUp: 0,
+    accumulated: 0,
   };
 }
 
 /**
- * 应用一次滚动增量并返回下一状态。delta > 0 为下滑；累积与清零规则
- * 对齐顶栏 handleScroll（单向累积、反向清零、达阈值迁移并清零）。
+ * 应用一次滚动增量并返回下一状态；转移核在 utils/ui/scroll-accumulator
+ * （与顶栏显隐共用同一份语义与阈值），本函数只承接 dock 自己的守卫。
  */
 export function applyDockScroll(
   state: DockScrollState,
@@ -63,48 +57,25 @@ export function applyDockScroll(
 ): DockScrollState {
   if (guards.keyboardFocus) return state;
   if (guards.nearBottom) {
-    if (
-      state.expansion === "expanded" &&
-      state.accumulatedDown === 0 &&
-      state.accumulatedUp === 0
-    ) {
+    if (state.expansion === "expanded" && state.accumulated === 0) {
       return state;
     }
-    return { expansion: "expanded", accumulatedDown: 0, accumulatedUp: 0 };
+    return { expansion: "expanded", accumulated: 0 };
   }
-
   // busy 与待恢复草稿只豁免“滚动收起”这一个方向，展开方向照常。
-  const collapseBlocked = guards.busy || guards.draftPending;
-
-  if (state.expansion === "expanded") {
-    if (delta > 0) {
-      if (collapseBlocked) return state;
-      const accumulatedDown = state.accumulatedDown + delta;
-      if (accumulatedDown >= DOCK_COLLAPSE_THRESHOLD) {
-        return { expansion: "collapsed", accumulatedDown: 0, accumulatedUp: 0 };
-      }
-      return { expansion: "expanded", accumulatedDown, accumulatedUp: 0 };
-    }
-    if (state.accumulatedDown === 0) return state;
-    return { expansion: "expanded", accumulatedDown: 0, accumulatedUp: 0 };
-  }
-
-  if (delta < 0) {
-    const accumulatedUp = state.accumulatedUp + -delta;
-    if (accumulatedUp >= DOCK_EXPAND_THRESHOLD) {
-      return { expansion: "expanded", accumulatedDown: 0, accumulatedUp: 0 };
-    }
-    return { expansion: "collapsed", accumulatedDown: 0, accumulatedUp };
-  }
-  if (state.accumulatedUp === 0) return state;
-  return { expansion: "collapsed", accumulatedDown: 0, accumulatedUp: 0 };
+  const next = applyScrollReveal(
+    { shown: state.expansion === "expanded", accumulated: state.accumulated },
+    delta,
+    SCROLL_REVEAL_THRESHOLDS,
+    { hideBlocked: guards.busy || guards.draftPending }
+  );
+  return { expansion: next.shown ? "expanded" : "collapsed", accumulated: next.accumulated };
 }
 
 /** 手动切换收展态（点胶囊展开、点收起按钮收起），并清空两个累积器。 */
 export function toggleDockExpansion(state: DockScrollState): DockScrollState {
   return {
     expansion: state.expansion === "expanded" ? "collapsed" : "expanded",
-    accumulatedDown: 0,
-    accumulatedUp: 0,
+    accumulated: 0,
   };
 }
