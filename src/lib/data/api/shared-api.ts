@@ -44,32 +44,41 @@ export interface SharedCreateResult {
 
 /** 查询 id 是否可用（需登录）；带“曾被分发”提示。 */
 export async function fetchSharedCheckId(id: string): Promise<SharedCheckIdResult> {
-  return narrowSharedCheckId(
-    await requestJson(`/api/shared/check-id?id=${encodeURIComponent(id)}`),
-    id
+  const result = narrowSharedCheckId(
+    await requestJson(`/api/shared/check-id?id=${encodeURIComponent(id)}`)
   );
+  if (result === null) {
+    throw new Error(m["common.unknown_error"]());
+  }
+  return result;
 }
 
 /** 创建共享表（D1 占位后写 R2；冲突返回 409 的 id 已被占用）。 */
 export async function submitSharedCreate(payload: SharedPayloadBody): Promise<SharedCreateResult> {
-  return narrowSharedCreate(
+  const result = narrowSharedCreate(
     await requestJson("/api/shared/create", {
       method: "POST",
       body: JSON.stringify(payload),
-    }),
-    { id: payload.id, url: sharedTablePath(payload.id), entries: payload.data.length }
+    })
   );
+  if (result === null) {
+    throw new Error(m["common.unknown_error"]());
+  }
+  return result;
 }
 
 /** 整包保存（覆盖写 R2 + 更新 D1 元数据）。 */
 export async function submitSharedSave(payload: SharedPayloadBody): Promise<SharedSaveResult> {
-  return narrowSharedSave(
+  const result = narrowSharedSave(
     await requestJson("/api/shared/save", {
       method: "POST",
       body: JSON.stringify(payload),
-    }),
-    { id: payload.id, entries: payload.data.length }
+    })
   );
+  if (result === null) {
+    throw new Error(m["common.unknown_error"]());
+  }
+  return result;
 }
 
 /** 改 id（旧地址 301 到新地址，直到被他人认领）。 */
@@ -78,39 +87,49 @@ export async function submitSharedRename(id: string, newId: string): Promise<Sha
     await requestJson("/api/shared/rename", {
       method: "POST",
       body: JSON.stringify({ id, new_id: newId }),
-    }),
-    { id: newId, url: sharedTablePath(newId) }
+    })
   );
+  if (renamed === null) {
+    throw new Error(m["common.unknown_error"]());
+  }
   return { ...renamed, entries: 0 };
 }
 
 /** 删除进回收站（30 天内可恢复；期间 id 不释放）。 */
 export async function submitSharedDelete(id: string): Promise<{ id: string }> {
-  return {
-    id: narrowSharedDelete(
-      await requestJson("/api/shared/delete", {
-        method: "POST",
-        body: JSON.stringify({ id }),
-      }),
-      id
-    ).id,
-  };
+  const result = narrowSharedDelete(
+    await requestJson("/api/shared/delete", {
+      method: "POST",
+      body: JSON.stringify({ id }),
+    })
+  );
+  if (result === null) {
+    throw new Error(m["common.unknown_error"]());
+  }
+  return { id: result.id };
 }
 
 /** 从回收站恢复（超额拒绝）。 */
 export async function submitSharedRestore(id: string): Promise<SharedRestoreResult> {
-  return narrowSharedRestore(
+  const result = narrowSharedRestore(
     await requestJson("/api/shared/restore", {
       method: "POST",
       body: JSON.stringify({ id }),
-    }),
-    id
+    })
   );
+  if (result === null) {
+    throw new Error(m["common.unknown_error"]());
+  }
+  return result;
 }
 
 /** 自己的回收站列表（admin 看全部）。 */
 export async function fetchSharedRemoved(): Promise<SharedRemovedEntry[]> {
-  return narrowSharedRemoved(await requestJson("/api/shared/removed"));
+  const entries = narrowSharedRemoved(await requestJson("/api/shared/removed"));
+  if (entries === null) {
+    throw new Error(m["common.unknown_error"]());
+  }
+  return entries;
 }
 
 /**

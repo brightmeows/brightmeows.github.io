@@ -163,7 +163,7 @@ export async function handleAuthorize(
     ...(dirName === undefined ? {} : { dir_name: dirName }),
   });
   invalidateMergedManifest();
-  return json<AdminMutationResponse>({ ok: true });
+  return json<AdminMutationResponse>({ ok: true, restoredObjects: 0 });
 }
 
 /** 禁用动作处理：命中条目从清单隐藏，R2 数据保留。 */
@@ -202,7 +202,7 @@ export async function handleDisable(
     ...(dirName === undefined ? {} : { dir_name: dirName }),
   });
   invalidateMergedManifest();
-  return json<AdminMutationResponse>({ ok: true });
+  return json<AdminMutationResponse>({ ok: true, restoredObjects: 0 });
 }
 
 /** 替换动作处理：登记源 URL 到目标 URL 的改指规则。 */
@@ -254,7 +254,7 @@ export async function handleReplace(
     detail: action === "add" ? `指向 ${toRaw ?? ""}` : "移除规则",
   });
   invalidateMergedManifest();
-  return json<AdminMutationResponse>({ ok: true });
+  return json<AdminMutationResponse>({ ok: true, restoredObjects: 0 });
 }
 
 /** 元数据覆盖处理：写入名称、符号、标签等展示层覆盖。 */
@@ -303,7 +303,7 @@ export async function handleMeta(
     detail: clear ? "清除覆盖" : "更新覆盖",
   });
   invalidateMergedManifest();
-  return json<AdminMutationResponse>({ ok: true });
+  return json<AdminMutationResponse>({ ok: true, restoredObjects: 0 });
 }
 
 /** 站长恢复：不受作者与恢复窗口限制（人工判断）。 */

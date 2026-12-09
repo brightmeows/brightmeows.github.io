@@ -9,6 +9,7 @@ import { API_ERROR_CODES } from "@brightmeows/mirror/api";
 import type {
   AddResponse,
   DeleteResponse,
+  FetchStatusView,
   RemovedResponse,
   RestoreResponse,
 } from "@brightmeows/mirror/api";
@@ -302,7 +303,13 @@ export async function handleStatus(env: Env, requestId: string): Promise<Respons
   if (status === null) {
     return failure(404, "Request record not found", { code: API_ERROR_CODES.noRequestRecord });
   }
-  return json<StatusEntry>(status);
+  return json<FetchStatusView>({
+    id: status.id,
+    url: status.url,
+    state: status.state,
+    message: status.message ?? null,
+    updated_at: status.updated_at,
+  });
 }
 
 /**

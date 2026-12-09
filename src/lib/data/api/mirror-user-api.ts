@@ -44,13 +44,16 @@ export async function fetchCurrentUser(): Promise<CurrentUser | null> {
 
 /** 提交前预览：主站代抓 header 并返回表名与符号。 */
 export async function fetchPreview(url: string): Promise<PreviewResult> {
-  return narrowPreview(
+  const result = narrowPreview(
     await requestJson("/api/tables/preview", {
       method: "POST",
       body: JSON.stringify({ url }),
-    }),
-    url
+    })
   );
+  if (result === null) {
+    throw new Error(m["common.unknown_error"]());
+  }
+  return result;
 }
 
 /** 提交添加：入队并触发抓取工作流。 */
@@ -59,8 +62,7 @@ export async function submitAdd(url: string): Promise<AddResult> {
     await requestJson("/api/tables/add", {
       method: "POST",
       body: JSON.stringify({ url }),
-    }),
-    url
+    })
   );
   if (result === null) {
     throw new Error(m["userapi.no_request_id"]());
@@ -71,43 +73,52 @@ export async function submitAdd(url: string): Promise<AddResult> {
 /** 轮询添加请求状态。 */
 export async function fetchFetchStatus(requestId: string): Promise<FetchStatus> {
   const status = narrowFetchStatus(
-    await requestJson(`/api/tables/status/${encodeURIComponent(requestId)}`),
-    requestId
+    await requestJson(`/api/tables/status/${encodeURIComponent(requestId)}`)
   );
   if (status === null) {
     throw new Error(m["userapi.unknown_state"]());
   }
   // message 存的是错误码或自由文本：码按当前语言翻译，文本透传
   const message =
-    status.message === undefined ? undefined : (translateMessage(status.message) ?? status.message);
+    status.message === null ? undefined : (translateMessage(status.message) ?? status.message);
   return { ...status, ...(message === undefined ? {} : { message }) };
 }
 
 /** 列出自己 30 天内的删除记录（回收站视图）。 */
 export async function fetchRemoved(): Promise<RemovedRecord[]> {
-  return narrowRemovedEntries(await requestJson("/api/tables/removed"));
+  const entries = narrowRemovedEntries(await requestJson("/api/tables/removed"));
+  if (entries === null) {
+    throw new Error(m["common.unknown_error"]());
+  }
+  return entries;
 }
 
 /** 删除一张表（进入回收站）。 */
 export async function submitDelete(dirName: string): Promise<DeleteResponse> {
-  return narrowDelete(
+  const result = narrowDelete(
     await requestJson("/api/tables/delete", {
       method: "POST",
       body: JSON.stringify({ dir_name: dirName }),
-    }),
-    dirName
+    })
   );
+  if (result === null) {
+    throw new Error(m["common.unknown_error"]());
+  }
+  return result;
 }
 
 /** 自助恢复自己删除的表（30 天内）。 */
 export async function submitRestore(dirName: string): Promise<RestoreResponse> {
-  return narrowRestore(
+  const result = narrowRestore(
     await requestJson("/api/tables/restore", {
       method: "POST",
       body: JSON.stringify({ dir_name: dirName }),
-    }),
-    dirName
+    })
   );
+  if (result === null) {
+    throw new Error(m["common.unknown_error"]());
+  }
+  return result;
 }
 
 /** 登出：清除会话 cookie。 */

@@ -16,6 +16,15 @@ import { m } from "#lib/paraglide/messages.js";
 import type { MirrorMetaFields } from "#lib/types/bms-view.js";
 import type { StreamProgress } from "#lib/utils/infra/fetch-stream.js";
 
+/** 校验站长写操作响应；形状不符按协议漂移抛错（调用方走接口失败路径）。 */
+function mutationOrThrow(body: unknown): AdminMutationResult {
+  const result = narrowAdminMutation(body);
+  if (result === null) {
+    throw new Error(m["common.unknown_error"]());
+  }
+  return result;
+}
+
 /**
  * 站长治理接口的客户端封装。
  *
@@ -47,7 +56,7 @@ export async function adminAuthorize(
   dirName: string | undefined,
   action: "add" | "remove"
 ): Promise<AdminMutationResult> {
-  return narrowAdminMutation(
+  return mutationOrThrow(
     await requestJson("/api/admin/authorize", {
       method: "POST",
       body: JSON.stringify({
@@ -66,7 +75,7 @@ export async function adminDisable(
   action: "add" | "remove",
   note?: string
 ): Promise<AdminMutationResult> {
-  return narrowAdminMutation(
+  return mutationOrThrow(
     await requestJson("/api/admin/disable", {
       method: "POST",
       body: JSON.stringify({
@@ -85,7 +94,7 @@ export async function adminReplace(
   to: string | undefined,
   action: "add" | "remove"
 ): Promise<AdminMutationResult> {
-  return narrowAdminMutation(
+  return mutationOrThrow(
     await requestJson("/api/admin/replace", {
       method: "POST",
       body: JSON.stringify({
@@ -103,7 +112,7 @@ export async function adminMeta(
   action: "set" | "clear",
   fields: MirrorMetaFields
 ): Promise<AdminMutationResult> {
-  return narrowAdminMutation(
+  return mutationOrThrow(
     await requestJson("/api/admin/meta", {
       method: "POST",
       body: JSON.stringify({ action, url, ...fields }),
@@ -113,7 +122,7 @@ export async function adminMeta(
 
 /** 站长恢复（不受作者与窗口限制）。 */
 export async function adminRestore(dirName: string): Promise<AdminMutationResult> {
-  return narrowAdminMutation(
+  return mutationOrThrow(
     await requestJson("/api/admin/restore", {
       method: "POST",
       body: JSON.stringify({ dir_name: dirName }),
@@ -127,7 +136,6 @@ export async function adminRecheck(url: string): Promise<AdminRecheckResponse | 
     await requestJson("/api/admin/recheck", {
       method: "POST",
       body: JSON.stringify({ url }),
-    }),
-    url
+    })
   );
 }
