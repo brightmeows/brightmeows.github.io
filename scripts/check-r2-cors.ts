@@ -14,15 +14,8 @@
 
 import * as v from "valibot";
 
+import { requireEnv } from "./ruleset-common.ts";
 import { CONFIG_PATH, readSiteConfig } from "./site-config.ts";
-
-function requireEnv(name: string): string {
-  const value = process.env[name];
-  if (typeof value !== "string" || value.trim() === "") {
-    throw new Error(`缺少环境变量 ${name}（比对桶 CORS 需要它，刻意不静默跳过）`);
-  }
-  return value;
-}
 
 /** 从 policy 里取出全部来源（多规则时取并集）。 */
 export function collectLiveOrigins(policy: unknown): string[] {
@@ -59,9 +52,9 @@ export function diffOrigins(expected: string[], live: string[]): string[] {
 
 async function main(): Promise<void> {
   const config = readSiteConfig(CONFIG_PATH);
-  const token = requireEnv("CLOUDFLARE_API_TOKEN");
-  const accountId = requireEnv("CLOUDFLARE_ACCOUNT_ID");
-  const bucket = requireEnv("R2_BUCKET");
+  const token = requireEnv("CLOUDFLARE_API_TOKEN", "比对桶 CORS");
+  const accountId = requireEnv("CLOUDFLARE_ACCOUNT_ID", "比对桶 CORS");
+  const bucket = requireEnv("R2_BUCKET", "比对桶 CORS");
 
   const url = `https://api.cloudflare.com/client/v4/accounts/${accountId}/r2/buckets/${bucket}/cors`;
   const res = await fetch(url, { headers: { authorization: `Bearer ${token}` } });

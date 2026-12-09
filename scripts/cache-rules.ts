@@ -11,6 +11,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { isRecord } from "./guards.ts";
+import {
+  readBoolean,
+  readNumber,
+  readString,
+  requireHost,
+  requireString,
+} from "./ruleset-common.ts";
 
 /** 默认配置文件路径（仓库根下的 config/cache-rules.json）。 */
 export const CACHE_RULE_CONFIG_PATH = path.resolve(
@@ -68,36 +75,6 @@ export interface LiveCacheRule {
   browserTtlDefault: number | undefined;
   hasCacheKey: boolean;
   unexpectedActionParameters: string[];
-}
-
-function readString(record: Record<string, unknown>, key: string): string | undefined {
-  const value = record[key];
-  return typeof value === "string" ? value : undefined;
-}
-
-function readBoolean(record: Record<string, unknown>, key: string): boolean | undefined {
-  const value = record[key];
-  return typeof value === "boolean" ? value : undefined;
-}
-
-function readNumber(record: Record<string, unknown>, key: string): number | undefined {
-  const value = record[key];
-  return typeof value === "number" ? value : undefined;
-}
-
-function requireString(value: unknown, where: string): string {
-  if (typeof value !== "string" || value.trim() === "") {
-    throw new Error(`${where} 必须是非空字符串`);
-  }
-  return value;
-}
-
-function requireHost(value: unknown, where: string): string {
-  const raw = requireString(value, where);
-  if (!/^[a-z0-9.-]+$/u.test(raw)) {
-    throw new Error(`${where} 不是合法主机名：${raw}`);
-  }
-  return raw;
 }
 
 function requirePositiveInteger(value: unknown, where: string): number {
