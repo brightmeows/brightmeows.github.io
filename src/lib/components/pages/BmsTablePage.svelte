@@ -1208,24 +1208,7 @@
 {#snippet chartsContent()}
   <EntriesPanel
     editing={isEdit}
-    bind:entries={model.entries}
-    bind:staged={model.staging.staged}
-    stagedEpoch={model.staging.epoch}
-    levels={model.levels}
-    symbol={model.symbol}
-    bind:levelHints={model.levelHints}
-    bind:courseModel={model.courseModel}
-    dataReady={model.dataReady}
-    disabled={isEdit ? model.busy || !dataReady : false}
-    loadState={model.dataLoadState}
-    loadMessage={model.loadMessage}
-    loadDetail={model.loadDetail}
-    loadLoaded={model.loadBytes.loaded}
-    loadTotal={model.loadBytes.total}
-    dataError={model.dataError}
-    onRetry={model.retryData}
-    onChange={model.markDirty}
-    onNotice={(value: EditorNotice) => (model.notice = value)}
+    {model}
     onAddDrawerOpenChange={(open: boolean) => (addDrawerOpen = open)}
     bind:hiddenLevels
     bind:hideUnassigned
