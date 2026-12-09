@@ -47,7 +47,7 @@
    * （含 TableDock 避让），不再进顶栏。
    *
    * 显隐与弹层动画共用一套滚动信号：下滑隐藏、上滑显示用累积阈值
-   * （utils/ui/topbar-scroll），另有顶部悬停带与键盘焦点唤出（原“距文档底部
+   * （utils/ui/scroll-accumulator），另有顶部悬停带与键盘焦点唤出（原“距文档底部
    * 自动显示”随回到顶部迁出撤销）；滚动即收弹层并隐藏顶栏。弹层悬停协议：
    * 意图延迟 HOVER_OPEN_DELAY/HOVER_CLOSE_DELAY，
    * 移入面板保持；悬停展开后首次点击钉住，二次点击或外点/Escape 才收；面板内
