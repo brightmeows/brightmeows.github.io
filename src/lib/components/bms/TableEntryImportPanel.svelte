@@ -15,14 +15,10 @@
   import Checkbox from "#lib/components/ui/Checkbox.svelte";
   import LoadingProgress from "#lib/components/ui/LoadingProgress.svelte";
   import { btnGhost, inputEditorMono } from "#lib/constants/ui-classes.js";
-  import {
-    loadChartSourceData,
-    loadChartSources,
-    type ChartSource,
-  } from "#lib/data/api/bms-sources.js";
+  import { sourceKeyOf } from "#lib/data/chart-source-browser-state.js";
+  import { createChartSourceBrowser } from "#lib/data/chart-source-browser.svelte.js";
   import { m } from "#lib/paraglide/messages.js";
-  import { errorMessageOf } from "#lib/utils/infra/error.js";
-  import { progressDetail, progressView } from "#lib/utils/infra/progress.js";
+  import { progressDetail } from "#lib/utils/infra/progress.js";
 
   /**
    * 跨表选择导入：从镜像或共享表里按标题/哈希挑条目追加到当前表。
@@ -39,33 +35,22 @@
 
   let { entries, disabled = false, defaultOpen = false, onapply }: Props = $props();
 
-  const SOURCE_LIMIT = 30;
   const PAGE_SIZE = 50;
 
-  let sources = $state<ChartSource[]>([]);
-  let sourcesLoaded = $state(false);
-  let sourcesProgress = $state({ loaded: 0, total: 0 });
-  let sourceQuery = $state("");
-  let selectedSource = $state<ChartSource | null>(null);
-  let sourceEntries = $state<Record<string, unknown>[]>([]);
-  let sourceName = $state("");
-  let loading = $state(false);
-  let sourceProgress = $state({ loaded: 0, total: 0 });
-  let loadError = $state<string | null>(null);
+  const browser = createChartSourceBrowser({
+    onReset: () => {
+      selected = new Set();
+      chartQuery = "";
+      currentPage = 1;
+    },
+  });
   let chartQuery = $state("");
   let currentPage = $state(1);
   let selected = $state<Set<number>>(new Set());
   let keepLevel = $state(false);
 
-  const sourceMatches = $derived.by(() => {
-    const needle = sourceQuery.trim().normalize("NFKC").toLowerCase();
-    if (needle === "") return sources.slice(0, SOURCE_LIMIT);
-    return sources
-      .filter((source) => source.label.normalize("NFKC").toLowerCase().includes(needle))
-      .slice(0, SOURCE_LIMIT);
-  });
   const filteredIndices = $derived(
-    filterEntryIndices(sourceEntries, { level: { kind: "all" }, query: chartQuery })
+    filterEntryIndices(browser.sourceEntries, { level: { kind: "all" }, query: chartQuery })
   );
   const pages = $derived(pageCount(filteredIndices.length, PAGE_SIZE));
   const safePage = $derived(Math.min(Math.max(1, currentPage), pages));
@@ -77,51 +62,9 @@
   const pageSomeSelected = $derived(
     !pageAllSelected && pageIndices.some((index) => selected.has(index))
   );
-  const sourcesProgressView = $derived(progressView(sourcesProgress.loaded, sourcesProgress.total));
-  const sourceProgressView = $derived(progressView(sourceProgress.loaded, sourceProgress.total));
-
   onMount(() => {
-    void loadSources();
+    void browser.ensureSources();
   });
-
-  async function loadSources(): Promise<void> {
-    sourcesProgress = { loaded: 0, total: 0 };
-    sources = await loadChartSources((progress) => {
-      sourcesProgress = { loaded: progress.loaded, total: progress.total };
-    });
-    sourcesLoaded = true;
-  }
-
-  async function loadSource(source: ChartSource): Promise<void> {
-    loading = true;
-    loadError = null;
-    selectedSource = source;
-    sourceEntries = [];
-    sourceName = "";
-    sourceProgress = { loaded: 0, total: 0 };
-    selected = new Set();
-    chartQuery = "";
-    currentPage = 1;
-    try {
-      const data = await loadChartSourceData(source, (progress) => {
-        sourceProgress = { loaded: progress.loaded, total: progress.total };
-      });
-      sourceEntries = data.entries;
-      sourceName = data.name;
-    } catch (error) {
-      loadError = errorMessageOf(error, m["common.unknown_error"]());
-    } finally {
-      loading = false;
-    }
-  }
-
-  function closeSource(): void {
-    selectedSource = null;
-    sourceEntries = [];
-    sourceName = "";
-    selected = new Set();
-    loadError = null;
-  }
 
   function toggleSelected(index: number): void {
     selected = toggleSelection(selected, index);
@@ -140,11 +83,11 @@
   }
 
   function applySelection(): void {
-    if (selected.size === 0 || selectedSource === null) return;
+    if (selected.size === 0 || browser.selected === null) return;
     const ordered = [...selected].sort((a, b) => a - b);
     const picked: Record<string, unknown>[] = [];
     for (const index of ordered) {
-      const source = sourceEntries[index];
+      const source = browser.sourceEntries[index];
       if (source !== undefined) picked.push(source);
     }
     const { added, skipped } = splitNewEntries(entries, picked);
@@ -156,15 +99,15 @@
     onapply({
       added: prepared,
       skipped,
-      sourceLabel: sourceName === "" ? selectedSource.id : sourceName,
+      sourceLabel: browser.sourceName === "" ? browser.selected.id : browser.sourceName,
     });
     selected = new Set();
   }
 
   /** 整表补全：源表全部条目按哈希判重后一次追加，跳过重复。 */
   function applyFillAll(): void {
-    if (selectedSource === null) return;
-    const { added, skipped } = splitNewEntries(entries, sourceEntries);
+    if (browser.selected === null) return;
+    const { added, skipped } = splitNewEntries(entries, browser.sourceEntries);
     const prepared = added.map((item) => {
       const copy = { ...item };
       if (!keepLevel) delete copy.level;
@@ -173,7 +116,7 @@
     onapply({
       added: prepared,
       skipped,
-      sourceLabel: sourceName === "" ? selectedSource.id : sourceName,
+      sourceLabel: browser.sourceName === "" ? browser.selected.id : browser.sourceName,
     });
   }
 
@@ -188,35 +131,37 @@
   </summary>
 
   <div class="mt-3">
-    {#if selectedSource === null}
+    {#if browser.selected === null}
       <p class="mb-2 text-[0.85rem] text-white-60">{m["editor.entry.import.source_hint"]()}</p>
       <input
         class="{inputEditorMono} max-w-96"
         type="text"
-        bind:value={sourceQuery}
+        bind:value={browser.query}
         placeholder={m["editor.entry.import.source_search"]()}
         {disabled}
       />
-      {#if !sourcesLoaded}
+      {#if !browser.sourcesLoaded}
         <div class="mt-2">
           <LoadingProgress
             variant="compact"
             message={m["editor.entry.import.loading"]()}
-            progress={sourcesProgressView.determinate ? sourcesProgressView.percent : -1}
-            detail={progressDetail(sourcesProgress.loaded, sourcesProgress.total)}
+            progress={browser.sourcesProgressView.determinate
+              ? browser.sourcesProgressView.percent
+              : -1}
+            detail={progressDetail(browser.sourcesProgress.loaded, browser.sourcesProgress.total)}
           />
         </div>
-      {:else if sources.length === 0}
+      {:else if browser.sources.length === 0}
         <p class="mt-2 text-[0.85rem] text-white-50">{m["editor.entry.import.no_sources"]()}</p>
       {:else}
         <ul class="mt-2 max-h-64 overflow-auto">
-          {#each sourceMatches as source (source.kind + ":" + source.id)}
+          {#each browser.sourceMatches as source (source.kind + ":" + source.id)}
             <li class="border-b border-white-5 last:border-b-0">
               <button
                 class="w-full cursor-pointer px-1 py-1.5 text-left text-[0.85rem] text-white-75 transition-colors duration-150 hover:bg-white-5 hover:text-white"
                 type="button"
                 {disabled}
-                onclick={() => void loadSource(source)}
+                onclick={() => void browser.select(sourceKeyOf(source))}
               >
                 {source.label}
               </button>
@@ -228,26 +173,28 @@
       <div class="mb-2 flex flex-wrap items-center gap-2">
         <span class="text-[0.9rem] text-white-80">
           {m["editor.entry.import.source_label"]()}
-          <span class="text-white-60">{sourceName === "" ? selectedSource.id : sourceName}</span>
+          <span class="text-white-60"
+            >{browser.sourceName === "" ? (browser.selected?.id ?? "") : browser.sourceName}</span
+          >
         </span>
         <span class="text-[0.85rem] text-white-50">
-          {m["editor.entry.import.source_count"]({ count: sourceEntries.length })}
+          {m["editor.entry.import.source_count"]({ count: browser.sourceEntries.length })}
         </span>
-        <button class="{btnGhost} ml-auto" type="button" {disabled} onclick={closeSource}>
+        <button class="{btnGhost} ml-auto" type="button" {disabled} onclick={() => browser.close()}>
           {m["common.cancel"]()}
         </button>
       </div>
 
-      {#if loading}
+      {#if browser.loading}
         <LoadingProgress
           variant="compact"
           message={m["editor.entry.import.loading"]()}
-          progress={sourceProgressView.determinate ? sourceProgressView.percent : -1}
-          detail={progressDetail(sourceProgress.loaded, sourceProgress.total)}
+          progress={browser.dataProgressView.determinate ? browser.dataProgressView.percent : -1}
+          detail={progressDetail(browser.dataProgress.loaded, browser.dataProgress.total)}
         />
-      {:else if loadError !== null}
+      {:else if browser.dataError !== null}
         <p class="text-[0.85rem] text-error">
-          {m["editor.entry.import.failed"]({ detail: loadError })}
+          {m["editor.entry.import.failed"]({ detail: browser.dataError })}
         </p>
       {:else}
         <div class="mb-2 flex flex-wrap items-center gap-2">
@@ -268,7 +215,7 @@
           <button
             class={btnGhost}
             type="button"
-            disabled={disabled || sourceEntries.length === 0}
+            disabled={disabled || browser.sourceEntries.length === 0}
             onclick={applyFillAll}
           >
             {m["editor.entry.import.fill_missing"]()}
@@ -325,7 +272,7 @@
             </thead>
             <tbody>
               {#each pageIndices as index (index)}
-                {@const entry = sourceEntries[index] ?? {}}
+                {@const entry = browser.sourceEntries[index] ?? {}}
                 <tr class="hover:bg-white-5 last:[&>td]:border-b-0">
                   <td class="table-td-glass px-2">
                     <Checkbox
