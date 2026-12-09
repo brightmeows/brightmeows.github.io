@@ -246,6 +246,8 @@
    * act 内做 api 调用与本地状态更新，执行后重拉清单；reloadOverview 时同步
    * 重拉管理区总览。返回是否执行成功（守卫与取消按 false），replace 与回收站
    * 动作的返回值供面板收起表单。
+   * recheck（异步派发重抓，自带单飞守卫与行内反馈）反馈形态不同质，
+   * 刻意不走此入口，勿以统一为由收编。
    */
   async function adminRun(spec: {
     confirmText?: string | undefined;
