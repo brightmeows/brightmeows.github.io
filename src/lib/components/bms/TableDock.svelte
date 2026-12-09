@@ -34,7 +34,8 @@
    * 右下角另有回到顶部浮动件（BackToTopButton，z 低于本 dock）：本 dock 展开时
    * 面板盖住它是刻意的避让设计；收起态下它抬高在本 dock 上方。
    * 收展由 controllers/table-dock 状态机驱动（编辑态默认展开、查看态默认收起，
-   * 模式切换重置初值并滚回页首；滚动累积阈值下滑收起、上滑展开、停止不展开；
+   * 模式切换重置初值并滚回页首；下滑累积自动收起，上滑不展开面板——收起态
+   * 上滑累积到阈值让菜单按钮摇一下提示存在，带 NUDGE_COOLDOWN_MS 冷却；
    * 键盘焦点在 dock 内冻结，busy 与待恢复草稿豁免滚动收起；距页底不强制展开——
    * 保存常驻后强制展开会遮住行内操作）。编辑态仅额外动态加载导入器渲染进导入段。
    */
@@ -57,9 +58,9 @@
    * - 保存常驻收起态与面板内，不埋进菜单；状态胶囊只读，菜单按钮负责
    *   展开；
    * - 收展由 controllers/table-dock 的状态机驱动：模式初值（编辑展开、
-   *   查看收起）、滚动方向（下滑收起、上滑展开，累积阈值同顶栏）、
-   *   键盘焦点冻结；busy 与待恢复草稿豁免滚动收起；保存常驻后不再在
-   *   页底强制展开，避免面板遮住行内操作；
+   *   查看收起）、下滑累积自动收起（阈值同顶栏，busy 与待恢复草稿豁免）；
+   *   上滑不展开面板，收起态上滑累积到阈值摇一下菜单按钮（冷却节流）；
+   *   键盘焦点冻结；不再在页底强制展开，避免面板遮住行内操作；
    * - 状态与操作自标题区迁入（2026-11），标题区只留身份信息与分区导航。
    *   2026-11 收起态拆分：查看态主操作一步直达编辑，不再经由“查看中”
    *   胶囊两跳，“查看中”只在展开面板头保留。
@@ -128,6 +129,12 @@
   let expansion = $state<DockExpansion>(scrollState.expansion);
   let keyboardFocus = $state(false);
   let lastScrollY = 0;
+  /** 收起态上滑提示的冷却计时：冷却期内不累积也不触发。 */
+  let lastNudgeAt = 0;
+  /** 提示冷却时长；覆盖动画时长，连续滚动至多以该频率摇动一次。 */
+  const NUDGE_COOLDOWN_MS = 2000;
+  /** 菜单按钮摇动动画的播放开关：nudge 计数变化置位，animationend 复位。 */
+  let nudging = $state(false);
   /** 展开面板根元素：外点收起用它判断按下目标是否在面板内。 */
   // svelte-ignore non_reactive_update —— bind:this 的元素引用无需触发渲染，事件回调实时读取
   let panelRoot: HTMLElement | null = null;
@@ -176,9 +183,8 @@
     return {
       busy: model.busy,
       draftPending: model.pendingDraft !== null,
-      // 保存常驻收起态与“菜单”文字后，不再需要在页底强制展开面板；
-      // 强制展开会遮住正文右侧的行内操作，改为用户主动打开。
-      nearBottom: false,
+      // 提示冷却自上次触发起算；冷却期内收起态上滑不累积也不触发。
+      nudgeBlocked: performance.now() - lastNudgeAt < NUDGE_COOLDOWN_MS,
       keyboardFocus,
     };
   }
@@ -187,7 +193,12 @@
     const current = window.scrollY;
     const delta = current - lastScrollY;
     lastScrollY = current;
+    const previousNudge = scrollState.nudge;
     scrollState = applyDockScroll(scrollState, delta, scrollGuards());
+    if (scrollState.nudge !== previousNudge) {
+      lastNudgeAt = performance.now();
+      nudging = true;
+    }
     expansion = scrollState.expansion;
   }
 
@@ -274,6 +285,37 @@
     return signals;
   });
 </script>
+
+<style>
+  /* 收起态上滑触发的菜单按钮提示：一次轻摇，触发频率由滚动状态机的冷却控制。
+     reduced-motion 下跳过动画（animationend 不再触发，nudging 保持 true 无
+     副作用，冷却照常节流）。 */
+  @keyframes dock-menu-nudge {
+    0%,
+    100% {
+      transform: rotate(0deg);
+    }
+    20% {
+      transform: rotate(-7deg);
+    }
+    45% {
+      transform: rotate(6deg);
+    }
+    70% {
+      transform: rotate(-3deg);
+    }
+  }
+
+  .dock-menu-nudge {
+    animation: dock-menu-nudge 0.6s ease-in-out;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dock-menu-nudge {
+      animation: none;
+    }
+  }
+</style>
 
 {#if expansion === "expanded"}
   <div
@@ -555,11 +597,14 @@
       {/if}
     {/if}
     <button
-      class="glass-shadow-float flex items-center gap-2 rounded-full bg-glass px-3 py-2.5 backdrop-blur"
+      class="glass-shadow-float flex items-center gap-2 rounded-full bg-glass px-3 py-2.5 backdrop-blur {nudging
+        ? 'dock-menu-nudge'
+        : ''}"
       type="button"
       aria-label={m["editor.dock.menu"]()}
       title={m["editor.dock.menu"]()}
       onclick={toggleExpansion}
+      onanimationend={() => (nudging = false)}
     >
       <SlidersHorizontal class="size-4 text-white-80" aria-hidden="true" />
       <span class="text-[0.85rem] whitespace-nowrap text-white-85">
