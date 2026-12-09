@@ -216,11 +216,6 @@ export function serializeCourse(model: CourseModel): unknown {
     : flat;
 }
 
-/** 模型中没有任何课程。 */
-export function isCourseEmpty(model: CourseModel): boolean {
-  return model.groups.every((group) => group.courses.length === 0);
-}
-
 /** 课程的展示标签：名称为空时回退到“未命名”。 */
 export function courseChartHash(item: CourseChartItem): string {
   return (item.md5.trim() || item.sha256.trim()).toLowerCase();

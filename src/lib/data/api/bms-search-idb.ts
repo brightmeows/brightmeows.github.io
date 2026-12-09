@@ -54,14 +54,6 @@ function getDB(): Promise<IDBDatabase | null> {
   return dbPromise;
 }
 
-function closeDB(): void {
-  const p = dbPromise;
-  dbPromise = null;
-  void p?.then((db) => {
-    if (db) db.close();
-  });
-}
-
 /** 读取指定索引组的缓存 manifest；缺失或结构非法时返回 null。 */
 export async function getCachedManifest(
   group: IndexGroup
@@ -132,16 +124,6 @@ export async function setCachedHashIndices(indices: HashIndexBundle): Promise<vo
   ]);
 }
 
-/** 清空缓存并关闭连接 */
-export async function clearCache(): Promise<void> {
-  const db = await getDB();
-  if (!db) return;
-
-  await clearStore(db, INDEX_STORE);
-  await clearStore(db, META_STORE);
-  closeDB();
-}
-
 // ---- internal helpers ----
 
 function getFromStore<T>(db: IDBDatabase, store: string, key: IDBValidKey): Promise<T | undefined> {
@@ -166,16 +148,5 @@ function putInStore(
     const req = tx.objectStore(store).put(value, key);
     req.onsuccess = () => resolve();
     req.addEventListener("error", () => reject(req.error ?? new Error(`IDB put ${store} failed`)));
-  });
-}
-
-function clearStore(db: IDBDatabase, store: string): Promise<void> {
-  return new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(store, "readwrite");
-    const req = tx.objectStore(store).clear();
-    req.onsuccess = () => resolve();
-    req.addEventListener("error", () =>
-      reject(req.error ?? new Error(`IDB clear ${store} failed`))
-    );
   });
 }

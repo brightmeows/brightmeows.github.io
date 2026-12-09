@@ -2,13 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import type { MirrorTableItem } from "./types.ts";
 import {
-  DAILY_OPERATION_LIMIT,
   applyMetaOverride,
   emptyUserLayer,
   mergeTableList,
   normalizeTableUrl,
   parseFetchedEntry,
-  remainingOperations,
   serializeUserRecord,
   tableUrlKey,
   utcDateStamp,
@@ -311,10 +309,5 @@ describe("解析与序列化", () => {
 describe("限次与节流", () => {
   it("UTC 日期戳取日期部分", () => {
     expect(utcDateStamp(new Date("2026-09-21T23:59:59.000Z"))).toBe("2026-09-21");
-  });
-
-  it("剩余次数不为负", () => {
-    expect(remainingOperations(0)).toBe(DAILY_OPERATION_LIMIT);
-    expect(remainingOperations(DAILY_OPERATION_LIMIT + 5)).toBe(0);
   });
 });

@@ -139,15 +139,6 @@ export function textToLevelOrder(text: string): string[] | undefined {
   return lines.length > 0 ? lines : undefined;
 }
 
-/** 条目编辑框：单行文本 → 数组（无点分隔符，按空行切段）。 */
-export function textToLines(text: string): string[] | undefined {
-  const lines = text
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line !== "");
-  return lines.length > 0 ? lines : undefined;
-}
-
 /** 逻辑页数（至少 1）。 */
 export function pageCount(total: number, pageSize: number): number {
   if (pageSize <= 0) return 1;

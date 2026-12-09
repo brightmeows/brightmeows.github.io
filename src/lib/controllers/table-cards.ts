@@ -45,14 +45,6 @@ export function defaultViewSections(): TableCardId[] {
   return ["charts"];
 }
 
-/** 切换一张卡；关闭最后一张时原样返回，页面据此提示至少保留一张。 */
-export function toggleCardShow(current: readonly TableCardId[], id: TableCardId): TableCardId[] {
-  const next = new Set(current);
-  if (next.has(id)) next.delete(id);
-  else next.add(id);
-  return next.size === 0 ? [...current] : orderCards(next);
-}
-
 /** 显式设置一张卡的显隐；关闭最后一张时原样返回。 */
 export function setCardShow(
   current: readonly TableCardId[],

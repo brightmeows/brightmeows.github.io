@@ -80,11 +80,6 @@ export function canonicalJson(value: unknown): string {
   throw new TypeError(`无法规范化的 JSON 值：${typeof value}`);
 }
 
-/** 顺序无关的 JSON 语义相等判定。 */
-export function jsonEquals(left: unknown, right: unknown): boolean {
-  return canonicalJson(left) === canonicalJson(right);
-}
-
 /** 深拷贝 JSON 值，避免改动调用方持有的对象。 */
 export function cloneJson<T>(value: T): T {
   return structuredClone(value);

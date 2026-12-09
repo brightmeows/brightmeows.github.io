@@ -8,7 +8,6 @@ import {
   serializeCardShow,
   setCardShow,
   setSectionOpen,
-  toggleCardShow,
 } from "./table-cards";
 
 describe("parseCardShow", () => {
@@ -58,17 +57,6 @@ describe("defaultCardShow", () => {
 describe("defaultViewSections", () => {
   it("查看态默认只展开谱面", () => {
     expect(defaultViewSections()).toEqual(["charts"]);
-  });
-});
-
-describe("toggleCardShow", () => {
-  it("加卡与去卡都按固定顺序", () => {
-    expect(toggleCardShow(["charts"], "header")).toEqual(["header", "charts"]);
-    expect(toggleCardShow(["header", "charts", "course"], "charts")).toEqual(["header", "course"]);
-  });
-
-  it("关闭最后一张时原样返回", () => {
-    expect(toggleCardShow(["charts"], "charts")).toEqual(["charts"]);
   });
 });
 
