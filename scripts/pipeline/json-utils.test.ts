@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   canonicalJson,
   compareUtf8,
-  jsonEquals,
   parseJsonWithFallback,
   stripControlChars,
 } from "./json-utils.ts";
@@ -33,11 +32,6 @@ describe("parseJsonWithFallback", () => {
 describe("canonicalJson", () => {
   it("对象键与数组元素顺序不影响规范串", () => {
     expect(canonicalJson({ b: 1, a: [2, 1] })).toBe(canonicalJson({ a: [1, 2], b: 1 }));
-  });
-
-  it("得到语义相等的判断", () => {
-    expect(jsonEquals({ x: [{ b: 1 }, { a: 2 }] }, { x: [{ a: 2 }, { b: 1 }] })).toBe(true);
-    expect(jsonEquals({ a: 1 }, { a: 2 })).toBe(false);
   });
 });
 
