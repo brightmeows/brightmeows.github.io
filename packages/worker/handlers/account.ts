@@ -27,7 +27,13 @@ import { readOperationCount } from "../store/quota.ts";
 export async function handleMe(request: Request, env: Env, now: Date): Promise<Response> {
   const session = await getSession(env, request, now);
   if (session === null) {
-    return json<MeResponse>({ login: null, limit: DAILY_OPERATION_LIMIT });
+    return json<MeResponse>({
+      login: null,
+      role: null,
+      used: 0,
+      limit: DAILY_OPERATION_LIMIT,
+      remaining: DAILY_OPERATION_LIMIT,
+    });
   }
   const used = await readOperationCount(env, session.login, now);
   return json<MeResponse>({

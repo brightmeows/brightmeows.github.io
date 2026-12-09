@@ -1,36 +1,30 @@
 /**
- * `/api/*` 接口契约：端点的响应类型、窄化函数（含字段级兜底）、错误封套
- * 与错误码常量表。
+ * `/api/*` 接口契约：端点形状与运行时校验单一来源。
  *
- * 消费方三方，同一端点的形状只在此处定义一次：
- * - Worker handlers（packages/worker/）：构造响应时以响应类型标注、报错时
- *   引用错误码常量（failure 的 code 参数收 ApiErrorCode，字面量会被
- *   check:worker 拒绝）；
- * - 站点客户端（src/lib/data/）：端点函数用窄化函数兜底响应字段；
- * - 脚本内部客户端（scripts/internal-api.ts）：内部端点的类型来源。
+ * 每个端点的 wire 形状用规格（packages/mirror/src/schema.ts）声明一次，
+ * 响应类型由规格派生（Output），运行时校验即规格的 parse——同一事实
+ * 只声明一处。响应由 Worker 与站点原子同发（部署含静态资产），字段级
+ * 兜底没有存在理由：形状不符整体返回 null，调用方走错误路径。
  *
- * 兜底语义由 api.test.ts 锁定：非 admin 端点与 2026-10 之前的客户端实现
- * 逐字段一致（缺失字段回落默认值或请求入参）；admin 端点窄化自 2026-10
- * 新增（此前客户端是类型断言、无运行时校验），语义见各函数注释。窄化
- * 不做 i18n——校验失败返回 null 或兜底值，错误文案由调用方翻译（内核无
- * 消息依赖）。
+ * 字段两级语义，规格上区分：
+ * - 可空（nullable）：字段在场、值为 null（协议显式空，如匿名 login）；
+ * - 可选（optional）：键可能不在场（行级数据缺失，如条目的 dir_name）。
+ * 端点级固定字段一律全场在场（total）；行级可选字段随数据缺席。
+ *
+ * 消费方三方：
+ * - Worker handlers（响应构造以派生类型标注、报错引用错误码常量）；
+ * - 站点客户端（src/lib/data/ 的端点函数做整体校验）；
+ * - 脚本内部客户端（scripts/internal-api.ts，请求类型仍手写：请求侧
+ *   不做运行时校验，服务器有完整强验证）。
+ *
+ * 语义视图（如 MeAccount）是对 wire 形状的窄化映射，保留手写接口；
+ * narrowXxx 函数名保持消费方调用形态稳定（签名去掉兜底入参）。
  *
  * 约束与镜像内核一致：零依赖、可擦除语法、相对导入带 .ts 扩展名。
  */
 
-import { isRecord } from "./types.ts";
-import { AUDIT_ACTIONS } from "./user-layer.ts";
-import type {
-  AddedEntry,
-  AuditEntry,
-  AuthorizedEntry,
-  DisabledEntry,
-  MetaOverride,
-  RemovedEntry,
-  ReplaceRuleEntry,
-  StatusEntry,
-  UserRole,
-} from "./user-layer.ts";
+import { field, objectSpec, type Output } from "./schema.ts";
+import { AUDIT_ACTIONS, type UserRole } from "./user-layer.ts";
 
 // ---------------------------------------------------------------------------
 // 错误封套与错误码
@@ -107,23 +101,22 @@ export const API_ERROR_CODES = {
 export type ApiErrorCode = (typeof API_ERROR_CODES)[keyof typeof API_ERROR_CODES];
 
 // ---------------------------------------------------------------------------
-// 窄化基础
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
 // 账号（GET /api/me）
 // ---------------------------------------------------------------------------
 
-/** `GET /api/me` 的线上形状：未登录时只有 login（null）与 limit。 */
-export interface MeResponse {
-  login: string | null;
-  role?: UserRole;
-  used?: number;
-  limit: number;
-  remaining?: number;
-}
+/** `GET /api/me` 的线上形状：匿名时 login/role 为 null，计数归零。 */
+const meShape = objectSpec({
+  login: field.nullable(field.string()),
+  role: field.nullable(field.literal("admin", "user")),
+  used: field.number(),
+  limit: field.number(),
+  remaining: field.number(),
+});
 
-/** 登录态的客户端视图（字段已兜底为必有值）。 */
+/** `GET /api/me` 的线上形状（类型由规格派生）。 */
+export type MeResponse = Output<typeof meShape>;
+
+/** 登录态的客户端视图（语义窄化：匿名返回 null，role 缺省 user）。 */
 export interface MeAccount {
   login: string;
   role: UserRole;
@@ -132,17 +125,17 @@ export interface MeAccount {
   remaining: number;
 }
 
-/** 窄化登录态：未登录（login 缺失或为空）返回 null，其余字段兜底。 */
+/** 校验登录态；匿名（login 为 null 或空串）返回 null。 */
 export function narrowMe(body: unknown): MeAccount | null {
-  if (!isRecord(body)) return null;
-  const login = body.login;
-  if (typeof login !== "string" || login === "") return null;
+  const parsed = meShape.parse(body);
+  if (!parsed.ok) return null;
+  if (parsed.value.login === null || parsed.value.login === "") return null;
   return {
-    login,
-    role: body.role === "admin" ? "admin" : "user",
-    used: typeof body.used === "number" ? body.used : 0,
-    limit: typeof body.limit === "number" ? body.limit : 0,
-    remaining: typeof body.remaining === "number" ? body.remaining : 0,
+    login: parsed.value.login,
+    role: parsed.value.role ?? "user",
+    used: parsed.value.used,
+    limit: parsed.value.limit,
+    remaining: parsed.value.remaining,
   };
 }
 
@@ -150,144 +143,168 @@ export function narrowMe(body: unknown): MeAccount | null {
 // 镜像表用户操作（/api/tables/*）
 // ---------------------------------------------------------------------------
 
-/** `POST /api/tables/preview` 的响应。 */
-export interface PreviewResponse {
-  url: string;
-  headerUrl: string;
-  name: string;
-  symbol: string;
+const previewShape = objectSpec({
+  url: field.string(),
+  headerUrl: field.string(),
+  name: field.string(),
+  symbol: field.string(),
+});
+
+/** `POST /api/tables/preview` 的响应（类型由规格派生）。 */
+export type PreviewResponse = Output<typeof previewShape>;
+
+/** 校验预览响应；形状不符返回 null（调用方按非法响应处理）。 */
+export function narrowPreview(body: unknown): PreviewResponse | null {
+  const parsed = previewShape.parse(body);
+  return parsed.ok ? parsed.value : null;
 }
 
-/** 预览结果全量兜底（与旧实现一致：任何形状都不抛错）。 */
-export function narrowPreview(body: unknown, fallbackUrl: string): PreviewResponse {
-  if (!isRecord(body)) {
-    return { url: fallbackUrl, headerUrl: "", name: "", symbol: "" };
-  }
-  return {
-    url: typeof body.url === "string" ? body.url : fallbackUrl,
-    headerUrl: typeof body.headerUrl === "string" ? body.headerUrl : "",
-    name: typeof body.name === "string" ? body.name : "",
-    symbol: typeof body.symbol === "string" ? body.symbol : "",
-  };
+const addShape = objectSpec({
+  requestId: field.string(),
+  url: field.string(),
+  remaining: field.number(),
+});
+
+/** `POST /api/tables/add` 的响应（类型由规格派生）。 */
+export type AddResponse = Output<typeof addShape>;
+
+/** 校验入队结果；形状不符返回 null（调用方按非法响应处理）。 */
+export function narrowAdd(body: unknown): AddResponse | null {
+  const parsed = addShape.parse(body);
+  return parsed.ok ? parsed.value : null;
 }
 
-/** `POST /api/tables/add` 的响应。 */
-export interface AddResponse {
-  requestId: string;
-  url: string;
-  remaining: number;
+const deleteShape = objectSpec({
+  dirName: field.string(),
+  trashPrefix: field.string(),
+  remaining: field.number(),
+});
+
+/** `POST /api/tables/delete` 的响应（类型由规格派生）。 */
+export type DeleteResponse = Output<typeof deleteShape>;
+
+/** 校验删除结果；形状不符返回 null（调用方按非法响应处理）。 */
+export function narrowDelete(body: unknown): DeleteResponse | null {
+  const parsed = deleteShape.parse(body);
+  return parsed.ok ? parsed.value : null;
 }
 
-/** 入队结果：requestId 缺失返回 null（调用方按非法响应处理）。 */
-export function narrowAdd(body: unknown, fallbackUrl: string): AddResponse | null {
-  if (!isRecord(body)) return null;
-  const requestId = body.requestId;
-  if (typeof requestId !== "string") return null;
-  return {
-    requestId,
-    url: typeof body.url === "string" ? body.url : fallbackUrl,
-    remaining: typeof body.remaining === "number" ? body.remaining : 0,
-  };
+const restoreShape = objectSpec({
+  dirName: field.string(),
+  restoredObjects: field.number(),
+  remaining: field.number(),
+});
+
+/** `POST /api/tables/restore` 的响应（类型由规格派生）。 */
+export type RestoreResponse = Output<typeof restoreShape>;
+
+/** 校验恢复结果；形状不符返回 null（调用方按非法响应处理）。 */
+export function narrowRestore(body: unknown): RestoreResponse | null {
+  const parsed = restoreShape.parse(body);
+  return parsed.ok ? parsed.value : null;
 }
 
-/** `POST /api/tables/delete` 的响应。 */
-export interface DeleteResponse {
-  dirName: string;
-  trashPrefix: string;
-  remaining: number;
+const removedRecordShape = objectSpec({
+  dir_name: field.string(),
+  url: field.string(),
+  removed_at: field.string(),
+  author: field.string(),
+});
+
+/** `GET /api/tables/removed` 的条目（类型由规格派生）。 */
+export type RemovedRecord = Output<typeof removedRecordShape>;
+
+const removedResponseShape = objectSpec({ entries: field.array(removedRecordShape) });
+
+/** `GET /api/tables/removed` 的响应（类型由规格派生）。 */
+export type RemovedResponse = Output<typeof removedResponseShape>;
+
+/** 校验回收站列表；形状不符返回 null（调用方按非法响应处理）。 */
+export function narrowRemovedEntries(body: unknown): RemovedRecord[] | null {
+  const parsed = removedResponseShape.parse(body);
+  return parsed.ok ? parsed.value.entries : null;
 }
 
-/** 删除结果全量兜底（dirName 回落到请求入参）。 */
-export function narrowDelete(body: unknown, fallbackDirName: string): DeleteResponse {
-  if (!isRecord(body)) {
-    return { dirName: fallbackDirName, trashPrefix: "", remaining: 0 };
-  }
-  return {
-    dirName: typeof body.dirName === "string" ? body.dirName : fallbackDirName,
-    trashPrefix: typeof body.trashPrefix === "string" ? body.trashPrefix : "",
-    remaining: typeof body.remaining === "number" ? body.remaining : 0,
-  };
-}
+const fetchStatusShape = objectSpec({
+  id: field.string(),
+  url: field.string(),
+  state: field.literal("pending", "fetching", "done", "failed"),
+  message: field.nullable(field.string()),
+  updated_at: field.string(),
+});
 
-/** `POST /api/tables/restore` 的响应。 */
-export interface RestoreResponse {
-  dirName: string;
-  restoredObjects: number;
-  remaining: number;
-}
+/** `GET /api/tables/status/:id` 的客户端视图：message 是待翻译的码或文本（null 即无）。 */
+export type FetchStatusView = Output<typeof fetchStatusShape>;
 
-/** 恢复结果全量兜底（dirName 回落到请求入参）。 */
-export function narrowRestore(body: unknown, fallbackDirName: string): RestoreResponse {
-  if (!isRecord(body)) {
-    return { dirName: fallbackDirName, restoredObjects: 0, remaining: 0 };
-  }
-  return {
-    dirName: typeof body.dirName === "string" ? body.dirName : fallbackDirName,
-    restoredObjects: typeof body.restoredObjects === "number" ? body.restoredObjects : 0,
-    remaining: typeof body.remaining === "number" ? body.remaining : 0,
-  };
-}
-
-/** `GET /api/tables/removed` 的条目。 */
-export interface RemovedRecord {
-  dir_name: string;
-  url: string;
-  removed_at: string;
-  author: string;
-}
-
-/** `GET /api/tables/removed` 的响应。 */
-export interface RemovedResponse {
-  entries: RemovedRecord[];
-}
-
-/** 回收站列表兜底：entries 非数组返回空，条目缺必须字段时跳过。 */
-export function narrowRemovedEntries(body: unknown): RemovedRecord[] {
-  if (!isRecord(body) || !Array.isArray(body.entries)) return [];
-  return body.entries.flatMap((item): RemovedRecord[] => {
-    if (!isRecord(item)) return [];
-    if (typeof item.dir_name !== "string" || typeof item.url !== "string") return [];
-    return [
-      {
-        dir_name: item.dir_name,
-        url: item.url,
-        removed_at: typeof item.removed_at === "string" ? item.removed_at : "",
-        author: typeof item.author === "string" ? item.author : "",
-      },
-    ];
-  });
-}
-
-/** `GET /api/tables/status/:id` 的客户端视图：message 是待翻译的码或文本。 */
-export interface FetchStatusView {
-  id: string;
-  url: string;
-  state: StatusEntry["state"];
-  message?: string | undefined;
-  updated_at: string;
-}
-
-/** 抓取状态窄化：state 非法返回 null（调用方按非法响应处理）。 */
-export function narrowFetchStatus(body: unknown, fallbackId: string): FetchStatusView | null {
-  if (!isRecord(body)) return null;
-  const state = body.state;
-  if (state !== "pending" && state !== "fetching" && state !== "done" && state !== "failed") {
-    return null;
-  }
-  const message =
-    typeof body.message === "string" && body.message !== "" ? body.message : undefined;
-  return {
-    id: typeof body.id === "string" ? body.id : fallbackId,
-    url: typeof body.url === "string" ? body.url : "",
-    state,
-    ...(message === undefined ? {} : { message }),
-    updated_at: typeof body.updated_at === "string" ? body.updated_at : "",
-  };
+/** 校验抓取状态；形状不符返回 null（调用方按非法响应处理）。 */
+export function narrowFetchStatus(body: unknown): FetchStatusView | null {
+  const parsed = fetchStatusShape.parse(body);
+  return parsed.ok ? parsed.value : null;
 }
 
 // ---------------------------------------------------------------------------
 // 站长治理（/api/admin/*）
 // ---------------------------------------------------------------------------
+
+const authorizedShape = objectSpec({
+  url: field.string(),
+  author: field.string(),
+  authorized_at: field.string(),
+  dir_name: field.optional(field.string()),
+});
+
+const disabledShape = objectSpec({
+  url: field.string(),
+  author: field.string(),
+  disabled_at: field.string(),
+  dir_name: field.optional(field.string()),
+  note: field.optional(field.string()),
+});
+
+const replaceShape = objectSpec({
+  from: field.string(),
+  to: field.string(),
+  author: field.string(),
+  updated_at: field.string(),
+});
+
+const metaShape = objectSpec({
+  url: field.string(),
+  updated_at: field.string(),
+  name: field.optional(field.string()),
+  symbol: field.optional(field.string()),
+  tag1: field.optional(field.string()),
+  tag2: field.optional(field.string()),
+  tag_order: field.optional(field.string()),
+});
+
+const addedShape = objectSpec({
+  id: field.string(),
+  url: field.string(),
+  author: field.string(),
+  role: field.literal("admin", "user"),
+  added_at: field.string(),
+});
+
+const removedEntryShape = objectSpec({
+  url: field.string(),
+  dir_name: field.string(),
+  author: field.string(),
+  role: field.literal("admin", "user"),
+  removed_at: field.string(),
+  trash_prefix: field.string(),
+});
+
+const auditShape = objectSpec({
+  at: field.string(),
+  actor: field.string(),
+  role: field.literal("admin", "user"),
+  action: field.literal(...AUDIT_ACTIONS),
+  url: field.optional(field.string()),
+  dir_name: field.optional(field.string()),
+  detail: field.optional(field.string()),
+  count: field.optional(field.number()),
+});
 
 /** 回收站条目（表级聚合，取同一张表最近一次删除）。 */
 export interface TrashEntry {
@@ -297,412 +314,196 @@ export interface TrashEntry {
   uploaded: number;
 }
 
-/** `GET /api/admin/overview` 的响应。 */
-export interface AdminOverviewResponse {
-  counts: {
-    authorized: number;
-    disabled: number;
-    replace: number;
-    meta: number;
-    added: number;
-    removed: number;
-    trash: number;
-  };
-  authorized: AuthorizedEntry[];
-  disabled: DisabledEntry[];
-  replace: ReplaceRuleEntry[];
-  meta: MetaOverride[];
-  added: AddedEntry[];
-  removed: RemovedEntry[];
-  audit: AuditEntry[];
-  trash: TrashEntry[];
-}
+const trashShape = objectSpec({
+  trash_prefix: field.string(),
+  dir_name: field.string(),
+  stamp: field.string(),
+  uploaded: field.number(),
+});
 
-/** 站长写操作的通用响应。 */
-export interface AdminMutationResponse {
-  ok: boolean;
-  restoredObjects?: number;
-}
+const adminOverviewShape = objectSpec({
+  counts: objectSpec({
+    authorized: field.number(),
+    disabled: field.number(),
+    replace: field.number(),
+    meta: field.number(),
+    added: field.number(),
+    removed: field.number(),
+    trash: field.number(),
+  }),
+  authorized: field.array(authorizedShape),
+  disabled: field.array(disabledShape),
+  replace: field.array(replaceShape),
+  meta: field.array(metaShape),
+  added: field.array(addedShape),
+  removed: field.array(removedEntryShape),
+  audit: field.array(auditShape),
+  trash: field.array(trashShape),
+});
 
-function asString(value: unknown): string | null {
-  return typeof value === "string" ? value : null;
-}
+/** `GET /api/admin/overview` 的响应（类型由规格派生，条目对齐 user-layer 行类型）。 */
+export type AdminOverviewResponse = Output<typeof adminOverviewShape>;
 
-function asOptString(value: unknown): string | undefined {
-  return typeof value === "string" ? value : undefined;
-}
-
-function asRole(value: unknown): UserRole {
-  return value === "admin" ? "admin" : "user";
-}
-
-/** 条目数组窄化：非数组返回空，缺必须字段的条目跳过。 */
-function narrowEntries<T>(
-  value: unknown,
-  narrowItem: (item: Record<string, unknown>) => T | null
-): T[] {
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((item) => {
-    if (!isRecord(item)) return [];
-    const narrowed = narrowItem(item);
-    return narrowed === null ? [] : [narrowed];
-  });
-}
-
-function narrowAuthorized(item: Record<string, unknown>): AuthorizedEntry | null {
-  const url = asString(item.url);
-  const author = asString(item.author);
-  const authorizedAt = asString(item.authorized_at);
-  if (url === null || author === null || authorizedAt === null) return null;
-  const dirName = asOptString(item.dir_name);
-  return {
-    url,
-    author,
-    authorized_at: authorizedAt,
-    ...(dirName === undefined ? {} : { dir_name: dirName }),
-  };
-}
-
-function narrowDisabled(item: Record<string, unknown>): DisabledEntry | null {
-  const url = asString(item.url);
-  const author = asString(item.author);
-  const disabledAt = asString(item.disabled_at);
-  if (url === null || author === null || disabledAt === null) return null;
-  const dirName = asOptString(item.dir_name);
-  const note = asOptString(item.note);
-  return {
-    url,
-    author,
-    disabled_at: disabledAt,
-    ...(dirName === undefined ? {} : { dir_name: dirName }),
-    ...(note === undefined ? {} : { note }),
-  };
-}
-
-function narrowReplaceRule(item: Record<string, unknown>): ReplaceRuleEntry | null {
-  const from = asString(item.from);
-  const to = asString(item.to);
-  const author = asString(item.author);
-  const updatedAt = asString(item.updated_at);
-  if (from === null || to === null || author === null || updatedAt === null) return null;
-  return { from, to, author, updated_at: updatedAt };
-}
-
-function narrowMetaOverride(item: Record<string, unknown>): MetaOverride | null {
-  const url = asString(item.url);
-  const updatedAt = asString(item.updated_at);
-  if (url === null || updatedAt === null) return null;
-  const name = asOptString(item.name);
-  const symbol = asOptString(item.symbol);
-  const tag1 = asOptString(item.tag1);
-  const tag2 = asOptString(item.tag2);
-  const tagOrder = asOptString(item.tag_order);
-  return {
-    url,
-    updated_at: updatedAt,
-    ...(name === undefined ? {} : { name }),
-    ...(symbol === undefined ? {} : { symbol }),
-    ...(tag1 === undefined ? {} : { tag1 }),
-    ...(tag2 === undefined ? {} : { tag2 }),
-    ...(tagOrder === undefined ? {} : { tag_order: tagOrder }),
-  };
-}
-
-function narrowAdded(item: Record<string, unknown>): AddedEntry | null {
-  const id = asString(item.id);
-  const url = asString(item.url);
-  const author = asString(item.author);
-  const addedAt = asString(item.added_at);
-  if (id === null || url === null || author === null || addedAt === null) return null;
-  return { id, url, author, role: asRole(item.role), added_at: addedAt };
-}
-
-function narrowRemovedEntry(item: Record<string, unknown>): RemovedEntry | null {
-  const url = asString(item.url);
-  const dirName = asString(item.dir_name);
-  const author = asString(item.author);
-  const removedAt = asString(item.removed_at);
-  const trashPrefix = asString(item.trash_prefix);
-  if (
-    url === null ||
-    dirName === null ||
-    author === null ||
-    removedAt === null ||
-    trashPrefix === null
-  ) {
-    return null;
-  }
-  return {
-    url,
-    dir_name: dirName,
-    author,
-    role: asRole(item.role),
-    removed_at: removedAt,
-    trash_prefix: trashPrefix,
-  };
-}
-
-function isAuditAction(value: string): value is AuditEntry["action"] {
-  return AUDIT_ACTIONS.some((action) => action === value);
-}
-
-function narrowAudit(item: Record<string, unknown>): AuditEntry | null {
-  const at = asString(item.at);
-  const actor = asString(item.actor);
-  const action = asString(item.action);
-  if (at === null || actor === null || action === null || !isAuditAction(action)) return null;
-  const url = asOptString(item.url);
-  const dirName = asOptString(item.dir_name);
-  const detail = asOptString(item.detail);
-  const count = typeof item.count === "number" ? item.count : undefined;
-  return {
-    at,
-    actor,
-    role: asRole(item.role),
-    action,
-    ...(url === undefined ? {} : { url }),
-    ...(dirName === undefined ? {} : { dir_name: dirName }),
-    ...(detail === undefined ? {} : { detail }),
-    ...(count === undefined ? {} : { count }),
-  };
-}
-
-function narrowTrashEntry(item: Record<string, unknown>): TrashEntry | null {
-  const trashPrefix = asString(item.trash_prefix);
-  const dirName = asString(item.dir_name);
-  const stamp = asString(item.stamp);
-  if (
-    trashPrefix === null ||
-    dirName === null ||
-    stamp === null ||
-    typeof item.uploaded !== "number"
-  ) {
-    return null;
-  }
-  return { trash_prefix: trashPrefix, dir_name: dirName, stamp, uploaded: item.uploaded };
-}
-
-/**
- * 后台总览窄化：整体非对象返回 null（调用方按非法响应处理）；字段级兜底——
- * counts 缺失回落 0，条目数组非数组返回空、缺必须字段的条目跳过（与
- * narrowRemovedEntries 同一口径），可选字符串字段非法时丢弃该字段。
- */
+/** 校验后台总览；整体非对象或任一段形状不符返回 null。 */
 export function narrowAdminOverview(body: unknown): AdminOverviewResponse | null {
-  if (!isRecord(body)) return null;
-  const counts = isRecord(body.counts) ? body.counts : {};
-  const count = (value: unknown): number => (typeof value === "number" ? value : 0);
-  return {
-    counts: {
-      authorized: count(counts.authorized),
-      disabled: count(counts.disabled),
-      replace: count(counts.replace),
-      meta: count(counts.meta),
-      added: count(counts.added),
-      removed: count(counts.removed),
-      trash: count(counts.trash),
-    },
-    authorized: narrowEntries<AuthorizedEntry>(body.authorized, narrowAuthorized),
-    disabled: narrowEntries<DisabledEntry>(body.disabled, narrowDisabled),
-    replace: narrowEntries<ReplaceRuleEntry>(body.replace, narrowReplaceRule),
-    meta: narrowEntries<MetaOverride>(body.meta, narrowMetaOverride),
-    added: narrowEntries<AddedEntry>(body.added, narrowAdded),
-    removed: narrowEntries<RemovedEntry>(body.removed, narrowRemovedEntry),
-    audit: narrowEntries<AuditEntry>(body.audit, narrowAudit),
-    trash: narrowEntries<TrashEntry>(body.trash, narrowTrashEntry),
-  };
+  const parsed = adminOverviewShape.parse(body);
+  return parsed.ok ? parsed.value : null;
 }
 
-/**
- * 站长写操作响应窄化（全量兜底）：2xx 表示变更已在服务端发生，
- * 形状异常时 ok 恒为 true；restoredObjects 仅数值时保留。
- */
-export function narrowAdminMutation(body: unknown): AdminMutationResponse {
-  if (!isRecord(body)) return { ok: true };
-  const restoredObjects =
-    typeof body.restoredObjects === "number" ? body.restoredObjects : undefined;
-  return {
-    ok: body.ok !== false,
-    ...(restoredObjects === undefined ? {} : { restoredObjects }),
-  };
+const adminMutationShape = objectSpec({
+  ok: field.boolean(),
+  restoredObjects: field.number(),
+});
+
+/** 站长写操作的通用响应：restoredObjects 仅恢复动作非零，其余为 0。 */
+export type AdminMutationResponse = Output<typeof adminMutationShape>;
+
+/** 校验站长写操作响应；形状不符返回 null（调用方按非法响应处理）。 */
+export function narrowAdminMutation(body: unknown): AdminMutationResponse | null {
+  const parsed = adminMutationShape.parse(body);
+  return parsed.ok ? parsed.value : null;
 }
 
-/** `POST /api/admin/recheck` 的响应。 */
-export interface AdminRecheckResponse {
-  ok: boolean;
-  requestId: string;
-  url: string;
-}
+const adminRecheckShape = objectSpec({
+  ok: field.boolean(),
+  requestId: field.string(),
+  url: field.string(),
+});
 
-/** 重抓派发结果窄化：缺 requestId 返回 null（调用方按非法响应处理）。 */
-export function narrowAdminRecheck(
-  body: unknown,
-  fallbackUrl: string
-): AdminRecheckResponse | null {
-  if (!isRecord(body)) return null;
-  const requestId = body.requestId;
-  if (typeof requestId !== "string") return null;
-  return {
-    ok: body.ok !== false,
-    requestId,
-    url: typeof body.url === "string" ? body.url : fallbackUrl,
-  };
+/** `POST /api/admin/recheck` 的响应（类型由规格派生）。 */
+export type AdminRecheckResponse = Output<typeof adminRecheckShape>;
+
+/** 校验重抓派发结果；形状不符返回 null（调用方按非法响应处理）。 */
+export function narrowAdminRecheck(body: unknown): AdminRecheckResponse | null {
+  const parsed = adminRecheckShape.parse(body);
+  return parsed.ok ? parsed.value : null;
 }
 
 // ---------------------------------------------------------------------------
 // 共享表（/api/shared/*）
 // ---------------------------------------------------------------------------
 
-/** `GET /api/shared/check-id` 的响应。 */
-export interface SharedCheckIdResponse {
-  id: string;
-  available: boolean;
-  wasAliased: boolean;
+const sharedCheckIdShape = objectSpec({
+  id: field.string(),
+  available: field.boolean(),
+  wasAliased: field.boolean(),
+});
+
+/** `GET /api/shared/check-id` 的响应（类型由规格派生）。 */
+export type SharedCheckIdResponse = Output<typeof sharedCheckIdShape>;
+
+/** 校验查重结果；形状不符返回 null（调用方按非法响应处理）。 */
+export function narrowSharedCheckId(body: unknown): SharedCheckIdResponse | null {
+  const parsed = sharedCheckIdShape.parse(body);
+  return parsed.ok ? parsed.value : null;
 }
 
-/** 查重结果全量兜底（id 回落到请求入参）。 */
-export function narrowSharedCheckId(body: unknown, fallbackId: string): SharedCheckIdResponse {
-  if (!isRecord(body)) return { id: fallbackId, available: false, wasAliased: false };
-  return {
-    id: typeof body.id === "string" ? body.id : fallbackId,
-    available: body.available === true,
-    wasAliased: body.wasAliased === true,
-  };
-}
-
-/** `POST /api/shared/create` 与 `POST /api/shared/save` 的请求体。 */
+/** `POST /api/shared/create` 与 `POST /api/shared/save` 的请求体（请求侧手写）。 */
 export interface SharedWriteRequest {
   id: string;
   header: Record<string, unknown>;
   data: Record<string, unknown>[];
 }
 
-/** `POST /api/shared/create` 的响应。 */
-export interface SharedCreateResponse {
-  id: string;
-  url: string;
-  entries: number;
+const sharedCreateShape = objectSpec({
+  id: field.string(),
+  url: field.string(),
+  entries: field.number(),
+});
+
+/** `POST /api/shared/create` 的响应（类型由规格派生）。 */
+export type SharedCreateResponse = Output<typeof sharedCreateShape>;
+
+/** 校验创建结果；形状不符返回 null（调用方按非法响应处理）。 */
+export function narrowSharedCreate(body: unknown): SharedCreateResponse | null {
+  const parsed = sharedCreateShape.parse(body);
+  return parsed.ok ? parsed.value : null;
 }
 
-/** 创建结果全量兜底（回落请求入参推导值）。 */
-export function narrowSharedCreate(
-  body: unknown,
-  fallback: { id: string; url: string; entries: number }
-): SharedCreateResponse {
-  if (!isRecord(body)) return fallback;
-  return {
-    id: typeof body.id === "string" ? body.id : fallback.id,
-    url: typeof body.url === "string" ? body.url : fallback.url,
-    entries: typeof body.entries === "number" ? body.entries : fallback.entries,
-  };
+const sharedSaveShape = objectSpec({
+  id: field.string(),
+  entries: field.number(),
+  updated_at: field.string(),
+});
+
+/** `POST /api/shared/save` 的响应（类型由规格派生）。 */
+export type SharedSaveResponse = Output<typeof sharedSaveShape>;
+
+/** 校验保存结果；形状不符返回 null（调用方按非法响应处理）。 */
+export function narrowSharedSave(body: unknown): SharedSaveResponse | null {
+  const parsed = sharedSaveShape.parse(body);
+  return parsed.ok ? parsed.value : null;
 }
 
-/** `POST /api/shared/save` 的响应。 */
-export interface SharedSaveResponse {
-  id: string;
-  entries: number;
-  updated_at: string;
+const sharedRenameShape = objectSpec({
+  id: field.string(),
+  url: field.string(),
+});
+
+/** `POST /api/shared/rename` 的响应（类型由规格派生）。 */
+export type SharedRenameResponse = Output<typeof sharedRenameShape>;
+
+/** 校验改 id 结果；形状不符返回 null（调用方按非法响应处理）。 */
+export function narrowSharedRename(body: unknown): SharedRenameResponse | null {
+  const parsed = sharedRenameShape.parse(body);
+  return parsed.ok ? parsed.value : null;
 }
 
-/** 保存结果全量兜底（updated_at 回落空串，由调用方决定重拉基线）。 */
-export function narrowSharedSave(
-  body: unknown,
-  fallback: { id: string; entries: number }
-): SharedSaveResponse {
-  if (!isRecord(body)) return { ...fallback, updated_at: "" };
-  return {
-    id: typeof body.id === "string" ? body.id : fallback.id,
-    entries: typeof body.entries === "number" ? body.entries : fallback.entries,
-    updated_at: typeof body.updated_at === "string" ? body.updated_at : "",
-  };
-}
-
-/** `POST /api/shared/rename` 的响应。 */
-export interface SharedRenameResponse {
-  id: string;
-  url: string;
-}
-
-/** 改 id 结果全量兜底（回落新 id 推导值）。 */
-export function narrowSharedRename(
-  body: unknown,
-  fallback: { id: string; url: string }
-): SharedRenameResponse {
-  if (!isRecord(body)) return fallback;
-  return {
-    id: typeof body.id === "string" ? body.id : fallback.id,
-    url: typeof body.url === "string" ? body.url : fallback.url,
-  };
-}
+const sharedDeleteShape = objectSpec({
+  id: field.string(),
+  trashPrefix: field.string(),
+  objectsMoved: field.boolean(),
+});
 
 /** `POST /api/shared/delete` 的响应（objectsMoved 是移动是否成功的标记）。 */
-export interface SharedDeleteResponse {
-  id: string;
-  trashPrefix: string;
-  objectsMoved: boolean;
+export type SharedDeleteResponse = Output<typeof sharedDeleteShape>;
+
+/** 校验删除结果；形状不符返回 null（调用方按非法响应处理）。 */
+export function narrowSharedDelete(body: unknown): SharedDeleteResponse | null {
+  const parsed = sharedDeleteShape.parse(body);
+  return parsed.ok ? parsed.value : null;
 }
 
-/** 删除结果全量兜底（id 回落请求入参）。 */
-export function narrowSharedDelete(body: unknown, fallbackId: string): SharedDeleteResponse {
-  if (!isRecord(body)) {
-    return { id: fallbackId, trashPrefix: "", objectsMoved: false };
-  }
-  return {
-    id: typeof body.id === "string" ? body.id : fallbackId,
-    trashPrefix: typeof body.trashPrefix === "string" ? body.trashPrefix : "",
-    objectsMoved: body.objectsMoved === true,
-  };
+const sharedRestoreShape = objectSpec({
+  id: field.string(),
+  restoredObjects: field.number(),
+});
+
+/** `POST /api/shared/restore` 的响应（类型由规格派生）。 */
+export type SharedRestoreResponse = Output<typeof sharedRestoreShape>;
+
+/** 校验恢复结果；形状不符返回 null（调用方按非法响应处理）。 */
+export function narrowSharedRestore(body: unknown): SharedRestoreResponse | null {
+  const parsed = sharedRestoreShape.parse(body);
+  return parsed.ok ? parsed.value : null;
 }
 
-/** `POST /api/shared/restore` 的响应。 */
-export interface SharedRestoreResponse {
-  id: string;
-  restoredObjects: number;
-}
+const sharedRemovedRecordShape = objectSpec({
+  id: field.string(),
+  name: field.string(),
+  removed_at: field.string(),
+  author: field.string(),
+});
 
-/** 恢复结果全量兜底（id 回落请求入参）。 */
-export function narrowSharedRestore(body: unknown, fallbackId: string): SharedRestoreResponse {
-  if (!isRecord(body)) return { id: fallbackId, restoredObjects: 0 };
-  return {
-    id: typeof body.id === "string" ? body.id : fallbackId,
-    restoredObjects: typeof body.restoredObjects === "number" ? body.restoredObjects : 0,
-  };
-}
+/** `GET /api/shared/removed` 的条目（类型由规格派生）。 */
+export type SharedRemovedRecord = Output<typeof sharedRemovedRecordShape>;
 
-/** `GET /api/shared/removed` 的条目。 */
-export interface SharedRemovedRecord {
-  id: string;
-  name: string;
-  removed_at: string;
-  author: string;
-}
+const sharedRemovedResponseShape = objectSpec({ entries: field.array(sharedRemovedRecordShape) });
 
-/** `GET /api/shared/removed` 的响应。 */
-export interface SharedRemovedResponse {
-  entries: SharedRemovedRecord[];
-}
+/** `GET /api/shared/removed` 的响应（类型由规格派生）。 */
+export type SharedRemovedResponse = Output<typeof sharedRemovedResponseShape>;
 
-/** 共享表回收站列表兜底：条目缺 id 或 removed_at 时跳过，name 回落 id。 */
-export function narrowSharedRemoved(body: unknown): SharedRemovedRecord[] {
-  if (!isRecord(body) || !Array.isArray(body.entries)) return [];
-  return body.entries.flatMap((item): SharedRemovedRecord[] => {
-    if (!isRecord(item)) return [];
-    if (typeof item.id !== "string" || typeof item.removed_at !== "string") return [];
-    return [
-      {
-        id: item.id,
-        name: typeof item.name === "string" ? item.name : item.id,
-        removed_at: item.removed_at,
-        author: typeof item.author === "string" ? item.author : "",
-      },
-    ];
-  });
+/** 校验共享表回收站列表；形状不符返回 null（调用方按非法响应处理）。 */
+export function narrowSharedRemoved(body: unknown): SharedRemovedRecord[] | null {
+  const parsed = sharedRemovedResponseShape.parse(body);
+  return parsed.ok ? parsed.value.entries : null;
 }
 
 // ---------------------------------------------------------------------------
 // 内部接口（/api/internal/*，机器对机器）
 // ---------------------------------------------------------------------------
 
-/** `POST /api/internal/fetch-result` 的请求体。 */
+/** `POST /api/internal/fetch-result` 的请求体（请求侧手写：服务器有完整强验证）。 */
 export interface InternalFetchResultRequest {
   requestId: string;
   url: string;
@@ -717,14 +518,18 @@ export interface InternalFetchResultRequest {
   message?: string;
 }
 
-/** `POST /api/internal/fetch-result` 的响应。 */
-export interface InternalFetchResultResponse {
-  ok: true;
-  state: "done" | "failed";
-}
+const internalFetchResultShape = objectSpec({
+  ok: field.boolean(),
+  state: field.literal("done", "failed"),
+});
+
+/** `POST /api/internal/fetch-result` 的响应（类型由规格派生）。 */
+export type InternalFetchResultResponse = Output<typeof internalFetchResultShape>;
+
+const internalBackupNowShape = objectSpec({
+  key: field.string(),
+  pruned: field.array(field.string()),
+});
 
 /** `POST /api/internal/backup-now` 的响应（写入的对象键与清理的旧快照）。 */
-export interface InternalBackupNowResponse {
-  key: string;
-  pruned: string[];
-}
+export type InternalBackupNowResponse = Output<typeof internalBackupNowShape>;
