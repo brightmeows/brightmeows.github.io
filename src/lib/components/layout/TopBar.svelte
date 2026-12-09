@@ -35,6 +35,7 @@
     type PanelAlign,
     type PanelPosition,
   } from "#lib/utils/ui/panel-position.js";
+  import { SCROLL_REVEAL_THRESHOLDS, applyScrollReveal } from "#lib/utils/ui/scroll-accumulator.js";
   import { page } from "$app/state";
 
   /**
@@ -68,9 +69,6 @@
   // 隐藏位移取 -250%（约 120px）：目录浮动件 absolute 挂在本容器下方
   // 88px 深处且不占容器高度，-150%（72px）只够藏胶囊本身，会在视口上缘
   // 露出目录件下缘约 28px 的残边；按目录件底缘（视口内约 100px）加深。
-
-  const SCROLL_DOWN_THRESHOLD = 50;
-  const SCROLL_UP_THRESHOLD = 20;
 
   // 悬停意图：停够 150ms 才展开，离开后留 250ms 给指针移入面板。
   const HOVER_OPEN_DELAY = 150;
@@ -300,27 +298,14 @@
       return;
     }
 
-    if (topbarVisibility.visible) {
-      if (delta > 0) {
-        accumulatedDelta += delta;
-        if (accumulatedDelta >= SCROLL_DOWN_THRESHOLD) {
-          topbarVisibility.hide();
-          accumulatedDelta = 0;
-        }
-      } else {
-        accumulatedDelta = 0;
-      }
-    } else {
-      if (delta < 0) {
-        accumulatedDelta += -delta;
-        if (accumulatedDelta >= SCROLL_UP_THRESHOLD) {
-          topbarVisibility.show();
-          accumulatedDelta = 0;
-        }
-      } else {
-        accumulatedDelta = 0;
-      }
-    }
+    const next = applyScrollReveal(
+      { shown: topbarVisibility.visible, accumulated: accumulatedDelta },
+      delta,
+      SCROLL_REVEAL_THRESHOLDS
+    );
+    accumulatedDelta = next.accumulated;
+    if (next.shown) topbarVisibility.show();
+    else topbarVisibility.hide();
   }
 
   // Escape 在 capture 阶段先于面板组的关闭与回焦执行：清掉悬停定时器，
