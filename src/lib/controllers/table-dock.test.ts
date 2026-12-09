@@ -7,12 +7,12 @@ import {
   toggleDockExpansion,
 } from "./table-dock";
 
-/** 收展状态机的行为锁定测试：模式初值、滚动累积、守卫豁免与手动切换。 */
+/** 收展状态机的行为锁定测试：模式初值、滚动累积、提示计数、守卫豁免与手动切换。 */
 
 const openGuards = {
   busy: false,
   draftPending: false,
-  nearBottom: false,
+  nudgeBlocked: false,
   keyboardFocus: false,
 };
 
@@ -23,10 +23,12 @@ describe("模式初值", () => {
     expect(createDockScrollState("edit")).toEqual({
       expansion: "expanded",
       accumulated: 0,
+      nudge: 0,
     });
     expect(createDockScrollState("view")).toEqual({
       expansion: "collapsed",
       accumulated: 0,
+      nudge: 0,
     });
   });
 });
@@ -50,15 +52,25 @@ describe("滚动收展", () => {
     expect(next.accumulated).toBe(0);
   });
 
-  it("收起态上滑累积到阈值展开", () => {
+  it("收起态上滑不展开面板，累积到阈值只递增提示计数", () => {
     const state = createDockScrollState("view");
     const next = applyDockScroll(state, -12, openGuards);
     expect(next.expansion).toBe("collapsed");
     expect(next.accumulated).toBe(12);
+    expect(next.nudge).toBe(0);
 
-    const expanded = applyDockScroll(next, -10, openGuards);
-    expect(expanded.expansion).toBe("expanded");
-    expect(expanded.accumulated).toBe(0);
+    const nudged = applyDockScroll(next, -30, openGuards);
+    expect(nudged.expansion).toBe("collapsed");
+    expect(nudged.accumulated).toBe(0);
+    expect(nudged.nudge).toBe(1);
+  });
+
+  it("收起态多次达到阈值提示计数持续递增", () => {
+    let state = createDockScrollState("view");
+    state = applyDockScroll(state, -50, openGuards);
+    expect(state.nudge).toBe(1);
+    state = applyDockScroll(state, -50, openGuards);
+    expect(state.nudge).toBe(2);
   });
 
   it("收起态上滑中途下滑清零累积", () => {
@@ -91,23 +103,17 @@ describe("守卫与豁免", () => {
     expect(next.expansion).toBe("expanded");
   });
 
-  it("豁免只约束收起方向：收起态上滑仍展开", () => {
+  it("豁免只约束收起方向：busy 时收起态上滑照常触发提示", () => {
     const state = createDockScrollState("view");
-    const next = applyDockScroll(state, -30, { ...openGuards, busy: true });
-    expect(next.expansion).toBe("expanded");
+    const next = applyDockScroll(state, -50, { ...openGuards, busy: true });
+    expect(next.expansion).toBe("collapsed");
+    expect(next.nudge).toBe(1);
   });
 
-  it("距页底强制展开并清零累积", () => {
-    const state = applyDockScroll(createDockScrollState("edit"), 30, openGuards);
-    const next = applyDockScroll(state, -3, { ...openGuards, nearBottom: true });
-    expect(next.expansion).toBe("expanded");
-    expect(next.accumulated).toBe(0);
-  });
-
-  it("收起态遇距页底强制展开", () => {
+  it("提示冷却中：收起态上滑不累积也不触发", () => {
     const state = createDockScrollState("view");
-    const next = applyDockScroll(state, 1, { ...openGuards, nearBottom: true });
-    expect(next.expansion).toBe("expanded");
+    const next = applyDockScroll(state, -50, { ...openGuards, nudgeBlocked: true });
+    expect(next).toEqual(createDockScrollState("view"));
   });
 
   it("键盘焦点在 dock 内时冻结收展", () => {
