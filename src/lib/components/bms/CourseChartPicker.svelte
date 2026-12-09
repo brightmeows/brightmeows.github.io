@@ -7,14 +7,9 @@
   import Checkbox from "#lib/components/ui/Checkbox.svelte";
   import LoadingProgress from "#lib/components/ui/LoadingProgress.svelte";
   import { btnGhost, inputEditorBase, inputEditorMono } from "#lib/constants/ui-classes.js";
-  import {
-    loadChartSourceData,
-    loadChartSources,
-    type ChartSource,
-  } from "#lib/data/api/bms-sources.js";
+  import { createChartSourceBrowser } from "#lib/data/chart-source-browser.svelte.js";
   import { m } from "#lib/paraglide/messages.js";
-  import { errorMessageOf } from "#lib/utils/infra/error.js";
-  import { progressDetail, progressView } from "#lib/utils/infra/progress.js";
+  import { progressDetail } from "#lib/utils/infra/progress.js";
 
   /** 段位谱面选择结果：只引用哈希与等级，不写条目表。 */
   export interface CourseChartRef {
@@ -38,40 +33,20 @@
 
   const PICKER_LIMIT = 50;
 
-  let sources = $state<ChartSource[]>([]);
-  let sourcesLoaded = $state(false);
-  let sourcesProgress = $state({ loaded: 0, total: 0 });
-  let sourceQuery = $state("");
+  const browser = createChartSourceBrowser();
   let sourceValue = $state("current");
-  let externalEntries = $state<Record<string, unknown>[]>([]);
-  let loading = $state(false);
-  let sourceProgress = $state({ loaded: 0, total: 0 });
-  let loadError = $state<string | null>(null);
   let query = $state("");
   let selected = $state<Set<number>>(new Set());
-  let sourceRequest = 0;
 
-  const sourceMatches = $derived.by(() => {
-    const needle = sourceQuery.trim().toLowerCase();
-    const matches =
-      needle === ""
-        ? sources
-        : sources.filter((source) => source.label.toLowerCase().includes(needle));
-    return matches.slice(0, 30);
-  });
-  const mirrorSources = $derived(sourceMatches.filter((source) => source.kind === "mirror"));
-  const sharedSources = $derived(sourceMatches.filter((source) => source.kind === "shared"));
-  const activeEntries = $derived(sourceValue === "current" ? entries : externalEntries);
+  const activeEntries = $derived(sourceValue === "current" ? entries : browser.sourceEntries);
   const filteredAll = $derived(
     filterEntryIndices(activeEntries, { level: { kind: "all" }, query })
   );
   const filtered = $derived(filteredAll.slice(0, PICKER_LIMIT));
   const selectedCount = $derived(selected.size);
-  const sourcesProgressView = $derived(progressView(sourcesProgress.loaded, sourcesProgress.total));
-  const sourceProgressView = $derived(progressView(sourceProgress.loaded, sourceProgress.total));
 
   onMount(() => {
-    void loadSources();
+    void browser.ensureSources();
   });
 
   $effect(() => {
@@ -79,38 +54,13 @@
     if (sourceValue === "current") selected = new Set();
   });
 
-  async function loadSources(): Promise<void> {
-    sources = await loadChartSources((progress) => {
-      sourcesProgress = { loaded: progress.loaded, total: progress.total };
-    });
-    sourcesLoaded = true;
-  }
-
-  async function handleSourceChange(): Promise<void> {
-    const request = ++sourceRequest;
+  function handleSourceChange(): void {
     selected = new Set();
-    loadError = null;
-    externalEntries = [];
-    sourceProgress = { loaded: 0, total: 0 };
-    loading = false;
-    if (sourceValue === "current") return;
-    const [kind, ...rest] = sourceValue.split(":");
-    const id = rest.join(":");
-    const source = sources.find((item) => item.kind === kind && item.id === id);
-    if (source === undefined) return;
-    loading = true;
-    try {
-      const data = await loadChartSourceData(source, (progress) => {
-        sourceProgress = { loaded: progress.loaded, total: progress.total };
-      });
-      if (request !== sourceRequest) return;
-      externalEntries = data.entries;
-    } catch (error) {
-      if (request !== sourceRequest) return;
-      loadError = errorMessageOf(error, m["common.unknown_error"]());
-    } finally {
-      if (request === sourceRequest) loading = false;
+    if (sourceValue === "current") {
+      browser.close();
+      return;
     }
+    void browser.select(sourceValue);
   }
 
   function toggle(index: number): void {
@@ -179,16 +129,16 @@
         onchange={() => void handleSourceChange()}
       >
         <option value="current">{m["editor.course.picker.source_current"]()}</option>
-        {#if mirrorSources.length > 0}
+        {#if browser.mirrorMatches.length > 0}
           <optgroup label={m["editor.course.picker.source_mirror"]()}>
-            {#each mirrorSources as source (source.id)}
+            {#each browser.mirrorMatches as source (source.id)}
               <option value={`mirror:${source.id}`}>{source.label}</option>
             {/each}
           </optgroup>
         {/if}
-        {#if sharedSources.length > 0}
+        {#if browser.sharedMatches.length > 0}
           <optgroup label={m["editor.course.picker.source_shared"]()}>
-            {#each sharedSources as source (source.id)}
+            {#each browser.sharedMatches as source (source.id)}
               <option value={`shared:${source.id}`}>{source.label}</option>
             {/each}
           </optgroup>
@@ -204,7 +154,7 @@
   <input
     class="{inputEditorMono} mb-2 w-full"
     type="text"
-    bind:value={sourceQuery}
+    bind:value={browser.query}
     placeholder={m["editor.entry.import.source_search"]()}
     {disabled}
   />
@@ -217,29 +167,31 @@
     {disabled}
   />
 
-  {#if !sourcesLoaded}
+  {#if !browser.sourcesLoaded}
     <div class="mb-2">
       <LoadingProgress
         variant="compact"
         message={m["editor.entry.import.loading"]()}
-        progress={sourcesProgressView.determinate ? sourcesProgressView.percent : -1}
-        detail={progressDetail(sourcesProgress.loaded, sourcesProgress.total)}
+        progress={browser.sourcesProgressView.determinate
+          ? browser.sourcesProgressView.percent
+          : -1}
+        detail={progressDetail(browser.sourcesProgress.loaded, browser.sourcesProgress.total)}
       />
     </div>
   {/if}
 
-  {#if loading}
+  {#if browser.loading}
     <LoadingProgress
       variant="compact"
       message={m["editor.entry.import.loading"]()}
-      progress={sourceProgressView.determinate ? sourceProgressView.percent : -1}
-      detail={progressDetail(sourceProgress.loaded, sourceProgress.total)}
+      progress={browser.dataProgressView.determinate ? browser.dataProgressView.percent : -1}
+      detail={progressDetail(browser.dataProgress.loaded, browser.dataProgress.total)}
     />
-  {:else if loadError !== null}
+  {:else if browser.dataError !== null}
     <p class="text-[0.85rem] text-error">
-      {m["editor.entry.import.failed"]({ detail: loadError })}
+      {m["editor.entry.import.failed"]({ detail: browser.dataError })}
     </p>
-  {:else if !sourcesLoaded && sourceValue !== "current"}
+  {:else if !browser.sourcesLoaded && sourceValue !== "current"}
     <p class="text-[0.85rem] text-white-50">{m["editor.entry.import.loading"]()}</p>
   {:else if filtered.length === 0}
     <p class="text-[0.85rem] text-white-50">{m["editor.course.picker_empty"]()}</p>

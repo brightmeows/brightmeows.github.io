@@ -7,12 +7,9 @@
   import SearchIndexProgress from "#lib/components/bms/SearchIndexProgress.svelte";
   import LoadingProgress from "#lib/components/ui/LoadingProgress.svelte";
   import { btnGhost, inputEditorBase } from "#lib/constants/ui-classes.js";
-  import {
-    loadChartSourceData,
-    loadChartSources,
-    type ChartSourceProgress,
-    type ChartSource,
-  } from "#lib/data/api/bms-sources.js";
+  import { loadChartSourceData, type ChartSourceProgress } from "#lib/data/api/bms-sources.js";
+  import { sourceKeyOf } from "#lib/data/chart-source-browser-state.js";
+  import { createChartSourceBrowser } from "#lib/data/chart-source-browser.svelte.js";
   import { SearchIndexClient } from "#lib/data/store/search-index-client.svelte.js";
   import { m } from "#lib/paraglide/messages.js";
   import { errorMessageOf } from "#lib/utils/infra/error.js";
@@ -43,25 +40,17 @@
   let mirrorError = $state<string | null>(null);
   let mirrorResults = $state<LookupHit[]>([]);
   let mirrorProgress = $state({ loaded: 0, total: 0 });
-  let sources = $state<ChartSource[]>([]);
-  let sourcesLoaded = $state(false);
-  let sourcesProgress = $state({ loaded: 0, total: 0 });
+  const browser = createChartSourceBrowser();
   let sharedValue = $state("");
-  let sharedLoading = $state(false);
-  let sharedProgress = $state({ loaded: 0, total: 0 });
   let sharedSearched = $state(false);
-  let sharedError = $state<string | null>(null);
   let sharedResults = $state<LookupHit[]>([]);
   let mirrorRequest = 0;
-  let sharedRequest = 0;
 
   const hasHash = $derived(chart.md5 !== "" || chart.sha256 !== "");
   const currentEntry = $derived(findChartByHashes(entries, chart));
-  const sharedSources = $derived(sources.filter((source) => source.kind === "shared"));
+  const sharedSources = $derived(browser.sources.filter((source) => source.kind === "shared"));
   const hashKey = $derived(`${chart.md5}\u0000${chart.sha256}`);
-  const sourcesProgressView = $derived(progressView(sourcesProgress.loaded, sourcesProgress.total));
   const mirrorProgressView = $derived(progressView(mirrorProgress.loaded, mirrorProgress.total));
-  const sharedProgressView = $derived(progressView(sharedProgress.loaded, sharedProgress.total));
 
   function reportMirrorProgress(progress: ChartSourceProgress): void {
     mirrorProgress = { loaded: progress.loaded, total: progress.total };
@@ -69,7 +58,7 @@
 
   onMount(() => {
     indexClient.start();
-    void loadSources();
+    void browser.ensureSources();
   });
 
   onDestroy(() => {
@@ -79,24 +68,18 @@
   $effect(() => {
     void hashKey;
     mirrorRequest += 1;
-    sharedRequest += 1;
     mirrorPending = false;
     mirrorLoading = false;
     mirrorSearched = false;
     mirrorError = null;
     mirrorResults = [];
-    sharedLoading = false;
     sharedSearched = false;
-    sharedError = null;
     sharedResults = [];
   });
 
   $effect(() => {
     void sharedValue;
-    sharedRequest += 1;
-    sharedLoading = false;
     sharedSearched = false;
-    sharedError = null;
     sharedResults = [];
   });
 
@@ -110,13 +93,6 @@
       mirrorError = indexClient.errorMessage ?? m["common.unknown_error"]();
     }
   });
-
-  async function loadSources(): Promise<void> {
-    sources = await loadChartSources((progress) => {
-      sourcesProgress = { loaded: progress.loaded, total: progress.total };
-    });
-    sourcesLoaded = true;
-  }
 
   function hashOf(entry: Record<string, unknown>): string {
     const md5 = typeof entry.md5 === "string" ? entry.md5 : "";
@@ -186,26 +162,16 @@
     if (!hasHash || sharedValue === "") return;
     const source = sharedSources.find((item) => item.id === sharedValue);
     if (source === undefined) return;
-    const request = ++sharedRequest;
     const hashes = { md5: chart.md5, sha256: chart.sha256 };
-    sharedLoading = true;
+    // 守卫带选源维度：换源后旧源的迟到响应不得写回（sharedValue 的 effect
+    // 已清展示态，这里挡住数据侧的错位写入）
+    const stamp = `${hashKey}\u0000${sharedValue}`;
     sharedSearched = true;
-    sharedError = null;
     sharedResults = [];
-    sharedProgress = { loaded: 0, total: 0 };
-    try {
-      const data = await loadChartSourceData(source, (progress) => {
-        sharedProgress = { loaded: progress.loaded, total: progress.total };
-      });
-      if (request !== sharedRequest) return;
-      const entry = findChartByHashes(data.entries, hashes);
-      sharedResults = entry === null ? [] : [{ tableId: source.id, entry }];
-    } catch (error) {
-      if (request !== sharedRequest) return;
-      sharedError = errorMessageOf(error, m["common.unknown_error"]());
-    } finally {
-      if (request === sharedRequest) sharedLoading = false;
-    }
+    await browser.select(sourceKeyOf(source));
+    if (`${hashKey}\u0000${sharedValue}` !== stamp) return;
+    const entry = findChartByHashes(browser.sourceEntries, hashes);
+    sharedResults = entry === null ? [] : [{ tableId: source.id, entry }];
   }
 </script>
 
@@ -305,10 +271,10 @@
         <select
           class="{inputEditorBase} max-w-56 flex-1"
           bind:value={sharedValue}
-          disabled={!sourcesLoaded || sharedSources.length === 0}
+          disabled={!browser.sourcesLoaded || sharedSources.length === 0}
         >
           <option value=""
-            >{sourcesLoaded
+            >{browser.sourcesLoaded
               ? m["editor.course.lookup.shared_select"]()
               : m["editor.course.lookup.loading"]()}</option
           >
@@ -319,30 +285,32 @@
         <button
           class={btnGhost}
           type="button"
-          disabled={!hasHash || sharedValue === "" || sharedLoading}
+          disabled={!hasHash || sharedValue === "" || browser.loading}
           onclick={() => void searchShared()}
         >
           {m["editor.course.lookup.search"]()}
         </button>
       </div>
-      {#if !sourcesLoaded}
+      {#if !browser.sourcesLoaded}
         <LoadingProgress
           variant="compact"
           message={m["editor.course.lookup.loading"]()}
-          progress={sourcesProgressView.determinate ? sourcesProgressView.percent : -1}
-          detail={progressDetail(sourcesProgress.loaded, sourcesProgress.total)}
+          progress={browser.sourcesProgressView.determinate
+            ? browser.sourcesProgressView.percent
+            : -1}
+          detail={progressDetail(browser.sourcesProgress.loaded, browser.sourcesProgress.total)}
         />
       {/if}
-      {#if sharedLoading}
+      {#if browser.loading}
         <LoadingProgress
           variant="compact"
           message={m["editor.course.lookup.loading"]()}
-          progress={sharedProgressView.determinate ? sharedProgressView.percent : -1}
-          detail={progressDetail(sharedProgress.loaded, sharedProgress.total)}
+          progress={browser.dataProgressView.determinate ? browser.dataProgressView.percent : -1}
+          detail={progressDetail(browser.dataProgress.loaded, browser.dataProgress.total)}
         />
-      {:else if sharedError !== null}
+      {:else if browser.dataError !== null}
         <p class="mt-1 text-[0.8rem] text-error">
-          {m["editor.course.lookup.failed"]({ detail: sharedError })}
+          {m["editor.course.lookup.failed"]({ detail: browser.dataError })}
         </p>
       {:else if sharedResults.length > 0}
         <ul class="mt-1 space-y-1">
