@@ -130,7 +130,9 @@
   let keyboardFocus = $state(false);
   let lastScrollY = 0;
   /** 收起态上滑提示的冷却计时：冷却期内不累积也不触发。 */
-  let lastNudgeAt = 0;
+  // -Infinity：performance.now() 自页面 timeOrigin 起算，初值 0 会让加载后
+  // 头两秒 now - 0 < 冷却恒真，吞掉第一次提示
+  let lastNudgeAt = -Infinity;
   /** 提示冷却时长；覆盖动画时长，连续滚动至多以该频率摇动一次。 */
   const NUDGE_COOLDOWN_MS = 2000;
   /** 菜单按钮摇动动画的播放开关：nudge 计数变化置位，animationend 复位。 */
