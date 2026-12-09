@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { addChartToCourse, type CourseModel, courseTargetOptions } from "@brightmeows/bms/course";
+  import { addChartToCourse, courseTargetOptions } from "@brightmeows/bms/course";
   import {
     assignHintLevels,
     buildEntrySegments,
@@ -17,6 +17,7 @@
     groupEntryIndices,
     isUnassigned,
     moveItem,
+    relocateIndex,
     removeIndices,
     setIndices,
     splitNewEntries,
@@ -44,7 +45,7 @@
     inputEditorBase,
     inputEditorMono,
   } from "#lib/constants/ui-classes.js";
-  import type { EditorNotice } from "#lib/controllers/editor.js";
+  import type { EntriesPanelModel } from "#lib/data/table-page-model.svelte.js";
   import { m } from "#lib/paraglide/messages.js";
   import type { JsonPreviewHandle } from "#lib/types/ui.js";
   import { progressView } from "#lib/utils/infra/progress.js";
@@ -76,67 +77,44 @@
    * 图标统一并由容器宽度收进“...”菜单。添加谱面抽屉在面板内动态加载。
    */
   interface Props {
-    entries: Record<string, unknown>[];
-    /** 头部 level_order，用于分组次序与指派下拉。 */
-    levels: string[];
-    /** 等级胶囊前缀（与查看态同形）。 */
-    symbol?: string;
-    /** 哈希（小写）→ 文件内等级建议（拖拽导入时提供）。 */
-    levelHints?: Record<string, string> | undefined;
-    /** data.json 是否就绪；添加抽屉与编辑操作依赖完整条目。 */
-    dataReady?: boolean;
-    /** 段位模型：行内“加入段位”与拖拽目标。 */
-    courseModel?: CourseModel | undefined;
+    /** 页面模型窄面（EntriesPanelModel）：条目、暂存篮、加载态与通知出口。 */
+    model: EntriesPanelModel;
     /** 查看态只读；编辑态增加操作。 */
     editing: boolean;
-    disabled?: boolean;
-    loadState?: "idle" | "loading" | "loaded" | "error";
-    loadMessage?: string;
-    loadDetail?: string;
-    loadLoaded?: number;
-    loadTotal?: number;
-    dataError?: string | null;
-    onRetry?: (() => void | Promise<void>) | undefined;
-    onChange?: (() => void) | undefined;
-    /** 编辑反馈通知的出口（dock notice 区展示）；缺省不通知。 */
-    onNotice?: ((notice: EditorNotice) => void) | undefined;
     /** 添加抽屉开合上报：页面据此暂停整页拖拽遮罩。 */
     onAddDrawerOpenChange?: ((open: boolean) => void) | undefined;
+    /** 隐藏的等级集合（视图偏好，页面持有）。 */
     hiddenLevels?: Set<string>;
+    /** 是否隐藏未指派等级（视图偏好，页面持有）。 */
     hideUnassigned?: boolean;
-    /**
-     * 暂存篮（勾选即暂存）：状态归页面模型所有并随草稿持久化，面板经 bind 读写。
-     * 就地批量工具条已收编进暂存浮条（浮条由 BmsTablePage 渲染，见其头注）。
-     */
-    staged?: Set<number>;
-    /** 模型整包套用（草稿恢复/远端回载）时递增：面板跳过一次身份重定位。 */
-    stagedEpoch?: number;
   }
 
   let {
-    entries = $bindable([]),
-    levels,
-    symbol = "",
-    levelHints = $bindable({}),
-    dataReady = true,
-    courseModel = $bindable(undefined),
+    model,
     editing,
-    disabled = false,
-    loadState = "loaded",
-    loadMessage = "",
-    loadDetail = "",
-    loadLoaded = 0,
-    loadTotal = 0,
-    dataError = null,
-    onRetry,
-    onChange,
-    onNotice = undefined,
     onAddDrawerOpenChange = undefined,
     hiddenLevels = $bindable(new Set()),
     hideUnassigned = $bindable(false),
-    staged = $bindable(new Set<number>()),
-    stagedEpoch = 0,
   }: Props = $props();
+
+  // 只读面走 $derived 别名，模板与派生式保持原引用；可写面经模型访问器直写：
+  // entries 的 setter 压撤销快照（与原 bind 链同径），staged 与 levelHints
+  // 直写不压栈（原 bind 链同）；markDirty 只清 ok 类通知，不压栈。
+  const entries = $derived(model.entries);
+  const levels = $derived(model.levels);
+  const symbol = $derived(model.symbol);
+  const levelHints = $derived(model.levelHints);
+  const dataReady = $derived(model.dataReady);
+  const loadState = $derived(model.dataLoadState);
+  const loadMessage = $derived(model.loadMessage);
+  const loadDetail = $derived(model.loadDetail);
+  const loadLoaded = $derived(model.loadBytes.loaded);
+  const loadTotal = $derived(model.loadBytes.total);
+  const dataError = $derived(model.dataError);
+  const staged = $derived(model.staging.staged);
+  const stagedEpoch = $derived(model.staging.epoch);
+  /** 编辑态的停修改闸：保存/导入进行中或 data 未就绪；查看态不停。 */
+  const disabled = $derived(editing && (model.busy || !model.dataReady));
   const loadProgressView = $derived(progressView(loadLoaded, loadTotal));
 
   interface LevelNavItem {
@@ -171,13 +149,7 @@
       return;
     }
     if (editingIndex !== null) {
-      const entry = prev[editingIndex];
-      if (entry === undefined) {
-        editingIndex = null;
-      } else {
-        const next = current.indexOf(entry);
-        editingIndex = next >= 0 ? next : null;
-      }
+      editingIndex = relocateIndex(prev, current, editingIndex);
     }
   });
   let addOpen = $state(false);
@@ -196,8 +168,7 @@
   }
 
   const courseTargets = $derived.by<CourseTarget[]>(() => {
-    if (courseModel === undefined) return [];
-    return courseTargetOptions(courseModel).map((option) => {
+    return courseTargetOptions(model.courseModel).map((option) => {
       const name = option.name.trim() === "" ? m["course.unnamed"]() : option.name;
       return {
         key: option.key,
@@ -449,7 +420,7 @@
     const group = dragGroups.get(index);
     const to = index + delta;
     if (group === undefined || dragGroups.get(to) !== group) return;
-    entries = moveItem(entries, index, to);
+    model.entries = moveItem(entries, index, to);
   }
 
   const dnd = createDragList({
@@ -459,9 +430,9 @@
       return group !== undefined && dragGroups.get(to) === group;
     },
     onMove: (from, to) => {
-      entries = moveItem(entries, from, to);
+      model.entries = moveItem(entries, from, to);
       if (editingIndex === from) editingIndex = to;
-      onChange?.();
+      model.markDirty();
     },
   });
 
@@ -533,9 +504,9 @@
   function assignFromHints(): void {
     const result = assignHintLevels(entries, levelHints);
     if (result.assigned === 0) return;
-    entries = result.entries;
+    model.entries = result.entries;
     notice = m["editor.entries.assign_hint_done"]({ count: result.assigned });
-    onChange?.();
+    model.markDirty();
   }
 
   function resolvedBundleUrl(entry: Record<string, unknown>): string | undefined {
@@ -630,11 +601,11 @@
   });
 
   function setSelected(index: number, checked: boolean): void {
-    staged = setIndices(staged, [index], checked);
+    model.staging.staged = setIndices(staged, [index], checked);
   }
 
   function selectAllFiltered(): void {
-    staged = setIndices(staged, filteredIndices, true);
+    model.staging.staged = setIndices(staged, filteredIndices, true);
   }
 
   function startEdit(index: number): void {
@@ -656,9 +627,9 @@
     const position = group.indices.indexOf(editingIndex);
     const target = group.indices[position + delta];
     if (target === undefined) return;
-    entries = moveItem(entries, editingIndex, target);
+    model.entries = moveItem(entries, editingIndex, target);
     editingIndex = target;
-    onChange?.();
+    model.markDirty();
   }
 
   function cancelDetail(): void {
@@ -700,9 +671,9 @@
         : m["editor.entry.duplicate_notice"]({
             title: duplicate || m["editor.entry.unnamed"](),
           });
-    entries = entries.map((item, index) => (index === target ? entry : item));
+    model.entries = entries.map((item, index) => (index === target ? entry : item));
     editingIndex = null;
-    onChange?.();
+    model.markDirty();
   }
 
   function appendEntries(
@@ -712,10 +683,10 @@
     if (!editing || disabled || !dataReady) return { added: 0, skipped: 0 };
     const { added, skipped } = splitNewEntries(entries, incoming);
     if (added.length > 0) {
-      entries = [...entries, ...added];
-      if (hints !== undefined) levelHints = { ...levelHints, ...hints };
+      model.entries = [...entries, ...added];
+      if (hints !== undefined) model.levelHints = { ...levelHints, ...hints };
       notice = null;
-      onChange?.();
+      model.markDirty();
       void revealEntryAt(entries.length - 1);
     }
     return { added: added.length, skipped };
@@ -751,7 +722,7 @@
 
   function openCoursePicker(index: number): void {
     if (disabled) return;
-    if (courseModel === undefined || courseTargets.length === 0) {
+    if (courseTargets.length === 0) {
       notice = m["editor.entry.course_add_empty"]();
       return;
     }
@@ -760,7 +731,7 @@
   }
 
   function addEntryToCourse(): void {
-    if (disabled || courseModel === undefined || coursePickerTarget === null) return;
+    if (disabled || coursePickerTarget === null) return;
     const index = entries.indexOf(coursePickerTarget);
     if (index < 0) {
       coursePickerTarget = null;
@@ -774,7 +745,7 @@
     if (md5 === "" && sha256 === "") return;
     const levelText = typeof entry.level === "string" ? entry.level : "";
     if (
-      !addChartToCourse(courseModel, target.groupIndex, target.courseIndex, {
+      !addChartToCourse(model.courseModel, target.groupIndex, target.courseIndex, {
         md5,
         sha256,
         levelText,
@@ -783,22 +754,22 @@
       return;
     }
     coursePickerTarget = null;
-    onNotice?.({ kind: "ok", text: m["editor.entry.course_add_done"]({ name: target.label }) });
-    onChange?.();
+    model.notice = { kind: "ok", text: m["editor.entry.course_add_done"]({ name: target.label }) };
+    model.markDirty();
   }
 
   function removeEntry(index: number): void {
     const entry = entries[index];
     if (entry === undefined) return;
     const label = entryLabel(entry) || m["editor.entry.unnamed"]();
-    entries = removeIndices(entries, [index]);
+    model.entries = removeIndices(entries, [index]);
     if (editingIndex === index) editingIndex = null;
     notice = null;
-    onChange?.();
-    onNotice?.({
+    model.markDirty();
+    model.notice = {
       kind: "ok",
       text: m["editor.undo.entry_deleted"]({ title: label }),
-    });
+    };
   }
 
   function deleteEditing(): void {
@@ -822,12 +793,10 @@
       <h2 class="mb-3 text-error">{m["table.data.load_failed_title"]()}</h2>
       <p class="message-error my-4">{dataError ?? m["common.unknown_error"]()}</p>
       <p class="mb-4 text-white-70">{m["table.data.load_failed_tip"]()}</p>
-      {#if onRetry}
-        <button class={btnPrimary} type="button" onclick={() => void onRetry?.()}>
-          <RotateCcw class="size-4 shrink-0" aria-hidden="true" />
-          {m["table.data.retry_charts"]()}
-        </button>
-      {/if}
+      <button class={btnPrimary} type="button" onclick={() => model.retryData()}>
+        <RotateCcw class="size-4 shrink-0" aria-hidden="true" />
+        {m["table.data.retry_charts"]()}
+      </button>
     </div>
   {:else}
     <div class="flex flex-wrap items-center gap-2">

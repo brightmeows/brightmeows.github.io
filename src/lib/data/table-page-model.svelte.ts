@@ -655,4 +655,31 @@ export function createTableModel(input: TableModelInput) {
 
 export type TableModel = ReturnType<typeof createTableModel>;
 
+/**
+ * EntriesPanel 消费的模型窄面：面板依赖成员的显式清单。路由组件把完整
+ * TableModel 传入（结构化类型天然接受），窄面收住面板可见面——模型后续
+ * 新增能力不会悄悄变宽面板契约，测试可用只实现窄面的假对象。
+ */
+export type EntriesPanelModel = Pick<
+  TableModel,
+  | "entries"
+  | "levels"
+  | "symbol"
+  | "levelHints"
+  | "courseModel"
+  | "busy"
+  | "dataReady"
+  | "dataLoadState"
+  | "dataError"
+  | "loadMessage"
+  | "loadDetail"
+  | "loadBytes"
+  | "retryData"
+  | "markDirty"
+  | "notice"
+> & {
+  /** 暂存篮只暴露勾选集合与整包套用代际，adopt/reset 等生命周期不入面。 */
+  staging: Pick<TableModel["staging"], "staged" | "epoch">;
+};
+
 export type { DraftPayload };

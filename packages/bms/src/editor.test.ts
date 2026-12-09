@@ -35,6 +35,7 @@ import {
   setIndices,
   shortenHash,
   relocateStagedIndices,
+  relocateIndex,
   sanitizeStagedIndices,
   shouldWarnOverwrite,
   splitNewEntries,
@@ -106,6 +107,27 @@ describe("relocateStagedIndices", () => {
 
   it("空集合返回空", () => {
     expect(relocateStagedIndices([], [], new Set<number>())).toEqual([]);
+  });
+});
+
+describe("relocateIndex", () => {
+  const a = { md5: "a" };
+  const b = { md5: "b" };
+
+  it("对象位置不变返回原位", () => {
+    expect(relocateIndex([a, b], [a, b], 1)).toBe(1);
+  });
+
+  it("对象移动后跟随新位置", () => {
+    expect(relocateIndex([a, b], [b, a], 0)).toBe(1);
+  });
+
+  it("对象已删除返回 null", () => {
+    expect(relocateIndex([a, b], [a], 1)).toBeNull();
+  });
+
+  it("原索引越界返回 null", () => {
+    expect(relocateIndex([a], [a], 3)).toBeNull();
   });
 });
 

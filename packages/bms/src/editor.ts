@@ -819,12 +819,26 @@ export function relocateStagedIndices(
 ): number[] {
   const relocated: number[] = [];
   for (const index of staged) {
-    const entry = prev[index];
-    if (entry === undefined) continue;
-    const next = current.indexOf(entry);
-    if (next >= 0) relocated.push(next);
+    const next = relocateIndex(prev, current, index);
+    if (next !== null) relocated.push(next);
   }
   return relocated.sort((a, b) => a - b);
+}
+
+/**
+ * 数组整体替换后按对象身份重定位单个索引：undo/redo 或草稿恢复整体替换
+ * 条目数组时，行内编辑行与暂存索引按条目对象身份跟随移动。原索引越界或
+ * 条目不在新数组（已删除）返回 null。
+ */
+export function relocateIndex(
+  prev: readonly unknown[],
+  current: readonly unknown[],
+  index: number
+): number | null {
+  const entry = prev[index];
+  if (entry === undefined) return null;
+  const next = current.indexOf(entry);
+  return next >= 0 ? next : null;
 }
 
 /** 单份草稿载荷（IndexedDB 结构克隆直存，无需序列化文本）。 */
