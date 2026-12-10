@@ -16,6 +16,7 @@
 
 ## Commands
 
+- **本地门槛与 CI 覆盖关系**：pre-commit hooks 已覆盖 CI lint job 的全部检查（lint、check、三包 typecheck、config、i18n、jsdoc、md、docs、icons、ui、colors），外加 format 与 test，提交时自动全量跑，不要绕过。但本地（Windows CRLF 工作区）与 CI（Linux LF）存在平台差异，hooks 全绿不等于 CI 全绿：#417 的 check:i18n 曾本地 hook 放行多行注释而 CI 拦截（根因未定论），push 后仍要盯 CI 结果，扫描类检查以 CI 为最终闸。
 - `pnpm build`：多语构建入口（`scripts/build-site.ts`）：en、zh-cn、ja 三个主站 flavor 各跑一遍（各自经 `BUILD_OUT` 落临时目录）后组装。
   - 组装结构、多语 chunk 合并与版本坑见 `scripts/assemble-site.ts` 头注；`node scripts/assemble-site.ts` 单独跑组装（CI verify job 的 matrix 路径：flavor 在独立 runner 单遍 build，artifact 汇合后组装，不经 `pnpm build`）。
   - `pnpm build:flavor` 跑单遍。
