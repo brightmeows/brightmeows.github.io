@@ -14,6 +14,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { isRecord } from "./guards.ts";
+import { requireString } from "./ruleset-common.ts";
 
 /** Worker 目标：hosts 必须与 wrangler.jsonc 的 routes 一致。 */
 export interface WorkerTarget {
@@ -52,13 +53,6 @@ function requireOrigin(value: unknown, where: string): string {
     throw new Error(`${where} 必须是纯来源（不含路径）：${url}`);
   }
   return url;
-}
-
-function requireString(value: unknown, where: string): string {
-  if (typeof value !== "string" || value.trim() === "") {
-    throw new Error(`${where} 必须是非空字符串`);
-  }
-  return value;
 }
 
 function parseTarget(value: unknown, index: number): WorkerTarget {
