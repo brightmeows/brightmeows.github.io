@@ -8,7 +8,7 @@
  */
 
 import { API_ERROR_CODES } from "@brightmeows/mirror/api";
-import { DAILY_OPERATION_LIMIT } from "@brightmeows/mirror/user-layer";
+import { DAILY_OPERATION_LIMIT, remainingOperations } from "@brightmeows/mirror/user-layer";
 
 import { getSession, type Session } from "../auth.ts";
 import type { Env } from "../env.ts";
@@ -42,7 +42,7 @@ export async function consumeMutation(
 ): Promise<{ remaining: number } | Response> {
   try {
     const consumed = await consumeOperation(env, session.login, now);
-    return { remaining: Math.max(0, DAILY_OPERATION_LIMIT - consumed) };
+    return { remaining: remainingOperations(consumed) };
   } catch (error) {
     if (error instanceof RateLimitError) {
       return failure(429, `Daily operation limit reached (${DAILY_OPERATION_LIMIT} per day)`, {

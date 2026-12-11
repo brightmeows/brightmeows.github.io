@@ -501,3 +501,8 @@ export function serializeUserRecord(value: unknown): string {
 export function utcDateStamp(now: Date): string {
   return now.toISOString().slice(0, 10);
 }
+
+/** 由已消耗次数换算当日剩余可操作次数；负数钳到 0。 */
+export function remainingOperations(count: number, limit: number = DAILY_OPERATION_LIMIT): number {
+  return Math.max(0, limit - count);
+}

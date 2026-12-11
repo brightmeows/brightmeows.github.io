@@ -3,10 +3,12 @@ import { describe, expect, it } from "vitest";
 import type { MirrorTableItem } from "./types.ts";
 import {
   applyMetaOverride,
+  DAILY_OPERATION_LIMIT,
   emptyUserLayer,
   mergeTableList,
   normalizeTableUrl,
   parseFetchedEntry,
+  remainingOperations,
   serializeUserRecord,
   tableUrlKey,
   utcDateStamp,
@@ -309,5 +311,11 @@ describe("解析与序列化", () => {
 describe("限次与节流", () => {
   it("UTC 日期戳取日期部分", () => {
     expect(utcDateStamp(new Date("2026-09-21T23:59:59.000Z"))).toBe("2026-09-21");
+  });
+
+  it("剩余次数由已消耗换算，负数钳到 0", () => {
+    expect(remainingOperations(0)).toBe(DAILY_OPERATION_LIMIT);
+    expect(remainingOperations(4)).toBe(DAILY_OPERATION_LIMIT - 4);
+    expect(remainingOperations(DAILY_OPERATION_LIMIT + 5)).toBe(0);
   });
 });

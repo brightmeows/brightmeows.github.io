@@ -10,6 +10,7 @@ import { createHash } from "node:crypto";
 import { parse as parseToml } from "smol-toml";
 
 import { isRecord } from "../guards.ts";
+import { readString } from "../ruleset-common.ts";
 
 export interface FileHashes {
   info: string;
@@ -38,11 +39,6 @@ export function sha3_256Hex(content: string): string {
   return createHash("sha3-256").update(content, "utf8").digest("hex");
 }
 
-function readString(record: Record<string, unknown>, key: string): string | null {
-  const value = record[key];
-  return typeof value === "string" ? value : null;
-}
-
 /** 解析旧的 state.toml；任何结构问题都按“无历史状态”处理。 */
 export function parseStateToml(text: string): SyncState | null {
   let root: unknown;
@@ -60,7 +56,7 @@ export function parseStateToml(text: string): SyncState | null {
     return null;
   }
   const lastSync = readString(global, "last_sync");
-  if (lastSync === null) {
+  if (lastSync === undefined) {
     return null;
   }
   const tablesRecord = rootRecord.tables;
@@ -77,11 +73,11 @@ export function parseStateToml(text: string): SyncState | null {
       const header = readString(record, "sha3_256_header");
       const data = readString(record, "sha3_256_data");
       if (
-        lastCheck === null ||
-        lastChange === null ||
-        info === null ||
-        header === null ||
-        data === null
+        lastCheck === undefined ||
+        lastChange === undefined ||
+        info === undefined ||
+        header === undefined ||
+        data === undefined
       ) {
         continue;
       }

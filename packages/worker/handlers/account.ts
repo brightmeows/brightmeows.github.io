@@ -6,7 +6,7 @@
  */
 
 import type { MeResponse } from "@brightmeows/mirror/api";
-import { DAILY_OPERATION_LIMIT } from "@brightmeows/mirror/user-layer";
+import { DAILY_OPERATION_LIMIT, remainingOperations } from "@brightmeows/mirror/user-layer";
 
 import {
   clearSessionCookie,
@@ -41,7 +41,7 @@ export async function handleMe(request: Request, env: Env, now: Date): Promise<R
     role: session.role,
     used,
     limit: DAILY_OPERATION_LIMIT,
-    remaining: Math.max(0, DAILY_OPERATION_LIMIT - used),
+    remaining: remainingOperations(used),
   });
 }
 
