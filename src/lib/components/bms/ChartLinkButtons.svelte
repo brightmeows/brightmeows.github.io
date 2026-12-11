@@ -16,6 +16,8 @@
     chart: ChartData;
     bundleUrl: string | undefined;
     diffUrl: string | undefined;
+    /** 渲染哪一组链接：download 对应表格下载列（bundle/diff），info 对应信息列（查看器与 IR）。 */
+    kind: "download" | "info";
   }
 
   interface LinkItem {
@@ -24,7 +26,7 @@
     label: string;
   }
 
-  let { chart, bundleUrl, diffUrl }: Props = $props();
+  let { chart, bundleUrl, diffUrl, kind }: Props = $props();
 
   const BUTTON_SIZE = 32;
   const GAP = 4;
@@ -38,11 +40,14 @@
 
   const links = $derived.by<LinkItem[]>(() => {
     const result: LinkItem[] = [];
-    if (bundleUrl !== undefined) {
-      result.push({ id: "bundle", href: bundleUrl, label: m["common.bundle"]() });
-    }
-    if (diffUrl !== undefined) {
-      result.push({ id: "diff", href: diffUrl, label: m["common.diff"]() });
+    if (kind === "download") {
+      if (bundleUrl !== undefined) {
+        result.push({ id: "bundle", href: bundleUrl, label: m["common.bundle"]() });
+      }
+      if (diffUrl !== undefined) {
+        result.push({ id: "diff", href: diffUrl, label: m["common.diff"]() });
+      }
+      return result;
     }
     if (hasMd5) {
       result.push({ id: "score", href: bmsLinks.bmsScoreViewer, label: "BMS Score Viewer" });
