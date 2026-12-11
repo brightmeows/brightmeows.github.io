@@ -4,18 +4,17 @@
   import ArrowRightLeft from "@lucide/svelte/icons/arrow-right-left";
   import ChartColumn from "@lucide/svelte/icons/chart-column";
   import Download from "@lucide/svelte/icons/download";
-  import Ellipsis from "@lucide/svelte/icons/ellipsis";
   import Package from "@lucide/svelte/icons/package";
-  import { onMount } from "svelte";
 
-  import ClickPopover from "#lib/components/ui/ClickPopover.svelte";
-  import { chartLinkIcon, topbarMenuItem } from "#lib/constants/ui-classes.js";
+  import { chartLinkIcon } from "#lib/constants/ui-classes.js";
   import { m } from "#lib/paraglide/messages.js";
 
   interface Props {
     chart: ChartData;
     bundleUrl: string | undefined;
     diffUrl: string | undefined;
+    /** 渲染哪一组链接：download 对应表格下载列（bundle/diff），info 对应信息列（查看器与 IR）。 */
+    kind: "download" | "info";
   }
 
   interface LinkItem {
@@ -24,13 +23,7 @@
     label: string;
   }
 
-  let { chart, bundleUrl, diffUrl }: Props = $props();
-
-  const BUTTON_SIZE = 32;
-  const GAP = 4;
-
-  let wrapper = $state<HTMLDivElement | undefined>(undefined);
-  let availableWidth = $state(0);
+  let { chart, bundleUrl, diffUrl, kind }: Props = $props();
 
   const bmsLinks = $derived(getBmsLinks(chart));
   const hasMd5 = $derived(typeof chart.md5 === "string" && chart.md5.trim().length > 0);
@@ -38,11 +31,14 @@
 
   const links = $derived.by<LinkItem[]>(() => {
     const result: LinkItem[] = [];
-    if (bundleUrl !== undefined) {
-      result.push({ id: "bundle", href: bundleUrl, label: m["common.bundle"]() });
-    }
-    if (diffUrl !== undefined) {
-      result.push({ id: "diff", href: diffUrl, label: m["common.diff"]() });
+    if (kind === "download") {
+      if (bundleUrl !== undefined) {
+        result.push({ id: "bundle", href: bundleUrl, label: m["common.bundle"]() });
+      }
+      if (diffUrl !== undefined) {
+        result.push({ id: "diff", href: diffUrl, label: m["common.diff"]() });
+      }
+      return result;
     }
     if (hasMd5) {
       result.push({ id: "score", href: bmsLinks.bmsScoreViewer, label: "BMS Score Viewer" });
@@ -53,28 +49,6 @@
       result.push({ id: "minir", href: bmsLinks.minir, label: "Minir" });
     }
     return result;
-  });
-
-  const maxSlots = $derived(
-    availableWidth <= 0 ? links.length : Math.floor((availableWidth + GAP) / (BUTTON_SIZE + GAP))
-  );
-  const visibleLinks = $derived.by(() => {
-    if (links.length <= maxSlots) return links;
-    const slots = Math.max(1, maxSlots);
-    return links.slice(0, Math.max(0, slots - 1));
-  });
-  const hiddenLinks = $derived(links.slice(visibleLinks.length));
-
-  onMount(() => {
-    if (wrapper !== undefined) {
-      const observer = new ResizeObserver((entries) => {
-        availableWidth = entries[0]?.contentRect.width ?? 0;
-      });
-      observer.observe(wrapper);
-
-      return () => observer.disconnect();
-    }
-    return undefined;
   });
 </script>
 
@@ -128,8 +102,8 @@
   {/if}
 {/snippet}
 
-<div class="flex min-w-0 flex-nowrap items-center gap-1" bind:this={wrapper}>
-  {#each visibleLinks as link (link.id)}
+<div class="flex min-w-0 flex-nowrap items-center gap-1">
+  {#each links as link (link.id)}
     <a
       class={chartLinkIcon}
       href={link.href}
@@ -141,32 +115,4 @@
       {@render icon(link)}
     </a>
   {/each}
-  {#if hiddenLinks.length > 0}
-    <ClickPopover
-      label={m["common.more_links"]()}
-      triggerClass={chartLinkIcon}
-      menuClass="min-w-52 p-1"
-      scrollClass="max-h-64 overflow-auto"
-      align="left"
-      width={208}
-      bottomReserve={260}
-    >
-      <Ellipsis class="size-5" aria-hidden="true" />
-      {#snippet content({ close })}
-        {#each hiddenLinks as link (link.id)}
-          <a
-            class={topbarMenuItem}
-            href={link.href}
-            target="_blank"
-            rel="noopener noreferrer"
-            role="menuitem"
-            onclick={close}
-          >
-            {@render icon(link)}
-            <span>{link.label}</span>
-          </a>
-        {/each}
-      {/snippet}
-    </ClickPopover>
-  {/if}
 </div>

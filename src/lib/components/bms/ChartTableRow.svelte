@@ -122,7 +122,12 @@
   {/if}
   <td class="table-td-compact whitespace-nowrap">
     <div class="flex min-w-0 justify-center">
-      <ChartLinkButtons {chart} {bundleUrl} {diffUrl} />
+      <ChartLinkButtons {chart} {bundleUrl} {diffUrl} kind="download" />
+    </div>
+  </td>
+  <td class="table-td-compact whitespace-nowrap">
+    <div class="flex min-w-0 justify-center">
+      <ChartLinkButtons {chart} {bundleUrl} {diffUrl} kind="info" />
     </div>
   </td>
   <th

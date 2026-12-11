@@ -447,7 +447,7 @@
   });
 
   const unassignedCount = $derived(countUnassigned(entries));
-  const columnCount = $derived(editing ? 6 : 4);
+  const columnCount = $derived(editing ? 7 : 5);
   const filtering = $derived(query.trim() !== "" || hiddenLevels.size > 0 || hideUnassigned);
   const hintApplicableCount = $derived(
     entries.reduce((total, entry) => {
@@ -1016,7 +1016,8 @@
         <caption class="sr-only">{m["table.caption.entries"]()}</caption>
         <colgroup>
           {#if editing}<col class="w-10" />{/if}
-          <col class="w-52" />
+          <col class="w-28" />
+          <col class="w-44" />
           <col />
           <col />
           <col />
@@ -1030,7 +1031,10 @@
                 aria-label={m["common.th_actions"]()}
               ></th>{/if}
             <th class="table-th-compact text-center whitespace-nowrap" scope="col">
-              {m["table.th.links"]()}
+              {m["table.th.downloads"]()}
+            </th>
+            <th class="table-th-compact text-center whitespace-nowrap" scope="col">
+              {m["table.th.info"]()}
             </th>
             <th class="table-th-compact text-center whitespace-nowrap" scope="col">
               {m["table.th.title"]()}
