@@ -268,6 +268,7 @@ CI 的 lint/test/format 不依赖 build 产物（把构建产物目录移走后�
 - **合并闸门：PR + CI + 用户授权**。main 不接受直接 push，一切变更经 PR 合并，代理会话不在 main 上直接提交。
   - ruleset `main-branch-protection` 机械强制：禁直推、禁删除、禁 force push，PR 合并方式仅限 merge commit，CI 的 lint、build-flavor (en/zh-cn/ja)、verify、test、format、commit-msg 八个 context 必过。
   - 用户授权是流程约定，GitHub 侧没有机械闸：单人仓库里作者不能批准自己的 PR，`required_approving_review_count` 保持 0。代理开 PR 后、执行 `gh pr merge` 前，把 PR 链接、变更摘要与检查结果交给用户，等明确授权再合并。
+  - 代理开 PR 的描述必须自带行为变更清单：逐条列出行为变更点（哪些分支的响应与此前不同、语义变更与理由），纯重构也要写明“无行为变更”，review 以这份清单为核对单。动机：全库减量批次的 #418/#419 两处真回归都是变更点未在描述明示、review 靠肉眼比对代码才发现。
   - dependabot 的 patch/minor 与安全更新由 `dependabot-auto-merge.yml` 自动合并，major 更新留用户手动审阅合并。
 - **分支合并即清理**：分支经 PR 合并后立即清理现场，不留挂起引用。
   - `git worktree remove .worktrees/<分支名>` 拆工作树，`git branch -d <分支>` 删本地分支，`git fetch --prune` 收掉失效的 remote-tracking ref。
