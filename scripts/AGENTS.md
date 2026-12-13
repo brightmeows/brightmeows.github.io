@@ -20,6 +20,8 @@
   - 但本地与 CI 存在环境差异，hooks 全绿不等于 CI 全绿，两类已实证：Windows Git Bash 下带 `:(exclude)` 的
     git ls-files 直接 fatal（check:md、check:quotes、check:ui、check:colors 因此假绿）；#417 的 check:i18n 曾本地
     hook 放行多行注释而 CI 拦截（根因未定论）。push 后仍要盯 CI 结果，扫描类检查以 CI 为最终闸。
+  - 行尾由 `.gitattributes` 统一 LF 检出（oxfmt 的 endOfLine 只认固定值、不支持 auto，默认 lf）：Windows 工作副本
+    出现 CRLF 全仓格式假阳性时先重检出再排查，不要改 autocrlf 或配 endOfLine: crlf（会反过来打爆 CI 的 LF 检出）。
 - `pnpm build`：多语构建入口（`scripts/build-site.ts`）：en、zh-cn、ja 三个主站 flavor 各跑一遍（各自经 `BUILD_OUT` 落临时目录）后组装。
   - 组装结构、多语 chunk 合并与版本坑见 `scripts/assemble-site.ts` 头注；`node scripts/assemble-site.ts` 单独跑组装（CI verify job 的 matrix 路径：flavor 在独立 runner 单遍 build，artifact 汇合后组装，不经 `pnpm build`）。
   - `pnpm build:flavor` 跑单遍。
