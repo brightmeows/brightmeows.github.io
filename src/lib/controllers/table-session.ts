@@ -25,10 +25,11 @@ export interface TableSessionInput {
   /** 地址带 ?copy=1（副本意图：编辑原表内容，保存时跳新建页创建副本）。 */
   copyIntent: boolean;
   /**
-   * 写资格观察值：self 为 isAdmin，shared 为路由传来的 sharedEditCanWrite
-   * 结果，mirror 无写路径（观察值不产生写入口，保持传入原样）。
+   * 写资格观察值：与显示模式无关的权限观察（shared 为路由传来的
+   * sharedEditCanWrite 结果，self/mirror 恒 false）。查看态保留作者资格：
+   * 编辑后切回预览时保存按钮与 Ctrl+S 门依赖它，资格不因会话切换清除。
    */
-  writeAllowed: boolean;
+  canWrite: boolean;
   isNew: boolean;
   seed?: SharedNewTableSeed | undefined;
 }
@@ -42,10 +43,10 @@ export interface TableSessionInput {
  * 关着，改动只能落本地草稿。
  */
 export type TableSession =
-  | { session: "view"; kind: TableKind }
+  | { session: "view"; kind: TableKind; canWrite: boolean }
   | { session: "edit"; kind: TableKind; canWrite: boolean }
-  | { session: "create"; canWrite: boolean; seed?: SharedNewTableSeed | undefined }
-  | { session: "copy"; kind: TableKind; edit: boolean };
+  | { session: "create"; kind: "shared"; canWrite: boolean; seed?: SharedNewTableSeed | undefined }
+  | { session: "copy"; kind: TableKind; canWrite: boolean; edit: boolean };
 
 /**
  * 会话裁决：副本意图优先（与模型 save() 的现状分支次序一致），共享新表次之，
@@ -54,13 +55,13 @@ export type TableSession =
  */
 export function resolveTableSession(input: TableSessionInput): TableSession {
   if (input.copyIntent) {
-    return { session: "copy", kind: input.kind, edit: input.editIntent };
+    return { session: "copy", kind: input.kind, canWrite: input.canWrite, edit: input.editIntent };
   }
   if (input.kind === "shared" && input.isNew) {
-    return { session: "create", canWrite: input.writeAllowed, seed: input.seed };
+    return { session: "create", kind: "shared", canWrite: input.canWrite, seed: input.seed };
   }
   if (input.editIntent) {
-    return { session: "edit", kind: input.kind, canWrite: input.writeAllowed };
+    return { session: "edit", kind: input.kind, canWrite: input.canWrite };
   }
-  return { session: "view", kind: input.kind };
+  return { session: "view", kind: input.kind, canWrite: input.canWrite };
 }

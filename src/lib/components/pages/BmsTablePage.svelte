@@ -182,7 +182,7 @@
       kind: route.kind,
       editIntent,
       copyIntent,
-      writeAllowed: route.kind === "shared" ? sharedCanWrite : isAdmin,
+      canWrite: sharedCanWrite,
       isNew: route.isNew ?? false,
       seed: route.seed,
     })

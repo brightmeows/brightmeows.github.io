@@ -174,12 +174,12 @@ export function createTableModel(input: TableModelInput) {
   const conflictCheck = $derived(publish().conflictCheck);
   const saveAsShared = $derived(publish().saveAsShared ?? "none");
   const session = $derived(getSession());
-  const canWrite = $derived(
-    session.session === "edit" || session.session === "create" ? session.canWrite : false
-  );
-  const createMode = $derived(session.session === "create");
-  const kind = $derived(session.session === "create" ? "shared" : session.kind);
-  const copyMode = $derived(session.session === "copy");
+  // 写资格与模式无关（查看态保留作者资格，预览态保存门依赖它）；布尔派生走
+  // 回调形式，口径见 AGENTS.md 的 .svelte.ts 布尔派生条目。
+  const canWrite = $derived.by(() => session.canWrite);
+  const createMode = $derived.by(() => session.session === "create");
+  const kind = $derived(session.kind);
+  const copyMode = $derived.by(() => session.session === "copy");
   const seed = $derived(session.session === "create" ? session.seed : undefined);
 
   // ---- 模型（查看态与编辑态共享） ----
