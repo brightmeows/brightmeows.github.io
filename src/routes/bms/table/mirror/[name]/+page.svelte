@@ -58,7 +58,7 @@
       draftKey: draftStorageKey("mirror", tableId),
     }}
     publish={{ saveAsShared: "same-origin" }}
-    capabilities={{ kind: "mirror" }}
+    route={{ kind: "mirror" }}
     disclaimer={m["mirror.disclaimer"]()}
     {healthNotice}
   />

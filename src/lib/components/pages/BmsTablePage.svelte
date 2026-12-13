@@ -1,11 +1,8 @@
 <script module lang="ts">
-  // 三槽契约（来源、发布、能力）定义在页面模型；此处 re-export 保持
-  // “页面组件是三类表共用的路由面”的阅读入口。
-  export type {
-    TablePageCapabilities,
-    TablePagePublish,
-    TablePageSource,
-  } from "#lib/data/table-page-model.svelte.js";
+  // 来源与发布槽定义在页面模型，会话观察输入在 controllers/table-session；
+  // re-export 保持“页面组件是三类表共用的路由面”的阅读入口。
+  export type { TablePagePublish, TablePageSource } from "#lib/data/table-page-model.svelte.js";
+  export type { TableSessionRouteInput } from "#lib/controllers/table-session.js";
 </script>
 
 <script lang="ts">
@@ -104,10 +101,13 @@
     type TableCardId,
   } from "#lib/controllers/table-cards.js";
   import type { DockMode } from "#lib/controllers/table-dock.js";
+  import {
+    resolveTableSession,
+    type TableSessionRouteInput,
+  } from "#lib/controllers/table-session.js";
   import { auth } from "#lib/data/store/auth-store.svelte.js";
   import {
     createTableModel,
-    type TablePageCapabilities,
     type TablePagePublish,
     type TablePageSource,
   } from "#lib/data/table-page-model.svelte.js";
@@ -132,8 +132,8 @@
     source: TablePageSource;
     /** 发布三槽：保存回调、并发检查与另存共享策略。 */
     publish?: TablePagePublish | undefined;
-    /** 能力三槽：写权限、创建态与初始基线。 */
-    capabilities?: TablePageCapabilities | undefined;
+    /** 会话观察输入：路由侧已知事实（来源类型、共享写资格、新表种子）。 */
+    route: TableSessionRouteInput;
     /** 标题区操作槽（共享表作者信息、提示文本）。 */
     actions?: Snippet | undefined;
     /** 编辑态概览区的表管理槽（共享表改 id、删除）。 */
@@ -149,7 +149,7 @@
   let {
     source,
     publish = {},
-    capabilities = {},
+    route,
     actions,
     management,
     adminActions,
@@ -167,12 +167,32 @@
 
   /** 副本意图：查看与编辑共享，保存时跳到新建页创建副本。 */
   let copyIntent = $state(false);
+  /** 编辑意图：?edit=1 浅层路由；深链与刷新保持编辑态。 */
+  let editIntent = $state(false);
+
+  const isAdmin = $derived(auth.status === "ready" && auth.user?.role === "admin");
+  /** 共享写资格的独立观察：路由传值原样暴露，模板的非作者提示分支使用。 */
+  const sharedCanWrite = $derived(route.kind === "shared" ? (route.canWrite ?? false) : false);
+  /**
+   * 会话装配点：路由观察值加地址意图加写资格在此一次裁决成判别联合，
+   * 页面与模型只消费会话（resolveTableSession 注释含冻结的怪行为说明）。
+   */
+  const session = $derived(
+    resolveTableSession({
+      kind: route.kind,
+      editIntent,
+      copyIntent,
+      canWrite: sharedCanWrite,
+      isNew: route.isNew ?? false,
+      seed: route.seed,
+    })
+  );
 
   // getter 传递：props 对象经闭包读取，模型内的 $derived 跟踪其响应式变化
   const model = createTableModel({
     source: () => source,
     publish: () => publish,
-    capabilities: () => ({ ...capabilities, copyMode: copyIntent }),
+    session: () => session,
     confirm: () => (message: string) => confirmDialog.ask(message, { destructive: true }),
   });
   const headerUrl = $derived(source.headerUrl);
@@ -185,15 +205,14 @@
   });
 
   const saveAsShared = $derived(publish.saveAsShared ?? "none");
-  const sharedMode = $derived(capabilities.mode === "shared");
-  const createMode = $derived(capabilities.createMode ?? false);
+  const sharedMode = $derived(route.kind === "shared");
+  const createMode = $derived(session.session === "create");
   const dataReady = $derived(model.dataReady);
   const headerReady = $derived(model.headerReady);
-  const copyMode = $derived(copyIntent);
-  const isAdmin = $derived(auth.status === "ready" && auth.user?.role === "admin");
+  const copyMode = $derived(session.session === "copy");
   const primaryKind = $derived.by(() => {
     if (createMode) return "edit";
-    if (sharedMode && capabilities.canWrite === true) return "edit";
+    if (sharedMode && sharedCanWrite) return "edit";
     if (model.kind === "self" && isAdmin) return "local";
     return "copy";
   });
@@ -212,7 +231,7 @@
   const editHint = $derived.by(() => {
     if (copyMode || primaryKind === "copy") return m["editor.enter.table_hint_copy"]();
     if (createMode) return m["editor.enter.table_hint_create"]();
-    if (sharedMode && capabilities.canWrite === true) return m["editor.enter.table_hint_save"]();
+    if (sharedMode && sharedCanWrite) return m["editor.enter.table_hint_save"]();
     return m["editor.enter.table_hint_local"]();
   });
 
@@ -220,11 +239,11 @@
   // SvelteKit 的 pushState 只更新历史与 page.state、不更新 page.url，模式因此由
   // 本地状态持有；地址栏是可分享与可刷新的真源，挂载与前进后退经 popstate 同步
   // （预渲染页在构建期不能读查询串，SSR 先渲染查看态，挂载后再进入编辑态）。
-  let isEdit = $state(false);
+  const isEdit = $derived(editIntent);
 
   function syncModeFromLocation(): void {
     const params = new URLSearchParams(window.location.search);
-    isEdit = params.has("edit");
+    editIntent = params.has("edit");
     copyIntent = params.has("copy");
   }
 
@@ -259,7 +278,7 @@
     else url.searchParams.delete("copy");
 
     goto(url, { shallow: true });
-    isEdit = next === "edit";
+    editIntent = next === "edit";
     copyIntent = nextCopy;
   }
 
@@ -1073,7 +1092,7 @@
       {@render actions()}
     </div>
   {/if}
-  {#if isEdit && sharedMode && capabilities.canWrite !== true}
+  {#if isEdit && sharedMode && !sharedCanWrite}
     <p
       class="mx-auto mb-4 w-full max-w-[1000px] rounded-glass-sm border border-white-15 bg-black-20 px-3 py-2 text-[0.85rem] text-white-65"
     >

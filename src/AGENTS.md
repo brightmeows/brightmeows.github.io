@@ -288,3 +288,6 @@ katex 选择器兼容性见 `src/lib/components/content/MarkdownContent.svelte` 
   - 触发条件：出现明确排版需求（定几档、各档语义的真正决策场景）时，为字号尺单独开一轮设计盘问再动手；守门稳定运行本身不构成启动理由（2026-12 盘点：守门已稳定，仍决定不启动）。
 - **ClickPopover 菜单的方向键导航挂起**：行内菜单当前不占 menu 角色（不欠 ARIA menu 契约的合规降级），菜单项经 Tab 可达；roving focus 自建方案量级数十行（tabindex 管理、方向键循环、Home/End）。
   - 触发条件：菜单场景膨胀出 submenu、多级或 command palette 需求，或 Vercel UI SDK（vercel-labs/ui）出 GA 后作为首个引入模块重评。
+
+- **无权限 `?edit=1` 可进编辑态（怪行为，冻结现状）**：查询串编辑意图不做权限前置，镜像与非权限表也能进编辑 UI（改动只落本地草稿，无保存路径）。会话判别联合的 edit 变体按现状收编该行为（`src/lib/controllers/table-session.ts` 头注），修复属行为变更，另立小刀。
+  - 触发条件：表页会话相关的下一次行为批次顺带处理。
