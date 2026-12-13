@@ -192,13 +192,12 @@
       onSave: s === null ? undefined : handleSave,
       conflictCheck,
       saveAsShared: isNew ? "none" : "same-origin",
+      initialBaselineUpdatedAt: s?.baseline,
     }}
-    capabilities={{
-      mode: "shared",
+    route={{
       kind: "shared",
       canWrite,
-      createMode: isNew,
-      initialBaselineUpdatedAt: s?.baseline,
+      isNew,
       seed: s?.seed,
     }}
   >

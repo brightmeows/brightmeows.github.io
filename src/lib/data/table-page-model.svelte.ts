@@ -10,7 +10,6 @@ import {
 } from "@brightmeows/bms/editor";
 import type { ChartData } from "@brightmeows/bms/format";
 import { editorHeaderState } from "@brightmeows/bms/header";
-import type { SharedNewTableSeed } from "@brightmeows/bms/shared";
 import { computeTableStats, groupChartsByLevel, resolveCourses } from "@brightmeows/bms/transform";
 import { serializeSharedJson, withLocalDataUrl } from "@brightmeows/mirror/shared";
 
@@ -21,6 +20,7 @@ import {
   strictWarningsNotice,
   type EditorNotice,
 } from "#lib/controllers/editor.js";
+import type { TableSession } from "#lib/controllers/table-session.js";
 import { writeDraftClaim, deleteDraft } from "#lib/data/api/table-drafts.js";
 import { sharedNewSeed } from "#lib/data/store/shared-new.svelte.js";
 import {
@@ -52,23 +52,8 @@ export interface TablePagePublish {
   conflictCheck?: (() => Promise<string | undefined>) | undefined;
   /** 另存为共享表：同源走草稿认领，none 隐藏入口。 */
   saveAsShared?: "same-origin" | "none" | undefined;
-}
-
-/** 能力与初始态：写权限、创建态、并发基线与新表种子。 */
-export interface TablePageCapabilities {
-  mode?: "local" | "shared" | undefined;
-  /** 表来源类型：自托管、镜像或共享。 */
-  kind?: "self" | "mirror" | "shared" | undefined;
-  /** shared 模式下是否可写（作者或新表）；local 忽略。 */
-  canWrite?: boolean | undefined;
-  /** 新表（首次保存才创建）时为 true。 */
-  createMode?: boolean | undefined;
-  /** 副本意图：编辑原表内容，保存时跳到新建页创建副本。 */
-  copyMode?: boolean | undefined;
   /** 进入时的线上 updated_at（共享表并发提示基线）。 */
   initialBaselineUpdatedAt?: string | undefined;
-  /** 新表初始种子（无草稿认领时使用；可携带导入的整包内容）。 */
-  seed?: SharedNewTableSeed | undefined;
 }
 
 /**
@@ -82,7 +67,8 @@ export interface TablePageCapabilities {
 export interface TableModelInput {
   source: () => TablePageSource;
   publish: () => TablePagePublish;
-  capabilities: () => TablePageCapabilities;
+  /** 会话：装配点裁决后的判别联合（controllers/table-session）。 */
+  session: () => TableSession;
   /** 确认原语（玻璃弹层）；缺省回退原生 window.confirm。 */
   confirm?: (() => (message: string) => Promise<boolean>) | undefined;
 }
@@ -179,7 +165,7 @@ function createStagedState(entriesRef: () => ChartData[]) {
 export function createTableModel(input: TableModelInput) {
   const source = input.source;
   const publish = input.publish;
-  const capabilities = input.capabilities;
+  const getSession = input.session;
   const confirmChoice = $derived(input.confirm?.());
   const headerUrl = $derived(source().headerUrl);
   const dataUrlFallback = $derived(source().dataUrlFallback);
@@ -187,13 +173,14 @@ export function createTableModel(input: TableModelInput) {
   const onSave = $derived(publish().onSave);
   const conflictCheck = $derived(publish().conflictCheck);
   const saveAsShared = $derived(publish().saveAsShared ?? "none");
-  const canWrite = $derived(Boolean(capabilities().canWrite ?? false));
-  const createMode = $derived(capabilities().createMode ?? false);
-  const kind = $derived(
-    capabilities().kind ?? (capabilities().mode === "shared" ? "shared" : "self")
+  const session = $derived(getSession());
+  const canWrite = $derived(
+    session.session === "edit" || session.session === "create" ? session.canWrite : false
   );
-  const copyMode = $derived.by(() => capabilities().copyMode ?? false);
-  const seed = $derived(capabilities().seed);
+  const createMode = $derived(session.session === "create");
+  const kind = $derived(session.session === "create" ? "shared" : session.kind);
+  const copyMode = $derived(session.session === "copy");
+  const seed = $derived(session.session === "create" ? session.seed : undefined);
 
   // ---- 模型（查看态与编辑态共享） ----
   let name = $state("");
@@ -324,11 +311,8 @@ export function createTableModel(input: TableModelInput) {
     dataUrlFallback: () => dataUrlFallback,
     seed: () => seed,
     initBaseline: () => {
-      if (
-        baselineUpdatedAt === undefined &&
-        capabilities().initialBaselineUpdatedAt !== undefined
-      ) {
-        baselineUpdatedAt = capabilities().initialBaselineUpdatedAt;
+      if (baselineUpdatedAt === undefined && publish().initialBaselineUpdatedAt !== undefined) {
+        baselineUpdatedAt = publish().initialBaselineUpdatedAt;
       }
     },
     applyHeaderState,
