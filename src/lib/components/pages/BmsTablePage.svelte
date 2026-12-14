@@ -52,7 +52,6 @@
   } from "@brightmeows/bms/editor";
   import BookOpen from "@lucide/svelte/icons/book-open";
   import Check from "@lucide/svelte/icons/check";
-  import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import Copy from "@lucide/svelte/icons/copy";
   import Download from "@lucide/svelte/icons/download";
   import ExternalLink from "@lucide/svelte/icons/external-link";
@@ -68,12 +67,12 @@
   import { fly } from "svelte/transition";
 
   import BmsDropOverlay, { type BmsDropTarget } from "#lib/components/bms/BmsDropOverlay.svelte";
-  import CoursePanel from "#lib/components/bms/CoursePanel.svelte";
-  import EntriesPanel from "#lib/components/bms/EntriesPanel.svelte";
+  import CourseCard from "#lib/components/bms/CourseCard.svelte";
+  import EntriesCard from "#lib/components/bms/EntriesCard.svelte";
+  import HeaderCard from "#lib/components/bms/HeaderCard.svelte";
   import TableCardBar, { type TableCardBarItem } from "#lib/components/bms/TableCardBar.svelte";
   import TableDock from "#lib/components/bms/TableDock.svelte";
   import type { TableImportSectionProps } from "#lib/components/bms/TableImportSection.svelte";
-  import TableOverviewPanel from "#lib/components/bms/TableOverviewPanel.svelte";
   import PageHero from "#lib/components/layout/PageHero.svelte";
   import PageShell from "#lib/components/layout/PageShell.svelte";
   import { createConfirmDialog } from "#lib/components/ui/confirm-dialog.svelte.js";
@@ -81,7 +80,6 @@
   import GlassPanel from "#lib/components/ui/GlassPanel.svelte";
   import LoadingProgress from "#lib/components/ui/LoadingProgress.svelte";
   import {
-    badgeCountSm,
     btnDanger,
     btnGhost,
     btnGhostMd,
@@ -722,12 +720,6 @@
     applyCards(setSectionOpen(cards, id, visible), { persist: false });
   }
 
-  /** details 的 toggle 事件在浏览器切换 open 后触发，这里把状态收回页面。 */
-  function handleSectionToggle(id: TableCardId, event: Event): void {
-    if (!(event.currentTarget instanceof HTMLDetailsElement)) return;
-    toggleCard(id, event.currentTarget.open);
-  }
-
   /** 深链锚点对应的卡；查看态展开，编辑态显示。 */
   function sectionFromHash(hash: string): TableCardId | null {
     if (hash === "#overview") return "header";
@@ -817,11 +809,11 @@
       ? [headerErrorPane]
       : isEdit
         ? [
-            ...(cards.includes("header") ? [overviewPane] : []),
-            ...(cards.includes("charts") ? [chartsPane] : []),
+            ...(cards.includes("header") ? [headerPane] : []),
+            ...(cards.includes("charts") ? [entriesPane] : []),
             ...(cards.includes("course") ? [coursePane] : []),
           ]
-        : [viewHeaderPane, viewCoursePane, viewChartsPane]}
+        : [headerPane, coursePane, entriesPane]}
 />
 
 <!-- 底部操作 dock：header 就绪即可打开；data 未就绪时编辑与保存禁用 -->
@@ -1176,146 +1168,41 @@
   </div>
 {/snippet}
 
-{#snippet overviewContent()}
-  <TableOverviewPanel
+{#snippet headerPane()}
+  <HeaderCard
     editing={isEdit}
-    bind:name={model.name}
-    bind:symbol={model.symbol}
-    bind:tag={model.tag}
-    bind:headerMode={model.headerMode}
-    bind:levels={model.levels}
-    extraHeader={model.extraHeader}
-    disabled={isEdit ? model.busy || !dataReady : false}
+    open={cards.includes("header")}
+    onToggle={(o) => toggleCard("header", o)}
+    {model}
     headerUrl={headerUrl ?? undefined}
+    management={copyMode ? undefined : management}
     bind:levelRefHasData
     bind:levelRefLoadState
-    management={copyMode ? undefined : management}
-    onChange={model.markDirty}
-    onNotice={(value: EditorNotice) => (model.notice = value)}
   />
 {/snippet}
 
-{#snippet overviewPane()}
-  <div id="overview" class="scroll-mt-20">
-    {@render overviewContent()}
-  </div>
-{/snippet}
-
-{#snippet courseContent()}
-  <CoursePanel
+{#snippet entriesPane()}
+  <EntriesCard
     editing={isEdit}
-    groups={model.courseGroups}
-    bind:model={model.courseModel}
-    entries={model.entries}
-    symbol={model.symbol}
-    dataReady={model.dataReady}
-    nested={model.courseModel.shape === "nested"}
-    disabled={isEdit ? model.busy || !dataReady : false}
-    {dropTargetKey}
-    onChange={model.markDirty}
-    onBeforeChange={model.captureForUndo}
-    onNotice={(value: EditorNotice) => (model.notice = value)}
-  />
-{/snippet}
-
-{#snippet coursePane()}
-  <div id="course-list" class="scroll-mt-20">
-    {@render courseContent()}
-  </div>
-{/snippet}
-
-{#snippet chartsContent()}
-  <EntriesPanel
-    editing={isEdit}
+    open={cards.includes("charts")}
+    onToggle={(o) => toggleCard("charts", o)}
     {model}
-    onAddDrawerOpenChange={(open: boolean) => (addDrawerOpen = open)}
+    count={sectionCount("charts")}
+    onAddDrawerOpenChange={(o) => (addDrawerOpen = o)}
     bind:hiddenLevels
     bind:hideUnassigned
   />
 {/snippet}
 
-{#snippet chartsPane()}
-  <div id="charts-list" class="scroll-mt-20">
-    {@render chartsContent()}
-  </div>
-{/snippet}
-
-{#snippet viewHeaderPane()}
-  <details
-    id="overview"
-    class="scroll-mt-20"
-    open={cards.includes("header")}
-    ontoggle={(event) => handleSectionToggle("header", event)}
-  >
-    <summary
-      class="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-glass-sm py-2 text-[1.05rem] font-semibold text-white [&::-webkit-details-marker]:hidden"
-    >
-      <ChevronDown
-        class="size-4 shrink-0 text-white-50 transition-transform {cards.includes('header')
-          ? 'rotate-180'
-          : ''}"
-        aria-hidden="true"
-      />
-      {m["editor.frame.header"]()}
-    </summary>
-    <div class="pt-4">
-      {@render overviewContent()}
-    </div>
-  </details>
-{/snippet}
-
-{#snippet viewChartsPane()}
-  <details
-    id="charts-list"
-    class="scroll-mt-20"
-    open={cards.includes("charts")}
-    ontoggle={(event) => handleSectionToggle("charts", event)}
-  >
-    <summary
-      class="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-glass-sm py-2 text-[1.05rem] font-semibold text-white [&::-webkit-details-marker]:hidden"
-    >
-      <ChevronDown
-        class="size-4 shrink-0 text-white-50 transition-transform {cards.includes('charts')
-          ? 'rotate-180'
-          : ''}"
-        aria-hidden="true"
-      />
-      {m["editor.entries.section"]()}
-      {#if sectionCount("charts") !== undefined}
-        <span class={badgeCountSm}>{sectionCount("charts")}</span>
-      {/if}
-    </summary>
-    <div class="pt-4">
-      {@render chartsContent()}
-    </div>
-  </details>
-{/snippet}
-
-{#snippet viewCoursePane()}
-  <details
-    id="course-list"
-    class="scroll-mt-20"
+{#snippet coursePane()}
+  <CourseCard
+    editing={isEdit}
     open={cards.includes("course")}
-    ontoggle={(event) => handleSectionToggle("course", event)}
-  >
-    <summary
-      class="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-glass-sm py-2 text-[1.05rem] font-semibold text-white [&::-webkit-details-marker]:hidden"
-    >
-      <ChevronDown
-        class="size-4 shrink-0 text-white-50 transition-transform {cards.includes('course')
-          ? 'rotate-180'
-          : ''}"
-        aria-hidden="true"
-      />
-      {m["editor.course.section"]()}
-      {#if sectionCount("course") !== undefined}
-        <span class={badgeCountSm}>{sectionCount("course")}</span>
-      {/if}
-    </summary>
-    <div class="pt-4">
-      {@render courseContent()}
-    </div>
-  </details>
+    onToggle={(o) => toggleCard("course", o)}
+    {model}
+    count={sectionCount("course")}
+    {dropTargetKey}
+  />
 {/snippet}
 
 {#snippet importSection()}
