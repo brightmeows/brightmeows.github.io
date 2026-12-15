@@ -20,6 +20,9 @@
    * SSR 侧直接输出 popover 属性：UA 的 display:none 从静态 HTML 就生效，
    * 无 JS 访客不会看到裸露的弹层；客户端 action 接管 show/hide。
    * dismissSelf 经 bind:this 暴露给宿主，供同页多实例互斥（一个展开即收另一个）。
+   * 触发钮只是复合控件的一段时（如文字链接 + 箭头钮的顶栏同款布局），
+   * 悬停区需要覆盖整颗控件：宿主把 pointerenter/leave 转发给导出的
+   * pointerEnter/pointerLeave（内部仍按 hoverIntent 与鼠标指针过滤）。
    */
 
   interface Props {
@@ -116,6 +119,16 @@
   /** 宿主互斥用：同页另一实例展开时收自己，不归还焦点。 */
   export function dismissSelf(): void {
     if (open) dismiss();
+  }
+
+  /** 宿主悬停区转发入口：语义与触发钮自身的 pointerenter 一致。 */
+  export function pointerEnter(event: PointerEvent): void {
+    onTriggerPointerEnter(event);
+  }
+
+  /** 宿主悬停区转发入口：语义与触发钮自身的 pointerleave 一致。 */
+  export function pointerLeave(event: PointerEvent): void {
+    onTriggerPointerLeave(event);
   }
 
   function positionPanel(): void {

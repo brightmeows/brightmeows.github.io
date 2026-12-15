@@ -1,5 +1,6 @@
 <script lang="ts">
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import ExternalLink from "@lucide/svelte/icons/external-link";
   import LayoutGrid from "@lucide/svelte/icons/layout-grid";
   import User from "@lucide/svelte/icons/user";
   import type { Component } from "svelte";
@@ -14,19 +15,18 @@
   import type { ClickPopoverHandle } from "#lib/types/ui.js";
 
   interface HeroMenu {
-    /** 下拉按钮文字（调用时按当前 locale 求值）。 */
+    /** 按钮文字（调用时按当前 locale 求值）。 */
     label: () => string;
     icon: Component;
-    /** 菜单项：组落点页作首项，后接子页。 */
+    /** 菜单项：与顶栏下拉同构（children 原样，落点由链接段直达）。 */
     items: NavItem[];
     /** 渐变主按钮档（全页唯一主按钮）；缺省幽灵档。 */
     primary?: boolean;
   }
 
   // 目录数据单一来源：直接收编 nav.ts 的顶栏下拉组（顺带补上原目录缺失的
-  // 共享表入口）。服务组 children 首项已是组落点 /bms 概览；个人组落点
-  // /bms/table 不在 children，前插“表总览”作菜单首项（顶栏保持文字直跳
-  // 落点，不受影响）。
+  // 共享表入口）。交互为顶栏同款混合：文字段链接直达组落点，箭头段开菜单，
+  // 菜单内容与顶栏完全一致（children 原样）。
   const serviceMenu: HeroMenu = {
     label: bmsServicesNav.label,
     icon: LayoutGrid,
@@ -36,84 +36,77 @@
   const personalMenuDef: HeroMenu = {
     label: bmsPersonalNav.label,
     icon: User,
-    items: [
-      { href: bmsPersonalNav.href, label: () => m["nav.table"]() },
-      ...bmsPersonalNav.children,
-    ],
+    items: bmsPersonalNav.children,
   };
 
   // 两实例互斥：一个展开即收另一个（悬停意图定时器有 150/250ms 差，
-  // 不互斥会出现双面板短暂同开）。
-  let servicePopover: ClickPopoverHandle | undefined = $state();
-  let personalPopover: ClickPopoverHandle | undefined = $state();
+  // 不互斥会出现双面板短暂同开）。句柄按 [服务, 个人] 下标存。
+  let popovers: (ClickPopoverHandle | undefined)[] = $state([undefined, undefined]);
+  const otherIndex = (i: number): number => (i === 0 ? 1 : 0);
+
+  // 按钮内两段的布局类：文字段（落点链接）与箭头段（菜单触发钮）。
+  const heroMenuLink =
+    "flex cursor-pointer items-center gap-2 rounded-l-glass-sm py-3 pr-2 pl-6 text-base text-inherit no-underline transition-colors duration-200";
+  const heroMenuArrow =
+    "flex cursor-pointer items-center rounded-r-glass-sm py-3 pr-5 pl-1.5 text-current opacity-70 transition-opacity duration-200 hover:opacity-100";
 </script>
 
 {#snippet directoryPane()}
   <div class="mx-auto flex w-full max-w-[820px] flex-col items-center gap-5">
     <div class="flex flex-wrap items-center justify-center gap-4">
-      <ClickPopover
-        label={serviceMenu.label()}
-        triggerClass={btnGradientLg}
-        width={224}
-        align="left"
-        bottomReserve={24}
-        menuClass="w-56 p-1"
-        hoverIntent
-        pinOnClick
-        prerender
-        bind:this={servicePopover}
-        onOpenChange={(open) => {
-          if (open) personalPopover?.dismissSelf();
-        }}
-      >
-        <serviceMenu.icon class="size-5 shrink-0" aria-hidden="true" />
-        {serviceMenu.label()}
-        <ChevronDown class="size-4 shrink-0 opacity-70" aria-hidden="true" />
-        {#snippet content({ close })}
-          {#each serviceMenu.items as item (item.href)}
-            <MenuItem size="md" href={item.href} onclick={close}>{item.label()}</MenuItem>
-          {/each}
-        {/snippet}
-      </ClickPopover>
-      <ClickPopover
-        label={personalMenuDef.label()}
-        triggerClass={btnGhostLg}
-        width={224}
-        align="left"
-        bottomReserve={24}
-        menuClass="w-56 p-1"
-        hoverIntent
-        pinOnClick
-        prerender
-        bind:this={personalPopover}
-        onOpenChange={(open) => {
-          if (open) servicePopover?.dismissSelf();
-        }}
-      >
-        <personalMenuDef.icon class="size-5 shrink-0" aria-hidden="true" />
-        {personalMenuDef.label()}
-        <ChevronDown class="size-4 shrink-0 opacity-70" aria-hidden="true" />
-        {#snippet content({ close })}
-          {#each personalMenuDef.items as item (item.href)}
-            <MenuItem size="md" href={item.href} onclick={close}>{item.label()}</MenuItem>
-          {/each}
-        {/snippet}
-      </ClickPopover>
-    </div>
-    <nav class="flex items-center justify-center gap-1" aria-label={m["home.guide.external"]()}>
-      {#each SOCIAL_LINKS as link (link.href)}
-        <a
-          class={btnIcon}
-          href={link.href}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={link.label}
-          title={link.label}
+      {#each [serviceMenu, personalMenuDef] as menu, i (menu.label())}
+        <div
+          class={menu.primary === true ? btnGradientLg : btnGhostLg}
+          role="group"
+          onpointerenter={(event) => popovers[i]?.pointerEnter(event)}
+          onpointerleave={(event) => popovers[i]?.pointerLeave(event)}
         >
-          <link.icon class="size-5" aria-hidden="true" />
-        </a>
+          <a class={heroMenuLink} href={(i === 0 ? bmsServicesNav : bmsPersonalNav).href}>
+            <menu.icon class="size-5 shrink-0" aria-hidden="true" />
+            {menu.label()}
+          </a>
+          <ClickPopover
+            label={m["topbar.nav.expand"]({ name: menu.label() })}
+            triggerClass={heroMenuArrow}
+            width={224}
+            align="left"
+            bottomReserve={24}
+            menuClass="w-56 p-1"
+            hoverIntent
+            pinOnClick
+            prerender
+            bind:this={popovers[i]}
+            onOpenChange={(open) => {
+              if (open) popovers[otherIndex(i)]?.dismissSelf();
+            }}
+          >
+            <ChevronDown class="size-4 shrink-0" aria-hidden="true" />
+            {#snippet content({ close })}
+              {#each menu.items as item (item.href)}
+                <MenuItem size="md" href={item.href} onclick={close}>{item.label()}</MenuItem>
+              {/each}
+            {/snippet}
+          </ClickPopover>
+        </div>
       {/each}
-    </nav>
+    </div>
+    <div class="flex items-center justify-center gap-2">
+      <span class="text-[0.9rem] text-white-60">{m["home.guide.external"]()}</span>
+      <nav class="flex items-center gap-1" aria-label={m["home.guide.external"]()}>
+        {#each SOCIAL_LINKS as link (link.href)}
+          <a
+            class={btnIcon}
+            href={link.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={link.label}
+            title={link.label}
+          >
+            <ExternalLink class="size-4" aria-hidden="true" />
+          </a>
+        {/each}
+      </nav>
+    </div>
   </div>
 {/snippet}
 

@@ -26,6 +26,8 @@ export interface JsonPreviewHandle {
 /** ClickPopover 句柄：宿主持多个实例时做互斥（一个展开即收另一个）。 */
 export interface ClickPopoverHandle {
   dismissSelf: () => void;
+  pointerEnter: (event: PointerEvent) => void;
+  pointerLeave: (event: PointerEvent) => void;
 }
 
 /** 导航子项 */
