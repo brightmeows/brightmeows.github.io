@@ -36,11 +36,10 @@ export interface TableSessionInput {
 
 /**
  * 难度表页会话：装配点一次裁决的判别联合，替代 kind/mode/canWrite/createMode/
- * copyMode 旗子袋（非法组合在装配处即类型错误）。
- *
- * 冻结的现状怪行为（修复另立小刀，见 src/AGENTS.md 挂起项）：edit 变体的 kind
- * 含 mirror、canWrite 可为 false——无权限 ?edit=1 现状真进编辑态，保存闸门
- * 关着，改动只能落本地草稿。
+ * copyMode 旗子袋（非法组合在装配处即类型错误）。edit 变体以写资格为前置
+ * （mirror 恒不可编辑、self 是 admin、shared 是作者或新表）：无资格的编辑
+ * 意图归查看态，?edit=1 深链与 Ctrl+E 不再进本地编辑 UI（2026-12-14 授权
+ * 修复的原怪行为）。copy 是非资格用户的既定本地改造入口，不做资格前置。
  */
 export type TableSession =
   | { session: "view"; kind: TableKind; canWrite: boolean }
@@ -60,7 +59,7 @@ export function resolveTableSession(input: TableSessionInput): TableSession {
   if (input.kind === "shared" && input.isNew) {
     return { session: "create", kind: "shared", canWrite: input.canWrite, seed: input.seed };
   }
-  if (input.editIntent) {
+  if (input.editIntent && input.canWrite) {
     return { session: "edit", kind: input.kind, canWrite: input.canWrite };
   }
   return { session: "view", kind: input.kind, canWrite: input.canWrite };

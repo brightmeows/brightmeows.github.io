@@ -171,16 +171,20 @@
   const isAdmin = $derived(auth.status === "ready" && auth.user?.role === "admin");
   /** 共享写资格的独立观察：路由传值原样暴露，模板的非作者提示分支使用。 */
   const sharedCanWrite = $derived(route.kind === "shared" ? (route.canWrite ?? false) : false);
+  /** 编辑意图的资格前置：shared 是作者或新表，self 是 admin，mirror 恒不可编辑。 */
+  const editAllowed = $derived(
+    route.kind === "shared" ? sharedCanWrite : route.kind === "self" ? isAdmin : false
+  );
   /**
    * 会话装配点：路由观察值加地址意图加写资格在此一次裁决成判别联合，
-   * 页面与模型只消费会话（resolveTableSession 注释含冻结的怪行为说明）。
+   * 页面与模型只消费会话（resolveTableSession 注释含资格前置说明）。
    */
   const session = $derived(
     resolveTableSession({
       kind: route.kind,
       editIntent,
       copyIntent,
-      canWrite: sharedCanWrite,
+      canWrite: editAllowed,
       isNew: route.isNew ?? false,
       seed: route.seed,
     })
@@ -237,7 +241,12 @@
   // SvelteKit 的 pushState 只更新历史与 page.state、不更新 page.url，模式因此由
   // 本地状态持有；地址栏是可分享与可刷新的真源，挂载与前进后退经 popstate 同步
   // （预渲染页在构建期不能读查询串，SSR 先渲染查看态，挂载后再进入编辑态）。
-  const isEdit = $derived(editIntent);
+  const isEdit = $derived.by(() => {
+    if (session.session === "edit") return true;
+    if (session.session === "copy") return session.edit;
+    // 创建态保持与 editIntent 绑定：新表地址剥掉 ?edit=1 时照旧走查看分支
+    return session.session === "create" && editIntent;
+  });
 
   function syncModeFromLocation(): void {
     const params = new URLSearchParams(window.location.search);
@@ -248,6 +257,8 @@
   function setMode(next: "view" | "edit", options?: { copy?: boolean }): void {
     if (next === "view" && !isEdit) return;
     const nextCopy = options?.copy ?? copyIntent;
+    // 编辑意图资格前置：无资格且无副本意图的切换就地 no-op（Ctrl+E 不污染地址）
+    if (next === "edit" && !nextCopy && !editAllowed) return;
     const url = new URL(window.location.href);
 
     if (next === "edit") {

@@ -26,14 +26,20 @@ describe("resolveTableSession", () => {
       resolveTableSession({ ...base, kind: "self", editIntent: true, canWrite: true })
     ).toEqual({ session: "edit", kind: "self", canWrite: true });
     expect(
-      resolveTableSession({ ...base, kind: "shared", editIntent: true, canWrite: false })
-    ).toEqual({ session: "edit", kind: "shared", canWrite: false });
+      resolveTableSession({ ...base, kind: "shared", editIntent: true, canWrite: true })
+    ).toEqual({ session: "edit", kind: "shared", canWrite: true });
   });
 
-  it("镜像表编辑意图同样进编辑态：现状冻结的怪行为（见 src/AGENTS.md 挂起项）", () => {
+  it("无写资格的编辑意图归查看态（2026-12-14 怪行为修复）：mirror 全部、self 非 admin、shared 非作者", () => {
     expect(
       resolveTableSession({ ...base, kind: "mirror", editIntent: true, canWrite: false })
-    ).toEqual({ session: "edit", kind: "mirror", canWrite: false });
+    ).toEqual({ session: "view", kind: "mirror", canWrite: false });
+    expect(
+      resolveTableSession({ ...base, kind: "self", editIntent: true, canWrite: false })
+    ).toEqual({ session: "view", kind: "self", canWrite: false });
+    expect(
+      resolveTableSession({ ...base, kind: "shared", editIntent: true, canWrite: false })
+    ).toEqual({ session: "view", kind: "shared", canWrite: false });
   });
 
   it("共享新表归创建态，携带写资格与种子", () => {
@@ -45,9 +51,18 @@ describe("resolveTableSession", () => {
 
   it("非共享来源的 isNew 不成立创建态（创建态蕴含 shared）", () => {
     expect(resolveTableSession({ ...base, kind: "self", isNew: true, editIntent: true })).toEqual({
-      session: "edit",
+      session: "view",
       kind: "self",
       canWrite: false,
+    });
+  });
+
+  it("创建态不做资格前置（isNew 蕴含创建者资格）", () => {
+    expect(resolveTableSession({ ...base, kind: "shared", isNew: true, canWrite: false })).toEqual({
+      session: "create",
+      kind: "shared",
+      canWrite: false,
+      seed: undefined,
     });
   });
 
