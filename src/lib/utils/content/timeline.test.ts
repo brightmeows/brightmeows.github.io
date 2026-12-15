@@ -132,17 +132,31 @@ describe("sortByDateDescending", () => {
 });
 
 describe("groupByDate", () => {
-  it("同日条目归到该日期首次出现的位置", () => {
+  it("已按日期排序的输入切成连续段，同日相邻条目共享一组", () => {
     const days = groupByDate([
       makeEntry({ href: "/a/", date: "2026-10-15" }),
       makeEntry({ href: "/b/", date: "2026-10-15" }),
       makeEntry({ href: "/c/", date: "2026-09-01" }),
-      makeEntry({ href: "/d/", date: "2026-10-15" }),
+      makeEntry({ href: "/d/", date: "2026-09-01" }),
     ]);
 
     expect(days.map((day) => [day.date, day.entries.map((entry) => entry.href)])).toEqual([
-      ["2026-10-15", ["/a/", "/b/", "/d/"]],
-      ["2026-09-01", ["/c/"]],
+      ["2026-10-15", ["/a/", "/b/"]],
+      ["2026-09-01", ["/c/", "/d/"]],
+    ]);
+  });
+
+  it("不跨条目归并：不相邻的同日条目各成一组，输入顺序不变（章目录保序）", () => {
+    const days = groupByDate([
+      makeEntry({ href: "/ch0/", date: "2026-11-05" }),
+      makeEntry({ href: "/ch1/", date: "2026-11-12" }),
+      makeEntry({ href: "/ch2/", date: "2026-11-05" }),
+    ]);
+
+    expect(days.map((day) => [day.date, day.entries.map((entry) => entry.href)])).toEqual([
+      ["2026-11-05", ["/ch0/"]],
+      ["2026-11-12", ["/ch1/"]],
+      ["2026-11-05", ["/ch2/"]],
     ]);
   });
 });

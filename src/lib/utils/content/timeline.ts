@@ -118,19 +118,24 @@ export function selectTimelineEntries(
 }
 
 /**
- * 按日分组：保持输入顺序，同日条目归到该日期首次出现的位置。
+ * 按日期切成连续段：只在相邻条目日期变化处切组，不重排。内容中心的输入已按
+ * 日期降序，同日条目必相邻，效果就是按日分组；章目录按章序传入，日期不单调时
+ * 同一日期会出现多个组头，这是数据的真实反映，跨条目归并会把章序打乱。
  * @param entries - 已按呈现顺序排好的条目
- * @returns 每天的条目
+ * @returns 每个连续日期段的条目
  */
 export function groupByDate(entries: readonly TimelineEntry[]): TimelineDay[] {
-  const days = new Map<string, TimelineEntry[]>();
+  const days: TimelineDay[] = [];
   for (const entry of entries) {
-    const bucket = days.get(entry.date) ?? [];
-    bucket.push(entry);
-    days.set(entry.date, bucket);
+    const last = days.at(-1);
+    if (last !== undefined && last.date === entry.date) {
+      last.entries.push(entry);
+    } else {
+      days.push({ date: entry.date, entries: [entry] });
+    }
   }
 
-  return [...days.entries()].map(([date, list]) => ({ date, entries: list }));
+  return days;
 }
 
 /** ISO 日期按字典序比较，取较晚者；缺日期的章节不参与比较。 */
