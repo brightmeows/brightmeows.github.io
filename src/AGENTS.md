@@ -106,7 +106,7 @@
   - 无障碍：标题只渲染一次；详情页与文章标题传 `clamp={false}`，索引页保留两行截断；首页目录按钮是 ClickPopover 触发钮（自带 aria-expanded），外部图标行走 `nav` 加 aria-label。
   - 表格 sticky 表头默认 `top-0`，编辑态卡片行 sticky 时经 `--entries-sticky-top` 让到卡片行下方；锚点呼吸留白继续由 `scroll-mt-*` 承担。
   - 接入：首页由 `src/lib/components/pages/HomeHero.svelte` 承担，目录进 `extra`：两颗大下拉按钮（BMS 服务渐变主按钮档、个人表幽灵档，顶栏同款混合：文字段直达组落点、箭头段开菜单）加外部链接图标行（统一外链图标加行标题），内容组不做 hero 入口（顶栏与下方“查看全部”承接内容发现）；这是唯一使用 `extra` 目录的页面，不扩散到子页。
-  - 目录菜单数据收编 `nav.ts` 的顶栏下拉组（单一来源），菜单与顶栏完全同构；弹层预渲染进 DOM（ClickPopover 的 prerender 形态），SSG 子链接保持可爬；悬停意图经容器转发覆盖整颗按钮（ClickPopover 句柄 pointerEnter/pointerLeave），点击钉住与两实例互斥沿用原协议。
+  - 目录菜单数据收编 `nav.ts` 的顶栏下拉组（单一来源），菜单与顶栏完全同构；功能图标同样在 `nav.ts` 单源（`NavItem.icon`/`NavDropdown.icon`，同一功能全站同图标、各功能互异），顶栏文字项、两处下拉菜单与 hero 按钮共用；弹层预渲染进 DOM（ClickPopover 的 prerender 形态），SSG 子链接保持可爬；悬停意图经容器转发覆盖整颗按钮（ClickPopover 句柄 pointerEnter/pointerLeave），点击钉住与两实例互斥沿用原协议。
   - 其余页面：/bms 概览只留标题与一句介绍；列表页补一句介绍与计数；文章与章节左对齐，meta 为分类或书名加日期；表详情 hero 为标题、符号 meta 与一行常用动作，镜像表另在 hero 下渲染收录声明行（路由经 `disclaimer` prop 传入）。
   - 表详情动作契约见下方“难度表页面”节；符号不再整句斜体。
   - 错误页例外：404 与其他错误仍用卡片与大数字，次要动作改用 `btnGhostMd` 并补图标，动作语言与 hero 一致。
@@ -285,6 +285,7 @@ katex 选择器兼容性见 `src/lib/components/content/MarkdownContent.svelte` 
 - 机械守门是 `pnpm check:ui`（指纹集与豁免口径见 `scripts/check-ui-tokens.py` 头注），图标纪律守门是 `pnpm check:icons`。
 
 - **图标单源 lucide**：UI 图标一律 @lucide/svelte 组件（stroke 线性画法），emoji 与文本符号不当图标用；手绘 SVG 仅剩品牌资产（GIF logo、BMS-IR 文字徽标）与 innerHTML 场景（标题锚点，path 数据取自 lucide 并注明来源）。机械守门是 `pnpm check:icons`（禁用集与豁免口径见脚本头注）。
+  - 品牌标识另经 `BrandIcon`（fill currentColor）承载 Simple Icons 的官方 path（数据单源 `social.ts`），fill 实色画法与 lucide stroke 分工，仅用于社交链接。
 
 ## 挂起项
 

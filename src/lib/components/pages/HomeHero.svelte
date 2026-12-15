@@ -1,7 +1,5 @@
 <script lang="ts">
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
-  import LayoutGrid from "@lucide/svelte/icons/layout-grid";
-  import User from "@lucide/svelte/icons/user";
   import type { Component } from "svelte";
 
   import PageHero from "#lib/components/layout/PageHero.svelte";
@@ -29,13 +27,13 @@
   // 菜单内容与顶栏完全一致（children 原样）。
   const serviceMenu: HeroMenu = {
     label: bmsServicesNav.label,
-    icon: LayoutGrid,
+    icon: bmsServicesNav.icon,
     items: bmsServicesNav.children,
     primary: true,
   };
   const personalMenuDef: HeroMenu = {
     label: bmsPersonalNav.label,
-    icon: User,
+    icon: bmsPersonalNav.icon,
     items: bmsPersonalNav.children,
   };
 
@@ -87,7 +85,10 @@
             <ChevronDown class="size-4 shrink-0" aria-hidden="true" />
             {#snippet content({ close })}
               {#each menu.items as item (item.href)}
-                <MenuItem size="md" href={item.href} onclick={close}>{item.label()}</MenuItem>
+                <MenuItem size="md" href={item.href} onclick={close}>
+                  <item.icon class="size-4 shrink-0 opacity-80" aria-hidden="true" />
+                  {item.label()}
+                </MenuItem>
               {/each}
             {/snippet}
           </ClickPopover>

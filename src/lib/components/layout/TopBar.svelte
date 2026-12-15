@@ -406,7 +406,7 @@
   }
 
   const linkBase =
-    "rounded-glass-sm px-3 py-2 text-sm no-underline transition-colors duration-150 cursor-pointer";
+    "inline-flex cursor-pointer items-center gap-1.5 rounded-glass-sm px-3 py-2 text-sm no-underline transition-colors duration-150";
   const pillClass = "pointer-events-auto rounded-glass-lg p-1.5";
   // 目录浮动胶囊触发钮：玻璃家族圆角档、底色体系与光照令牌，悬停提亮
   // 取玻璃 light 档（顶栏胶囊内按钮的 hover:bg-white-10 是深色胶囊上的
@@ -432,7 +432,10 @@
 <!-- 下拉子页条目，宽屏各导航下拉共用 -->
 {#snippet dropdownEntries(entries: NavItem[])}
   {#each entries as entry (entry.href)}
-    <a href={entry.href} class={topbarMenuItem} onclick={() => closePanels()}>{entry.label()}</a>
+    <a href={entry.href} class={topbarMenuItem} onclick={() => closePanels()}>
+      <entry.icon class="size-4 shrink-0 opacity-80" aria-hidden="true" />
+      {entry.label()}
+    </a>
   {/each}
 {/snippet}
 
@@ -547,6 +550,7 @@
                     closePanels();
                   }}
                 >
+                  <item.icon class="size-4 shrink-0 opacity-80" aria-hidden="true" />
                   {item.label()}
                 </a>
                 <button
@@ -598,6 +602,7 @@
                 onfocus={handleProfileFocus}
                 onclick={() => closePanels()}
               >
+                <item.icon class="size-4 shrink-0 opacity-80" aria-hidden="true" />
                 {item.label()}
               </a>
 
@@ -626,6 +631,7 @@
               aria-current={isActive(item.href) ? "page" : undefined}
               onclick={() => closePanels()}
             >
+              <item.icon class="size-4 shrink-0 opacity-80" aria-hidden="true" />
               {item.label()}
             </a>
           {/if}
@@ -663,6 +669,7 @@
                 {#each topLevelNav as item, i (i)}
                   {#if !("children" in item)}
                     <a href={item.href} class={topbarMenuItem} onclick={() => closePanels()}>
+                      <item.icon class="size-4 shrink-0 opacity-80" aria-hidden="true" />
                       {item.label()}
                     </a>
                   {/if}
@@ -671,6 +678,10 @@
                 {#each topLevelNav as item, i (i)}
                   {#if "children" in item}
                     <a href={item.href} class={topbarMenuItemSm} onclick={() => closePanels()}>
+                      <item.icon
+                        class="mr-1.5 inline size-3.5 shrink-0 align-[-2px] opacity-80"
+                        aria-hidden="true"
+                      />
                       {item.label()}
                     </a>
                     {@render dropdownEntries(item.children)}
