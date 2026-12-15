@@ -17,9 +17,12 @@
 ## Commands
 
 - **本地门槛与 CI 覆盖关系**：pre-commit hooks 已覆盖 CI lint job 的全部检查（lint、check、三包 typecheck、config、i18n、jsdoc、md、docs、icons、ui、colors），外加 format 与 test，提交时自动全量跑，不要绕过。
-  - 但本地与 CI 存在环境差异，hooks 全绿不等于 CI 全绿，两类已实证：Windows Git Bash 下带 `:(exclude)` 的
-    git ls-files 直接 fatal（check:md、check:quotes、check:ui、check:colors 因此假绿）；#417 的 check:i18n 曾本地
-    hook 放行多行注释而 CI 拦截（根因未定论）。push 后仍要盯 CI 结果，扫描类检查以 CI 为最终闸。
+  - 但本地与 CI 存在环境差异，hooks 全绿不等于 CI 全绿。已实证一类并已修复（2026-12-15）：pnpm 在 Windows 默认经
+    cmd 执行 script，单引号被字面传递——`:(exclude)` 系 pathspec 解析成非法路径 fatal、其余单引号模式静默
+    空匹配，检查脚本收到空清单而假绿（check:md、check:quotes 首当其冲；2026-12-10 曾误归因于 MSYS 路径转换，
+    实证 Git Bash 下 `:(exclude)` 本身正常）。check:quotes 与 check:md 已包装为 bash 脚本（pipefail 兜底，
+    上游死亡即真红），check:ui 与 check:colors 的清单无单引号字面风险但同型命令如需改造照此办理；#417 的
+    check:i18n 曾本地 hook 放行多行注释而 CI 拦截（根因未定论）。push 后仍要盯 CI 结果，扫描类检查以 CI 为最终闸。
   - 行尾由 `.gitattributes` 统一 LF 检出（oxfmt 的 endOfLine 只认固定值、不支持 auto，默认 lf）：Windows 工作副本
     出现 CRLF 全仓格式假阳性时先重检出再排查，不要改 autocrlf 或配 endOfLine: crlf（会反过来打爆 CI 的 LF 检出）。
 - `pnpm build`：多语构建入口（`scripts/build-site.ts`）：en、zh-cn、ja 三个主站 flavor 各跑一遍（各自经 `BUILD_OUT` 落临时目录）后组装。
@@ -29,11 +32,11 @@
 - `node scripts/fetch-table-once.ts --url=<表源> --request-id=<id> --out-dir=./out [--mode=add|recheck]`：单表抓取（复用管线抓取与命名逻辑）：数据目录供 `fetch-table` 工作流上传到 R2，抓取结果与状态经内部接口写进 D1
 - `pnpm test:parity`：手动新旧实现对拍（用公开 R2 基线与归档工具 v0.4.2 的二进制，逐对象比对表数据与 tables.json；`PARITY_LIMIT` 可只对拍前 N 张表）
   - v2 索引解码回目录集合，与旧实现的 v1 索引逐 term 比对，锁定紧凑格式不改变语义。
-- `pnpm check:quotes`：全量中文引号检查（扩展名与 `static/` 排除规则在 `package.json`，pre-commit 与 CI 共用）
+- `pnpm check:quotes`：全量中文引号检查（扩展名与 `static/` 排除规则在 `scripts/check-quotes.sh`，pre-commit 与 CI 共用）
 - `pnpm check:icons`：UI 模板图标纪律检查（src 下 `.svelte` 禁 emoji 与符号图标；范围与禁用集见脚本头注，pre-commit 与 CI 共用）
 - `pnpm check:ui`：按钮与链接令牌纪律检查（src 下 `.svelte` 的按钮/chip 禁手写皮肤指纹、a 元素禁裸用 text-accent、圆角默认档越出玻璃阶梯；范围与指纹集见脚本头注，pre-commit 与 CI 共用）
 - `pnpm check:md`：markdownlint 全量检查（配置在 `.markdownlint.toml`，default 全规则、行宽 200；`content/` 文章因 CJK 软换行渲染约束关闭 MD013/MD025/MD033，
-  `src/routes/` 路由级 md 的 h1 由标题卡组件承担故关闭 MD041，分流写法在 `package.json`；pre-commit 与 CI 共用）
+  `src/routes/` 路由级 md 的 h1 由标题卡组件承担故关闭 MD041，分流写法在 `scripts/check-md.sh`；pre-commit 与 CI 共用）
 - `R2_BUCKET=<桶名> node scripts/check-r2-cors.ts`：与线上桶 CORS policy 比对（需 Cloudflare 凭据；只读）
 - `node scripts/check-redirect-rules.ts`：与线上三个 zone 的旧主机 301 规则比对（需 `CLOUDFLARE_RULES_TOKEN`；只读）
 - `pnpm check:cache`：与线上 zone 的 `http_request_cache_settings` entrypoint 比对（需 `RULES_TOKEN`；只读）
