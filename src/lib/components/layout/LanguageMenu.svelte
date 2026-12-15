@@ -14,13 +14,13 @@
 
   let { panel }: Props = $props();
 
-  // 三语自称固定(不随界面语言变化),顺序 ja → zh-cn → en。文案仍走
+  // 三语自称固定(不随界面语言变化),顺序 zh-cn → en → ja。文案仍走
   // messages,保持用户可见文本单一来源;label 延迟求值,模块顶层不触碰 m
   // (与 nav.ts 同一约定)。
   const languages: { code: "en" | "zh-cn" | "ja"; label: () => string }[] = [
-    { code: "ja", label: () => m["topbar.lang.ja"]() },
     { code: "zh-cn", label: () => m["topbar.lang.zh"]() },
     { code: "en", label: () => m["topbar.lang.en"]() },
+    { code: "ja", label: () => m["topbar.lang.ja"]() },
   ];
 </script>
 
