@@ -72,6 +72,7 @@
             align="left"
             bottomReserve={24}
             menuClass="w-56 p-1"
+            scrollClass="max-h-72 overflow-auto"
             hoverIntent
             pinOnClick
             prerender

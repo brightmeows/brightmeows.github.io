@@ -118,6 +118,9 @@
 
   /** 宿主互斥用：同页另一实例展开时收自己，不归还焦点。 */
   export function dismissSelf(): void {
+    // 未展开也不能跳过：悬停意图定时器可能还挂着，不清掉会在稍后
+    // 意外展开并经互斥回调顶掉宿主刚打开的另一实例。
+    clearHoverTimers();
     if (open) dismiss();
   }
 
