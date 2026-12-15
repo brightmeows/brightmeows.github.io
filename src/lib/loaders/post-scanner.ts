@@ -13,6 +13,7 @@ import type { Post } from "../types/post";
 
 import { extractFirstSentence, validateFrontmatter } from "./post-metadata";
 
+import { RESERVED_CATEGORY_IDS } from "#lib/constants/content.js";
 import { duplicateSlugs, sortPosts, validateCategories } from "#lib/utils/content/categories.js";
 import { extractDateFromSlug, EPOCH_DATE } from "#lib/utils/infra/date.js";
 
@@ -43,7 +44,7 @@ export function scanPostsDirectory(
   reservedPaths: readonly string[],
   basePath = ""
 ): Post[] {
-  const categoryIssues = validateCategories(categories, reservedPaths);
+  const categoryIssues = validateCategories(categories, reservedPaths, RESERVED_CATEGORY_IDS);
   if (categoryIssues.length > 0) {
     throw new Error(categoryIssues.join("\n"));
   }

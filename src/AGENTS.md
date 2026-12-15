@@ -210,7 +210,7 @@ katex 选择器兼容性见 `src/lib/components/content/MarkdownContent.svelte` 
 ### 内容系统（博客与杂记）
 
 - **`content/posts/<分类>/` 目录即分类**：顶层目录名就是分类 id；`src/lib/constants/content.ts` 的 `POST_CATEGORIES` 登记 id 与文案 label，分类互斥，`tags` 仍是文章标签。
-  - 新增分类：建 `content/posts/<id>/`、注册表加一项、三语加 `content.category.<id>`、复制 `src/routes/<id>/` 的列表与正文薄路由并改 import 前缀、`CONTENT_TAB_HREFS` 补页签地址（缺了类型检查会报）。
+  - 新增分类：建 `content/posts/<id>/`、注册表加一项（id 不得取 `all`，那是内置“全部”页签的 id，`validateCategories` 会拦）、三语加 `content.category.<id>`、复制 `src/routes/<id>/` 的列表与正文薄路由并改 import 前缀、`CONTENT_TAB_HREFS` 补页签地址（缺了类型检查会报）。
   - 构建期断言注册表目录存在、根下无未登记目录或散落文件、同分类 slug 唯一、id 不占用 `bms`/`api`/`assets`/`_app`。
 - **`content/posts/` 存放内容源文件**：位于项目根目录而非 `src/` 内，因为 `#posts` 别名路径用作模块 URL（Vite 处理 `import()` 时生成）。
   - 若放在仓库根的 posts 目录，则模块 URL 会与路由前缀冲突；放在 content/posts 下不冲突。

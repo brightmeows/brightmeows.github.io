@@ -2,18 +2,21 @@ import type { PostCategory } from "#lib/constants/content.js";
 import type { Post } from "#lib/types/post.js";
 
 /**
- * 校验分类注册表：id 唯一、格式合法、不占保留顶层路径、首页分类恰好一个。
+ * 校验分类注册表：id 唯一、格式合法、不占保留顶层路径、不占内容中心保留页签 id。
  * @param categories - 分类注册表
  * @param reservedPaths - 分类 id 不得占用的顶层路径
+ * @param reservedIds - 分类 id 不得使用的保留页签 id
  * @returns 问题列表，空数组表示通过
  */
 export function validateCategories(
   categories: readonly PostCategory[],
-  reservedPaths: readonly string[]
+  reservedPaths: readonly string[],
+  reservedIds: readonly string[]
 ): string[] {
   const issues: string[] = [];
   const seen = new Set<string>();
   const reserved = new Set(reservedPaths);
+  const takenIds = new Set(reservedIds);
 
   for (const category of categories) {
     if (!/^[a-z][a-z0-9-]*$/.test(category.id)) {
@@ -25,6 +28,9 @@ export function validateCategories(
     seen.add(category.id);
     if (reserved.has(category.id)) {
       issues.push(`分类 id 占用了保留顶层路径：${category.id}`);
+    }
+    if (takenIds.has(category.id)) {
+      issues.push(`分类 id 占用了内容中心的保留页签 id：${category.id}`);
     }
   }
 

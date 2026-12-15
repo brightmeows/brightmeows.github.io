@@ -26,22 +26,29 @@ function makePost(overrides: Partial<Post> & Pick<Post, "category" | "slug">): P
 
 describe("validateCategories", () => {
   it("接受合法注册表", () => {
-    expect(validateCategories([makeCategory("blog"), makeCategory("notes")], ["bms"])).toEqual([]);
+    expect(validateCategories([makeCategory("blog"), makeCategory("notes")], ["bms"], [])).toEqual(
+      []
+    );
   });
 
   it("报告重复 id", () => {
-    const issues = validateCategories([makeCategory("blog"), makeCategory("blog")], []);
+    const issues = validateCategories([makeCategory("blog"), makeCategory("blog")], [], []);
     expect(issues).toContain("分类 id 重复：blog");
   });
 
   it("报告非法 id 格式", () => {
-    const issues = validateCategories([makeCategory("Blog")], []);
+    const issues = validateCategories([makeCategory("Blog")], [], []);
     expect(issues).toContain("分类 id 必须是 kebab-case：Blog");
   });
 
   it("报告占用保留顶层路径", () => {
-    const issues = validateCategories([makeCategory("bms")], ["bms"]);
+    const issues = validateCategories([makeCategory("bms")], ["bms"], []);
     expect(issues).toContain("分类 id 占用了保留顶层路径：bms");
+  });
+
+  it("报告占用内容中心保留页签 id", () => {
+    const issues = validateCategories([makeCategory("all")], [], ["all"]);
+    expect(issues).toContain("分类 id 占用了内容中心的保留页签 id：all");
   });
 });
 
