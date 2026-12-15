@@ -4,7 +4,7 @@
 
   import type { PageData } from "./$types";
 
-  import PostCard from "#lib/components/content/PostCard.svelte";
+  import ContentHub from "#lib/components/content/ContentHub.svelte";
   import PageShell from "#lib/components/layout/PageShell.svelte";
   import HomeHero from "#lib/components/pages/HomeHero.svelte";
   import { btnGhostXs } from "#lib/constants/ui-classes.js";
@@ -30,19 +30,11 @@
 {#snippet contentPane()}
   <div class="header-row">
     <h2 class="section-title m-0">{data.sectionTitle}</h2>
-    <a class={btnGhostXs} href={resolve("/blog")}>
+    <a class={btnGhostXs} href={resolve("/posts")}>
       {m["home.view_all"]()}
       <ArrowRight class="size-4 shrink-0" aria-hidden="true" />
     </a>
   </div>
 
-  {#if !data.recentPosts || data.recentPosts.length === 0}
-    <div class="text-center text-white-70">{m["content.no_posts"]()}</div>
-  {:else}
-    <div class="flex flex-col gap-4">
-      {#each data.recentPosts as post (post.slug)}
-        <PostCard {post} />
-      {/each}
-    </div>
-  {/if}
+  <ContentHub entries={data.entries} />
 {/snippet}

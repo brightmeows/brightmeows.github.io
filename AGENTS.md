@@ -198,7 +198,7 @@ CI 的 lint/test/format 不依赖 build 产物（把构建产物目录移走后�
 
 ```text
 构建期（pnpm build，三遍 flavor 组装多语产物）
-  git：content/posts/<分类>/*.md ──loaders──> SSG /blog 与 /notes
+  git：content/posts/<分类>/*.md ──loaders──> SSG 首页内容区与 /posts、/blog、/notes、/reading 列表页
   git：static/bms/table/<自托管>/   ──> 自托管表页与 header/data
 
 

@@ -28,11 +28,6 @@ export function validateCategories(
     }
   }
 
-  const homeCount = categories.filter((category) => category.featuredOnHome).length;
-  if (homeCount !== 1) {
-    issues.push(`featuredOnHome 必须恰好一个，实际为 ${homeCount}`);
-  }
-
   return issues;
 }
 
@@ -99,23 +94,4 @@ function compareDates(a: string | undefined, b: string | undefined): number {
     return -1;
   }
   return new Date(b).getTime() - new Date(a).getTime();
-}
-
-/**
- * 首页取数：只取 featuredOnHome 分类，排序后截断。
- * @param posts - 内容文章列表
- * @param categories - 分类注册表
- * @param limit - 最多返回条数
- * @returns 首页文章
- */
-export function selectHomePosts(
-  posts: readonly Post[],
-  categories: readonly PostCategory[],
-  limit = 5
-): Post[] {
-  const featured = new Set(
-    categories.filter((category) => category.featuredOnHome).map((category) => category.id)
-  );
-
-  return sortPosts(posts.filter((post) => featured.has(post.category))).slice(0, limit);
 }

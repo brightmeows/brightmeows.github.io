@@ -7,5 +7,5 @@
  * 的惯例移除它，也不要把非构建期数据挂进来。
  */
 
-export { getHomePosts, getPostsByCategory } from "./posts";
+export { getPostsByCategory, getTimelineEntries } from "./posts";
 export { getBmsTableEntries, getBmsTables } from "./bms-tables";

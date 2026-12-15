@@ -30,6 +30,24 @@ export interface Post {
   url: string;
 }
 
+/** 内容中心页签：“all”是三类混排，其余为单个分类。 */
+export type ContentTab = "all" | CategoryId;
+
+/**
+ * 时间线条目：内容中心与章目录页共用的一行。reading 分类在内容中心按书折叠成
+ * 一条，章目录页则逐章一条。
+ */
+export interface TimelineEntry {
+  /** ISO 日期（YYYY-MM-DD），同时是按日分组的键 */
+  date: string;
+  title: string;
+  /** 站内绝对路径 */
+  href: string;
+  category: CategoryId;
+  /** 标题后的副文本，书条目用它标出章数 */
+  note?: string | undefined;
+}
+
 /** SvelTeX 处理后的 Markdown 模块形状（动态 import 与 import.meta.glob 的目标类型）。 */
 export interface PostModule {
   default: Component;

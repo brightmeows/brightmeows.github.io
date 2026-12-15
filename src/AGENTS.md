@@ -209,14 +209,20 @@ katex 选择器兼容性见 `src/lib/components/content/MarkdownContent.svelte` 
 
 ### 内容系统（博客与杂记）
 
-- **`content/posts/<分类>/` 目录即分类**：顶层目录名就是分类 id；`src/lib/constants/content.ts` 的 `POST_CATEGORIES` 登记 id、文案 label 与 `featuredOnHome`，分类互斥，`tags` 仍是文章标签。
-  - 新增分类：建 `content/posts/<id>/`、注册表加一项、三语加 `content.category.<id>`、复制 `src/routes/<id>/` 的列表与正文薄路由并改 import 前缀。
-  - 构建期断言注册表目录存在、根下无未登记目录或散落文件、同分类 slug 唯一、id 不占用 `bms`/`api`/`assets`/`_app`、`featuredOnHome` 恰好一个。
+- **`content/posts/<分类>/` 目录即分类**：顶层目录名就是分类 id；`src/lib/constants/content.ts` 的 `POST_CATEGORIES` 登记 id 与文案 label，分类互斥，`tags` 仍是文章标签。
+  - 新增分类：建 `content/posts/<id>/`、注册表加一项、三语加 `content.category.<id>`、复制 `src/routes/<id>/` 的列表与正文薄路由并改 import 前缀、`CONTENT_TAB_HREFS` 补页签地址（缺了类型检查会报）。
+  - 构建期断言注册表目录存在、根下无未登记目录或散落文件、同分类 slug 唯一、id 不占用 `bms`/`api`/`assets`/`_app`。
 - **`content/posts/` 存放内容源文件**：位于项目根目录而非 `src/` 内，因为 `#posts` 别名路径用作模块 URL（Vite 处理 `import()` 时生成）。
   - 若放在仓库根的 posts 目录，则模块 URL 会与路由前缀冲突；放在 content/posts 下不冲突。
   - Kit 3 起 `config.alias` 已弃用：内容别名已迁 package.json subpath imports（`#posts/*` → `./content/posts/*`），迁移后模块 URL 形态不变（仍为 content/posts 下相对形态，已验证无路由前缀冲突）。
-- **显式薄路由与共享组件**：`/blog` 与 `/notes` 各自有列表与 `[...slug]` 正文路由；列表共用 `PostListPage`，正文共用 `PostArticle`，正文 import `#posts/<分类>/<slug>.md`。`[...slug]` 在 `load` 中清理末尾 `/`，因为全局 `trailingSlash="always"`。
-  扫描协议（只收 `.md`、slug 与文件绑定、排序规则）、`process.cwd()` 边界与首页取数见 `src/lib/loaders/post-scanner.ts`、`src/lib/loaders/posts.ts` 头注；`src/sveltex.d.ts` 声明 Markdown 模块类型。
+- **内容中心是一套时间线**：`/posts/` 是“全部”页签，`/blog/`、`/notes/`、`/reading/` 原地就是各自分类页签的地址（旧链不失效，地址在 `CONTENT_TAB_HREFS`）。
+  - 四个列表页共用 `PostListPage` 壳（hero 加 `ContentHub`，页签渲染为链接）；首页区块直接渲染 `ContentHub`，页签是本地按钮。
+  - 条目由 `getTimelineEntries` 给出：reading 按书折叠成一条（章目录页 `/reading/<book>/` 仍逐章），一律按日期降序，始终展开不折叠。
+  - 新增书：`READING_BOOKS` 加书名，并建该书自己的目录页路由（样板是 `src/routes/reading/compendium/`）；时间线里的书条目链到这个路由，漏建就是首页与四个页签里的 404。
+  - 时间线不认 order：置顶与章节序是分类内的概念，进按日时间线会让日期倒挂；`compareByOrderThenDate` 只服务章间导航与章目录的组内排序。
+  - 折叠、排序与分组是纯函数，在 `src/lib/utils/content/timeline.ts`（配相邻测试）。
+- **显式薄路由与共享组件**：各分类目录下有列表与 `[...slug]` 正文路由；正文共用 `PostArticle`，正文 import `#posts/<分类>/<slug>.md`。`[...slug]` 在 `load` 中清理末尾 `/`，因为全局 `trailingSlash="always"`。
+  扫描协议（只收 `.md`、slug 与文件绑定、排序规则）与 `process.cwd()` 边界见 `src/lib/loaders/post-scanner.ts`、`src/lib/loaders/posts.ts` 头注；`src/sveltex.d.ts` 声明 Markdown 模块类型。
 
 ## 架构边界
 
@@ -281,7 +287,7 @@ katex 选择器兼容性见 `src/lib/components/content/MarkdownContent.svelte` 
 - 三套图标按钮分工：btnIcon 族方形透明（含 size-6 的 btnIconSm）、chartLinkIcon 表内方形描边、IconButton 圆形渐变。
 - 筛选 chip 家族是完整状态令牌：btnChip（灰态）加 btnChipOnAccent/btnChipOnWarning（按语义分激活色）加 btnChipOnSuccess（复制反馈态）；chip 是状态控件，不做部分类组合。
 - 文字按钮家族（primary、ghost、danger、toggle、chip）统一带 focus-visible ring；btnBar 已并入 btnGhostMd，标准尺寸的危险动作用 btnDangerMd。
-- 链接两族分工：行内主链接（表名等）用 linkInline 令牌（accent 无下划线悬停提亮），正文强调链用 link-accent 全局类；动作性链接（教程、格式参考、返回列表、查看全部、搜索互链）按钮化为 btnGhostXs：保留 a 元素只换视觉不换元素（href、target、中键行为不动），导航与内容链接（顶栏、TOC、卡片、表名行内链）保持链接形态。
+- 链接两族分工：行内主链接（表名等）用 linkInline 令牌（accent 无下划线悬停提亮），正文强调链用 link-accent 全局类；动作性链接（教程、格式参考、返回列表、查看全部、搜索互链）按钮化为 btnGhostXs：保留 a 元素只换视觉不换元素（href、target、中键行为不动），导航与内容链接（顶栏、TOC、时间线条目、表名行内链）保持链接形态。
 - 搜索域、徽章与行内加载指示（spinnerSm/Md/Lg）各用 ui-classes 的对应家族令牌，新变体先进 ui-classes 再使用。
 - 机械守门是 `pnpm check:ui`（指纹集与豁免口径见 `scripts/check-ui-tokens.py` 头注），图标纪律守门是 `pnpm check:icons`。
 

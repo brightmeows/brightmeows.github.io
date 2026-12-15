@@ -9,7 +9,8 @@
 
 <PostListPage
   heading={m["content.category.blog"]()}
-  posts={data.posts}
   intro={m["content.blog.intro"]()}
-  meta={m["content.post_count"]({ count: data.posts.length })}
+  meta={m["content.post_count"]({ count: data.count })}
+  entries={data.entries}
+  active="blog"
 />

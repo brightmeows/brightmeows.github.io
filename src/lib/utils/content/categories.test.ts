@@ -1,15 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { duplicateSlugs, selectHomePosts, sortPosts, validateCategories } from "./categories";
+import { duplicateSlugs, sortPosts, validateCategories } from "./categories";
 
 import type { PostCategory } from "#lib/constants/content.js";
 import type { Post } from "#lib/types/post.js";
 
-function makeCategory(id: string, featuredOnHome = false): PostCategory {
+function makeCategory(id: string): PostCategory {
   return {
     id,
     label: () => id,
-    featuredOnHome,
   };
 }
 
@@ -27,33 +26,22 @@ function makePost(overrides: Partial<Post> & Pick<Post, "category" | "slug">): P
 
 describe("validateCategories", () => {
   it("接受合法注册表", () => {
-    expect(
-      validateCategories([makeCategory("blog", true), makeCategory("notes")], ["bms"])
-    ).toEqual([]);
+    expect(validateCategories([makeCategory("blog"), makeCategory("notes")], ["bms"])).toEqual([]);
   });
 
   it("报告重复 id", () => {
-    const issues = validateCategories([makeCategory("blog", true), makeCategory("blog")], []);
+    const issues = validateCategories([makeCategory("blog"), makeCategory("blog")], []);
     expect(issues).toContain("分类 id 重复：blog");
   });
 
   it("报告非法 id 格式", () => {
-    const issues = validateCategories([makeCategory("Blog", true)], []);
+    const issues = validateCategories([makeCategory("Blog")], []);
     expect(issues).toContain("分类 id 必须是 kebab-case：Blog");
   });
 
   it("报告占用保留顶层路径", () => {
-    const issues = validateCategories([makeCategory("bms", true)], ["bms"]);
+    const issues = validateCategories([makeCategory("bms")], ["bms"]);
     expect(issues).toContain("分类 id 占用了保留顶层路径：bms");
-  });
-
-  it("要求恰好一个首页分类", () => {
-    expect(validateCategories([makeCategory("blog"), makeCategory("notes")], [])).toContain(
-      "featuredOnHome 必须恰好一个，实际为 0"
-    );
-    expect(
-      validateCategories([makeCategory("blog", true), makeCategory("notes", true)], [])
-    ).toContain("featuredOnHome 必须恰好一个，实际为 2");
   });
 });
 
@@ -104,31 +92,5 @@ describe("sortPosts", () => {
 
     sortPosts(posts);
     expect(posts.map((post) => post.slug)).toEqual(["a", "b"]);
-  });
-});
-
-describe("selectHomePosts", () => {
-  const categories = [makeCategory("blog", true), makeCategory("notes")];
-
-  it("只取 featuredOnHome 分类并排序截断", () => {
-    const posts = [
-      makePost({ category: "notes", slug: "note", date: "2026-03-01" }),
-      makePost({ category: "blog", slug: "old", date: "2025-01-01" }),
-      makePost({ category: "blog", slug: "new", date: "2026-01-01" }),
-      makePost({ category: "blog", slug: "pinned", order: 0, date: "2020-01-01" }),
-    ];
-
-    expect(selectHomePosts(posts, categories).map((post) => post.slug)).toEqual([
-      "pinned",
-      "new",
-      "old",
-    ]);
-    expect(selectHomePosts(posts, categories, 1).map((post) => post.slug)).toEqual(["pinned"]);
-  });
-
-  it("没有匹配分类时返回空数组", () => {
-    expect(
-      selectHomePosts([makePost({ category: "notes", slug: "note" })], [makeCategory("notes")])
-    ).toEqual([]);
   });
 });
