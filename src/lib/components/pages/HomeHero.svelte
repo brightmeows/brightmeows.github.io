@@ -1,11 +1,11 @@
 <script lang="ts">
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
-  import ExternalLink from "@lucide/svelte/icons/external-link";
   import LayoutGrid from "@lucide/svelte/icons/layout-grid";
   import User from "@lucide/svelte/icons/user";
   import type { Component } from "svelte";
 
   import PageHero from "#lib/components/layout/PageHero.svelte";
+  import BrandIcon from "#lib/components/ui/BrandIcon.svelte";
   import ClickPopover from "#lib/components/ui/ClickPopover.svelte";
   import MenuItem from "#lib/components/ui/MenuItem.svelte";
   import { bmsPersonalNav, bmsServicesNav, type NavItem } from "#lib/constants/nav.js";
@@ -102,7 +102,7 @@
             aria-label={link.label}
             title={link.label}
           >
-            <ExternalLink class="size-4" aria-hidden="true" />
+            <BrandIcon path={link.brandPath} class="size-4" />
           </a>
         {/each}
       </nav>

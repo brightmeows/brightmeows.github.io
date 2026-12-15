@@ -12,6 +12,7 @@
   import TocPanel from "./TocPanel.svelte";
   import { consumeNavHoverSuppression, suppressNextNavHover } from "./topbar-nav-hover.js";
 
+  import BrandIcon from "#lib/components/ui/BrandIcon.svelte";
   import Button from "#lib/components/ui/Button.svelte";
   import ClickPopover from "#lib/components/ui/ClickPopover.svelte";
   import { createPanelGroup } from "#lib/components/ui/dropdown-panel.svelte.js";
@@ -467,7 +468,7 @@
           onclick={() => closePanels()}
         >
           <span class="inline-flex items-center gap-1.5">
-            <link.icon class="size-4 shrink-0" aria-hidden="true" />
+            <BrandIcon path={link.brandPath} class="size-4 shrink-0" />
             {link.label}
           </span>
         </Button>
