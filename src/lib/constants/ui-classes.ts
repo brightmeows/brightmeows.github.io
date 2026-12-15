@@ -35,6 +35,9 @@ export const btnGhost =
 /** 标准幽灵按钮（大一号文字）。 */
 export const btnGhostMd =
   "cursor-pointer inline-flex items-center justify-center gap-[0.3rem] rounded-glass-sm border border-white-20 bg-white-10 px-3 py-1.5 text-[0.9rem] whitespace-nowrap text-white-80 transition-all duration-200 ease-in-out hover:bg-white-20 hover:text-white disabled:cursor-not-allowed disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none";
+/** 大号幽灵按钮容器（首页 hero 目录档：内含落点链接段与下拉箭头段）。 */
+export const btnGhostLg =
+  "inline-flex cursor-pointer items-center rounded-glass-sm border border-white-20 bg-white-10 whitespace-nowrap text-white-80 transition-all duration-200 ease-in-out hover:bg-white-20 hover:text-white focus-within:ring-2 focus-within:ring-accent/40 focus-within:outline-none";
 /** 危险操作按钮（红调）。 */
 export const btnDanger =
   "cursor-pointer inline-flex items-center justify-center gap-1 rounded-glass-sm border border-red-300/30 bg-red-400/10 px-2 py-[0.35rem] text-[0.85rem] whitespace-nowrap text-red-200 transition-colors duration-200 hover:bg-red-400/20 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none";
@@ -134,6 +137,15 @@ export const btnGradientBlue =
 /** 橙色渐变按钮。 */
 export const btnGradientOrange =
   "inline-flex cursor-pointer items-center justify-center gap-[0.2rem] rounded-glass-sm border-none px-[0.8rem] py-2 text-[0.9rem] font-semibold text-white no-underline transition-all duration-200 ease-in-out hover:shadow-[0_4px_8px_rgba(0,0,0,0.2)] bg-[linear-gradient(135deg,var(--color-orange-from),var(--color-orange-to))] hover:bg-[linear-gradient(135deg,var(--color-orange-hover-from),var(--color-orange-hover-to))]";
+/** 大号渐变按钮容器（首页 hero 唯一主按钮档：内含落点链接段与下拉箭头段）。 */
+export const btnGradientLg =
+  "inline-flex cursor-pointer items-center rounded-glass-sm border-none whitespace-nowrap font-semibold text-white transition-all duration-200 ease-in-out hover:shadow-[0_4px_8px_rgba(0,0,0,0.2)] bg-[linear-gradient(135deg,var(--color-blue-from),var(--color-blue-to))] hover:bg-[linear-gradient(135deg,var(--color-blue-hover-from),var(--color-blue-hover-to))] focus-within:ring-2 focus-within:ring-accent/40 focus-within:outline-none";
+/** 大号按钮文字段（落点链接段，颜色继承容器档）。 */
+export const btnHeroLink =
+  "flex cursor-pointer items-center gap-2 rounded-l-glass-sm py-3 pr-2 pl-6 text-base text-inherit no-underline transition-colors duration-200";
+/** 大号按钮箭头段（菜单触发段）。 */
+export const btnHeroArrow =
+  "flex cursor-pointer items-center rounded-r-glass-sm py-3 pr-5 pl-1.5 text-current opacity-70 transition-opacity duration-200 hover:opacity-100";
 
 // ---- 输入框 ----
 

@@ -1,96 +1,117 @@
 <script lang="ts">
-  import BookOpen from "@lucide/svelte/icons/book-open";
-  import Layers from "@lucide/svelte/icons/layers";
-  import LayoutGrid from "@lucide/svelte/icons/layout-grid";
-  import Library from "@lucide/svelte/icons/library";
-  import NotebookPen from "@lucide/svelte/icons/notebook-pen";
-  import Search from "@lucide/svelte/icons/search";
-  import Table2 from "@lucide/svelte/icons/table-2";
-  import User from "@lucide/svelte/icons/user";
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import type { Component } from "svelte";
 
   import PageHero from "#lib/components/layout/PageHero.svelte";
-  import { bmsPersonalNav } from "#lib/constants/nav.js";
+  import BrandIcon from "#lib/components/ui/BrandIcon.svelte";
+  import ClickPopover from "#lib/components/ui/ClickPopover.svelte";
+  import MenuItem from "#lib/components/ui/MenuItem.svelte";
+  import { bmsPersonalNav, bmsServicesNav, type NavItem } from "#lib/constants/nav.js";
   import { SOCIAL_LINKS } from "#lib/constants/social.js";
-  import { btnGhostMd } from "#lib/constants/ui-classes.js";
+  import {
+    btnGhostLg,
+    btnGradientLg,
+    btnHeroArrow,
+    btnHeroLink,
+    btnIcon,
+  } from "#lib/constants/ui-classes.js";
   import { m } from "#lib/paraglide/messages.js";
-  import { resolve } from "$app/paths";
+  import type { ClickPopoverHandle } from "#lib/types/ui.js";
 
-  interface GuideLink {
-    href: string;
+  interface HeroMenu {
+    /** 按钮文字（调用时按当前 locale 求值）。 */
+    label: () => string;
     icon: Component;
-    label: () => string;
-    external?: boolean;
+    /** 菜单项：与顶栏下拉同构（children 原样，落点由链接段直达）。 */
+    items: NavItem[];
+    /** 渐变主按钮档（全页唯一主按钮）；缺省幽灵档。 */
+    primary?: boolean;
   }
 
-  interface GuideGroup {
-    label: () => string;
-    links: GuideLink[];
-  }
+  // 目录数据单一来源：直接收编 nav.ts 的顶栏下拉组（顺带补上原目录缺失的
+  // 共享表入口）。交互为顶栏同款混合：文字段链接直达组落点，箭头段开菜单，
+  // 菜单内容与顶栏完全一致（children 原样）。
+  const serviceMenu: HeroMenu = {
+    label: bmsServicesNav.label,
+    icon: bmsServicesNav.icon,
+    items: bmsServicesNav.children,
+    primary: true,
+  };
+  const personalMenuDef: HeroMenu = {
+    label: bmsPersonalNav.label,
+    icon: bmsPersonalNav.icon,
+    items: bmsPersonalNav.children,
+  };
 
-  // 首页导览按顶栏分组：BMS 公共服务、BMS 个人表、博客/内容、外部，每类一行。
-  const services: GuideLink[] = [
-    { href: resolve("/bms"), icon: LayoutGrid, label: () => m["nav.overview"]() },
-    { href: resolve("/bms/table"), icon: Table2, label: () => m["nav.table"]() },
-    { href: resolve("/bms/table/mirror"), icon: Layers, label: () => m["nav.mirror"]() },
-    { href: resolve("/bms/table/search"), icon: Search, label: () => m["nav.search"]() },
-  ];
-
-  const personal: GuideLink[] = bmsPersonalNav.children.map((item) => ({
-    href: item.href,
-    icon: User,
-    label: item.label,
-  }));
-
-  const content: GuideLink[] = [
-    { href: resolve("/blog"), icon: BookOpen, label: () => m["content.category.blog"]() },
-    { href: resolve("/notes"), icon: NotebookPen, label: () => m["content.category.notes"]() },
-    { href: resolve("/reading"), icon: Library, label: () => m["content.category.reading"]() },
-  ];
-
-  const external: GuideLink[] = SOCIAL_LINKS.map((item) => ({
-    href: item.href,
-    icon: item.icon,
-    label: () => item.label,
-    external: true,
-  }));
-
-  const groups: GuideGroup[] = [
-    { label: () => m["nav.bms_services"](), links: services },
-    { label: () => m["nav.bms_personal"](), links: personal },
-    { label: () => m["home.guide.content"](), links: content },
-    { label: () => m["home.guide.external"](), links: external },
-  ];
+  // 两实例互斥：一个展开即收另一个（悬停意图定时器有 150/250ms 差，
+  // 不互斥会出现双面板短暂同开）。句柄按 [服务, 个人] 下标存。
+  let popovers: (ClickPopoverHandle | undefined)[] = $state([undefined, undefined]);
+  let containers: (HTMLElement | undefined)[] = $state([undefined, undefined]);
+  const otherIndex = (i: number): number => (i === 0 ? 1 : 0);
 </script>
 
 {#snippet directoryPane()}
-  <div
-    class="mx-auto grid w-full max-w-[820px] grid-cols-1 items-center gap-x-4 gap-y-3 sm:grid-cols-[auto_1fr]"
-  >
-    {#each groups as group (group.label())}
-      <span
-        class="text-center text-[0.9rem] font-medium text-white-60 sm:text-right sm:whitespace-nowrap"
-      >
-        {group.label()}
-      </span>
-      <div
-        class="flex flex-wrap justify-center gap-3 sm:justify-start"
-        role="group"
-        aria-label={group.label()}
-      >
-        {#each group.links as item (item.href)}
-          <a
-            class={btnGhostMd}
-            href={item.href}
-            target={item.external === true ? "_blank" : undefined}
-            rel={item.external === true ? "noopener noreferrer" : undefined}
+  <div class="mx-auto flex w-full max-w-[820px] flex-col items-center gap-5">
+    <div class="flex flex-wrap items-center justify-center gap-4">
+      {#each [serviceMenu, personalMenuDef] as menu, i (menu.label())}
+        <div
+          class={menu.primary === true ? btnGradientLg : btnGhostLg}
+          role="group"
+          bind:this={containers[i]}
+          onpointerenter={(event) => popovers[i]?.pointerEnter(event)}
+          onpointerleave={(event) => popovers[i]?.pointerLeave(event)}
+        >
+          <a class={btnHeroLink} href={(i === 0 ? bmsServicesNav : bmsPersonalNav).href}>
+            <menu.icon class="size-5 shrink-0" aria-hidden="true" />
+            {menu.label()}
+          </a>
+          <ClickPopover
+            label={m["topbar.nav.expand"]({ name: menu.label() })}
+            triggerClass={btnHeroArrow}
+            width={224}
+            anchorEl={containers[i]}
+            align="left"
+            bottomReserve={24}
+            menuClass="w-56 p-1"
+            scrollClass="max-h-72 overflow-auto"
+            hoverIntent
+            pinOnClick
+            prerender
+            bind:this={popovers[i]}
+            onOpenChange={(open) => {
+              if (open) popovers[otherIndex(i)]?.dismissSelf();
+            }}
           >
-            <item.icon class="size-4 shrink-0" aria-hidden="true" />
-            {item.label()}
+            <ChevronDown class="size-4 shrink-0" aria-hidden="true" />
+            {#snippet content({ close })}
+              {#each menu.items as item (item.href)}
+                <MenuItem size="md" href={item.href} onclick={close}>
+                  <item.icon class="size-4 shrink-0 opacity-80" aria-hidden="true" />
+                  {item.label()}
+                </MenuItem>
+              {/each}
+            {/snippet}
+          </ClickPopover>
+        </div>
+      {/each}
+    </div>
+    <div class="flex items-center justify-center gap-2">
+      <span class="text-[0.9rem] text-white-60">{m["home.guide.external"]()}</span>
+      <nav class="flex items-center gap-1" aria-label={m["home.guide.external"]()}>
+        {#each SOCIAL_LINKS as link (link.href)}
+          <a
+            class={btnIcon}
+            href={link.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={link.label}
+            title={link.label}
+          >
+            <BrandIcon path={link.brandPath} class="size-4" />
           </a>
         {/each}
-      </div>
-    {/each}
+      </nav>
+    </div>
   </div>
 {/snippet}
 

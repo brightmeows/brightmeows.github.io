@@ -15,6 +15,14 @@
    * 指针离开 250ms 收；pinOnClick 启用点击钉住：关闭态点击与悬停展开态
    * 的首次点击都转为钉住，钉住态下滚动不再自动关闭（外点与 Esc 仍是显
    * 式关闭）。两者独立，目录浮动件两项全开；其余调用处不传即纯点击。
+   * prerender 启用预渲染形态：弹层常驻 DOM（原生 popover 属性默认隐藏，
+   * SSG 首页子链接保持可爬），开合经 popoverLayer 的 visible 参数驱动。
+   * SSR 侧直接输出 popover 属性：UA 的 display:none 从静态 HTML 就生效，
+   * 无 JS 访客不会看到裸露的弹层；客户端 action 接管 show/hide。
+   * dismissSelf 经 bind:this 暴露给宿主，供同页多实例互斥（一个展开即收另一个）。
+   * 触发钮只是复合控件的一段时（如文字链接 + 箭头钮的顶栏同款布局），
+   * 悬停区需要覆盖整颗控件：宿主把 pointerenter/leave 转发给导出的
+   * pointerEnter/pointerLeave（内部仍按 hoverIntent 与鼠标指针过滤）。
    */
 
   interface Props {
@@ -24,6 +32,11 @@
     triggerClass: string;
     /** 弹层宽度估算（定位钳制用）。 */
     width: number;
+    /**
+     * 定位锚元素，缺省为触发钮自身。复合触发钮（如文字段 + 箭头段的
+     * 顶栏同款按钮）传整颗容器，弹层与整颗按钮对齐而非箭头段。
+     */
+    anchorEl?: HTMLElement | undefined;
     /** 弹层竖向越界时的视口下缘预留。 */
     bottomReserve: number;
     /** 弹层对齐：right 为右缘对齐触发钮（行尾钮），left 为左缘对齐。 */
@@ -41,6 +54,8 @@
     hoverIntent?: boolean;
     /** 启用点击钉住（见头注）。 */
     pinOnClick?: boolean;
+    /** 弹层常驻 DOM 的预渲染形态（见头注）。 */
+    prerender?: boolean;
     /** 弹层开合通知：宿主据此决定是否豁免自身的滚动收起逻辑。 */
     onOpenChange?: (open: boolean, pinned: boolean) => void;
     /** 触发钮内容（图标）。 */
@@ -53,6 +68,7 @@
     label,
     triggerClass,
     width,
+    anchorEl = undefined,
     bottomReserve,
     align = "left",
     menuClass = "",
@@ -60,6 +76,7 @@
     disabled = false,
     hoverIntent = false,
     pinOnClick = false,
+    prerender = false,
     onOpenChange,
     children,
     content,
@@ -105,9 +122,28 @@
     trigger?.focus();
   }
 
+  /** 宿主互斥用：同页另一实例展开时收自己，不归还焦点。 */
+  export function dismissSelf(): void {
+    // 未展开也不能跳过：悬停意图定时器可能还挂着，不清掉会在稍后
+    // 意外展开并经互斥回调顶掉宿主刚打开的另一实例。
+    clearHoverTimers();
+    if (open) dismiss();
+  }
+
+  /** 宿主悬停区转发入口：语义与触发钮自身的 pointerenter 一致。 */
+  export function pointerEnter(event: PointerEvent): void {
+    onTriggerPointerEnter(event);
+  }
+
+  /** 宿主悬停区转发入口：语义与触发钮自身的 pointerleave 一致。 */
+  export function pointerLeave(event: PointerEvent): void {
+    onTriggerPointerLeave(event);
+  }
+
   function positionPanel(): void {
-    if (trigger === undefined) return;
-    const rect = trigger.getBoundingClientRect();
+    const anchor = anchorEl ?? trigger;
+    if (anchor === undefined) return;
+    const rect = anchor.getBoundingClientRect();
     posStyle = menuPosition({
       anchor: { left: rect.left, right: rect.right, bottom: rect.bottom },
       width,
@@ -155,6 +191,7 @@
     if (!hoverIntent || event.pointerType !== "mouse") return;
     clearHoverTimers();
     if (!open || openedBy !== "hover") return;
+    if (isInsideAnchor(event)) return;
     hoverCloseTimer = window.setTimeout(() => {
       hoverCloseTimer = null;
       if (open && openedBy === "hover") dismiss();
@@ -166,9 +203,20 @@
     clearHoverTimers();
   }
 
+  /** 控件内移动（锚元素范围）不算离开：悬停关闭只认真正离开容器。 */
+  function isInsideAnchor(event: PointerEvent): boolean {
+    const anchor = anchorEl ?? trigger;
+    return (
+      anchor !== undefined &&
+      event.relatedTarget instanceof Node &&
+      anchor.contains(event.relatedTarget)
+    );
+  }
+
   function onPanelPointerLeave(event: PointerEvent): void {
     if (event.pointerType !== "mouse" || !open || openedBy !== "hover") return;
     clearHoverTimers();
+    if (isInsideAnchor(event)) return;
     hoverCloseTimer = window.setTimeout(() => {
       hoverCloseTimer = null;
       if (open && openedBy === "hover") dismiss();
@@ -219,12 +267,13 @@
   {@render children()}
 </button>
 
-{#if open}
+{#if open || prerender}
   <div
     class="popover-glass {menuClass}"
     style={posStyle}
+    popover={prerender ? "manual" : undefined}
     bind:this={menuEl}
-    use:popoverLayer
+    use:popoverLayer={prerender ? open : undefined}
     role="presentation"
     onpointerenter={onPanelPointerEnter}
     onpointerleave={onPanelPointerLeave}
