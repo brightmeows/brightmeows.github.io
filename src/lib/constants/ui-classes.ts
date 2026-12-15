@@ -140,6 +140,12 @@ export const btnGradientOrange =
 /** 大号渐变按钮容器（首页 hero 唯一主按钮档：内含落点链接段与下拉箭头段）。 */
 export const btnGradientLg =
   "inline-flex cursor-pointer items-center rounded-glass-sm border-none whitespace-nowrap font-semibold text-white transition-all duration-200 ease-in-out hover:shadow-[0_4px_8px_rgba(0,0,0,0.2)] bg-[linear-gradient(135deg,var(--color-blue-from),var(--color-blue-to))] hover:bg-[linear-gradient(135deg,var(--color-blue-hover-from),var(--color-blue-hover-to))] focus-within:ring-2 focus-within:ring-accent/40 focus-within:outline-none";
+/** 大号按钮文字段（落点链接段，颜色继承容器档）。 */
+export const btnHeroLink =
+  "flex cursor-pointer items-center gap-2 rounded-l-glass-sm py-3 pr-2 pl-6 text-base text-inherit no-underline transition-colors duration-200";
+/** 大号按钮箭头段（菜单触发段）。 */
+export const btnHeroArrow =
+  "flex cursor-pointer items-center rounded-r-glass-sm py-3 pr-5 pl-1.5 text-current opacity-70 transition-opacity duration-200 hover:opacity-100";
 
 // ---- 输入框 ----
 

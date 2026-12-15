@@ -8,7 +8,13 @@
   import MenuItem from "#lib/components/ui/MenuItem.svelte";
   import { bmsPersonalNav, bmsServicesNav, type NavItem } from "#lib/constants/nav.js";
   import { SOCIAL_LINKS } from "#lib/constants/social.js";
-  import { btnGhostLg, btnGradientLg, btnIcon } from "#lib/constants/ui-classes.js";
+  import {
+    btnGhostLg,
+    btnGradientLg,
+    btnHeroArrow,
+    btnHeroLink,
+    btnIcon,
+  } from "#lib/constants/ui-classes.js";
   import { m } from "#lib/paraglide/messages.js";
   import type { ClickPopoverHandle } from "#lib/types/ui.js";
 
@@ -42,12 +48,6 @@
   let popovers: (ClickPopoverHandle | undefined)[] = $state([undefined, undefined]);
   let containers: (HTMLElement | undefined)[] = $state([undefined, undefined]);
   const otherIndex = (i: number): number => (i === 0 ? 1 : 0);
-
-  // 按钮内两段的布局类：文字段（落点链接）与箭头段（菜单触发钮）。
-  const heroMenuLink =
-    "flex cursor-pointer items-center gap-2 rounded-l-glass-sm py-3 pr-2 pl-6 text-base text-inherit no-underline transition-colors duration-200";
-  const heroMenuArrow =
-    "flex cursor-pointer items-center rounded-r-glass-sm py-3 pr-5 pl-1.5 text-current opacity-70 transition-opacity duration-200 hover:opacity-100";
 </script>
 
 {#snippet directoryPane()}
@@ -61,13 +61,13 @@
           onpointerenter={(event) => popovers[i]?.pointerEnter(event)}
           onpointerleave={(event) => popovers[i]?.pointerLeave(event)}
         >
-          <a class={heroMenuLink} href={(i === 0 ? bmsServicesNav : bmsPersonalNav).href}>
+          <a class={btnHeroLink} href={(i === 0 ? bmsServicesNav : bmsPersonalNav).href}>
             <menu.icon class="size-5 shrink-0" aria-hidden="true" />
             {menu.label()}
           </a>
           <ClickPopover
             label={m["topbar.nav.expand"]({ name: menu.label() })}
-            triggerClass={heroMenuArrow}
+            triggerClass={btnHeroArrow}
             width={224}
             anchorEl={containers[i]}
             align="left"

@@ -191,6 +191,7 @@
     if (!hoverIntent || event.pointerType !== "mouse") return;
     clearHoverTimers();
     if (!open || openedBy !== "hover") return;
+    if (isInsideAnchor(event)) return;
     hoverCloseTimer = window.setTimeout(() => {
       hoverCloseTimer = null;
       if (open && openedBy === "hover") dismiss();
@@ -202,9 +203,20 @@
     clearHoverTimers();
   }
 
+  /** 控件内移动（锚元素范围）不算离开：悬停关闭只认真正离开容器。 */
+  function isInsideAnchor(event: PointerEvent): boolean {
+    const anchor = anchorEl ?? trigger;
+    return (
+      anchor !== undefined &&
+      event.relatedTarget instanceof Node &&
+      anchor.contains(event.relatedTarget)
+    );
+  }
+
   function onPanelPointerLeave(event: PointerEvent): void {
     if (event.pointerType !== "mouse" || !open || openedBy !== "hover") return;
     clearHoverTimers();
+    if (isInsideAnchor(event)) return;
     hoverCloseTimer = window.setTimeout(() => {
       hoverCloseTimer = null;
       if (open && openedBy === "hover") dismiss();
