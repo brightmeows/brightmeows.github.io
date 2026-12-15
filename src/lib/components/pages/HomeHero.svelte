@@ -25,7 +25,7 @@
 
   // 目录数据单一来源：直接收编 nav.ts 的顶栏下拉组（顺带补上原目录缺失的
   // 共享表入口）。服务组 children 首项已是组落点 /bms 概览；个人组落点
-  // /bms/table 不在 children，前插「表总览」作菜单首项（顶栏保持文字直跳
+  // /bms/table 不在 children，前插“表总览”作菜单首项（顶栏保持文字直跳
   // 落点，不受影响）。
   const serviceMenu: HeroMenu = {
     label: bmsServicesNav.label,
