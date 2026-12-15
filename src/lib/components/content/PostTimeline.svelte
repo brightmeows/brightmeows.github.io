@@ -8,6 +8,7 @@
    * 线从第一个圆点中心连到最后一个圆点中心（穿过中间的组头），首尾不外伸。
    * 始终展开，不做折叠。左列 20px 留给点线，行内容从 20px 起。
    * 线取 white-20，与 chip 描边同档，线和控件的视觉权重一致。
+   * 组以索引为键：连续段分组下同一日期可以出现多次（章目录的章节日期不单调时）。
    */
   interface Props {
     /** 已按呈现顺序排好的条目 */
@@ -21,7 +22,7 @@
 </script>
 
 <ol class="m-0 list-none p-0">
-  {#each days as day, dayIndex (day.date)}
+  {#each days as day, dayIndex (dayIndex)}
     {@const firstDay = dayIndex === 0}
     <li class="p-0">
       <time
