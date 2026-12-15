@@ -32,6 +32,11 @@
     triggerClass: string;
     /** 弹层宽度估算（定位钳制用）。 */
     width: number;
+    /**
+     * 定位锚元素，缺省为触发钮自身。复合触发钮（如文字段 + 箭头段的
+     * 顶栏同款按钮）传整颗容器，弹层与整颗按钮对齐而非箭头段。
+     */
+    anchorEl?: HTMLElement | undefined;
     /** 弹层竖向越界时的视口下缘预留。 */
     bottomReserve: number;
     /** 弹层对齐：right 为右缘对齐触发钮（行尾钮），left 为左缘对齐。 */
@@ -63,6 +68,7 @@
     label,
     triggerClass,
     width,
+    anchorEl = undefined,
     bottomReserve,
     align = "left",
     menuClass = "",
@@ -135,8 +141,9 @@
   }
 
   function positionPanel(): void {
-    if (trigger === undefined) return;
-    const rect = trigger.getBoundingClientRect();
+    const anchor = anchorEl ?? trigger;
+    if (anchor === undefined) return;
+    const rect = anchor.getBoundingClientRect();
     posStyle = menuPosition({
       anchor: { left: rect.left, right: rect.right, bottom: rect.bottom },
       width,

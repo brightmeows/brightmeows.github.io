@@ -42,6 +42,7 @@
   // 两实例互斥：一个展开即收另一个（悬停意图定时器有 150/250ms 差，
   // 不互斥会出现双面板短暂同开）。句柄按 [服务, 个人] 下标存。
   let popovers: (ClickPopoverHandle | undefined)[] = $state([undefined, undefined]);
+  let containers: (HTMLElement | undefined)[] = $state([undefined, undefined]);
   const otherIndex = (i: number): number => (i === 0 ? 1 : 0);
 
   // 按钮内两段的布局类：文字段（落点链接）与箭头段（菜单触发钮）。
@@ -58,6 +59,7 @@
         <div
           class={menu.primary === true ? btnGradientLg : btnGhostLg}
           role="group"
+          bind:this={containers[i]}
           onpointerenter={(event) => popovers[i]?.pointerEnter(event)}
           onpointerleave={(event) => popovers[i]?.pointerLeave(event)}
         >
@@ -69,6 +71,7 @@
             label={m["topbar.nav.expand"]({ name: menu.label() })}
             triggerClass={heroMenuArrow}
             width={224}
+            anchorEl={containers[i]}
             align="left"
             bottomReserve={24}
             menuClass="w-56 p-1"
