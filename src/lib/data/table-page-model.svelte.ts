@@ -174,8 +174,10 @@ export function createTableModel(input: TableModelInput) {
   const conflictCheck = $derived(publish().conflictCheck);
   const saveAsShared = $derived(publish().saveAsShared ?? "none");
   const session = $derived(getSession());
-  // 写资格与模式无关（查看态保留作者资格，预览态保存门依赖它）；布尔派生走
-  // 回调形式，口径见 AGENTS.md 的 .svelte.ts 布尔派生条目。
+  // 写资格是各来源类型的资格观察（self=admin、shared=作者或新表、mirror 恒
+  // false），与模式无关：查看态保留作者资格（预览态保存门依赖），self 侧
+  // onSave 恒 undefined、资格不产生服务器保存路径。布尔派生走回调形式，
+  // 口径见 AGENTS.md 的 .svelte.ts 布尔派生条目。
   const canWrite = $derived.by(() => session.canWrite);
   const createMode = $derived.by(() => session.session === "create");
   const kind = $derived(session.kind);
