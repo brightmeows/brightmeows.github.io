@@ -65,7 +65,7 @@ export function groupReadingBooks(
   return [...groups.entries()].map(([bookId, chapters]) => ({
     bookId,
     title: lookup(bookTitles, bookId) ?? bookId,
-    date: chapters.reduce((latest, chapter) => laterDate(latest, chapter.date), EPOCH_DATE),
+    date: latestChapterDate(chapters) ?? EPOCH_DATE,
     chapterCount: chapters.length,
   }));
 }
@@ -138,10 +138,19 @@ export function groupByDate(entries: readonly TimelineEntry[]): TimelineDay[] {
   return days;
 }
 
-/** ISO 日期按字典序比较，取较晚者；缺日期的章节不参与比较。 */
-function laterDate(latest: string, date: string | undefined): string {
-  if (date === undefined) {
-    return latest;
+/**
+ * 书内最新的章节日期。从实际章节取初值，不拿 EPOCH_DATE 当下界：
+ * 章节日期全部早于回退值时，回退值不能冒充最新章节。缺日期的章节不参与比较。
+ * @param chapters - 同一本书的章节
+ * @returns 最新章节日期，全部缺日期时为 undefined
+ */
+function latestChapterDate(chapters: readonly Post[]): string | undefined {
+  let latest: string | undefined;
+  for (const chapter of chapters) {
+    const date = chapter.date;
+    if (date !== undefined && (latest === undefined || date > latest)) {
+      latest = date;
+    }
   }
-  return date > latest ? date : latest;
+  return latest;
 }

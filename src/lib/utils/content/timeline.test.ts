@@ -91,6 +91,24 @@ describe("groupReadingBooks", () => {
       { bookId: "compendium", title: "Compendium", date: "2026-02-01", chapterCount: 1 },
     ]);
   });
+
+  it("章节日期全部早于回退值时，取书内最新章节而不是回退值", () => {
+    const books = groupReadingBooks(
+      [
+        makePost({ category: "reading", slug: "old/01", date: "1969-12-30" }),
+        makePost({ category: "reading", slug: "old/02", date: "1969-12-31" }),
+      ],
+      {}
+    );
+
+    expect(books[0]?.date).toBe("1969-12-31");
+  });
+
+  it("章节全部缺日期时回退到 EPOCH_DATE", () => {
+    const books = groupReadingBooks([makePost({ category: "reading", slug: "nodate/01" })], {});
+
+    expect(books[0]?.date).toBe(EPOCH_DATE);
+  });
 });
 
 describe("selectTimelineEntries", () => {
