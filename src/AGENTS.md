@@ -103,10 +103,10 @@
   - 动作：每页最多一个主按钮，其余用 `btnGhostMd`。对象图标在左，前进与外链图标在右，返回用左箭头；hero 动作文案里不写箭头字符。
   - 视觉：hero 纯星空无底色；辅助区不裁切；不使用玻璃卡、背景光或纵向列表。
   - 层叠：`PageShell` 的 `main` 用 `position: relative; isolation: isolate` 自建层叠上下文，一次覆盖所有页面裸内容。星空画布是 fixed `z-0` 的定位元素，静态 hero 与未隔离的切换器行会被画布盖住（实测两次：标题消失、控件碎片）。
-  - 无障碍：标题只渲染一次；详情页与文章标题传 `clamp={false}`，索引页保留两行截断；首页四组入口的按钮容器加 `role="group"` 与 `aria-label`。
+  - 无障碍：标题只渲染一次；详情页与文章标题传 `clamp={false}`，索引页保留两行截断；首页目录按钮是 ClickPopover 触发钮（自带 aria-expanded），外部图标行走 `nav` 加 aria-label。
   - 表格 sticky 表头默认 `top-0`，编辑态卡片行 sticky 时经 `--entries-sticky-top` 让到卡片行下方；锚点呼吸留白继续由 `scroll-mt-*` 承担。
-  - 接入：首页由 `src/lib/components/pages/HomeHero.svelte` 承担，目录进 `extra`，按顶栏分组排成四行横向按钮；这是唯一使用 `extra` 目录的页面，不扩散到子页。
-  - 首页目录的按钮全部带 lucide 图标；组标签复用导航 key 并用 `span` 而不是标题，避免进入顶栏目录。
+  - 接入：首页由 `src/lib/components/pages/HomeHero.svelte` 承担，目录进 `extra`：两颗大下拉按钮（BMS 服务渐变主按钮档、个人表幽灵档）加外部链接图标行，内容组不做 hero 入口（顶栏与下方「查看全部」承接内容发现）；这是唯一使用 `extra` 目录的页面，不扩散到子页。
+  - 目录菜单数据收编 `nav.ts` 的顶栏下拉组（单一来源），组落点页作菜单首项；弹层预渲染进 DOM（ClickPopover 的 prerender 形态），SSG 子链接保持可爬；交互与顶栏同款悬停意图加点击钉住，两实例经句柄互斥。
   - 其余页面：/bms 概览只留标题与一句介绍；列表页补一句介绍与计数；文章与章节左对齐，meta 为分类或书名加日期；表详情 hero 为标题、符号 meta 与一行常用动作，镜像表另在 hero 下渲染收录声明行（路由经 `disclaimer` prop 传入）。
   - 表详情动作契约见下方“难度表页面”节；符号不再整句斜体。
   - 错误页例外：404 与其他错误仍用卡片与大数字，次要动作改用 `btnGhostMd` 并补图标，动作语言与 hero 一致。

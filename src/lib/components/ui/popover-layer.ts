@@ -8,11 +8,25 @@
  * action 不做任何事，弹层以 fixed 定位正常渲染，仅失去模糊（可读性
  * 不受影响）。
  */
-export function popoverLayer(el: HTMLElement): { destroy(): void } | undefined {
+/**
+ * visible 缺省（现有调用处）挂载即 show，开关随 {#if} 走；传 boolean 时
+ * 元素常驻（预渲染形态），update 按 visible 切 show/hide。
+ */
+export function popoverLayer(
+  el: HTMLElement,
+  visible?: boolean
+): { update(visible?: boolean): void; destroy(): void } | undefined {
   if (typeof el.showPopover !== "function") return undefined;
   el.popover = "manual";
-  el.showPopover();
+  if (visible !== false) el.showPopover();
   return {
+    update(next: boolean | undefined) {
+      if (next === false) {
+        el.hidePopover();
+      } else if (next === true && !el.matches(":popover-open")) {
+        el.showPopover();
+      }
+    },
     destroy() {
       // 元素已随 {#if} 移出 top layer 时 hidePopover 是 no-op
       el.hidePopover();

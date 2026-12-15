@@ -15,6 +15,11 @@
    * 指针离开 250ms 收；pinOnClick 启用点击钉住：关闭态点击与悬停展开态
    * 的首次点击都转为钉住，钉住态下滚动不再自动关闭（外点与 Esc 仍是显
    * 式关闭）。两者独立，目录浮动件两项全开；其余调用处不传即纯点击。
+   * prerender 启用预渲染形态：弹层常驻 DOM（原生 popover 属性默认隐藏，
+   * SSG 首页子链接保持可爬），开合经 popoverLayer 的 visible 参数驱动。
+   * SSR 侧直接输出 popover 属性：UA 的 display:none 从静态 HTML 就生效，
+   * 无 JS 访客不会看到裸露的弹层；客户端 action 接管 show/hide。
+   * dismissSelf 经 bind:this 暴露给宿主，供同页多实例互斥（一个展开即收另一个）。
    */
 
   interface Props {
@@ -41,6 +46,8 @@
     hoverIntent?: boolean;
     /** 启用点击钉住（见头注）。 */
     pinOnClick?: boolean;
+    /** 弹层常驻 DOM 的预渲染形态（见头注）。 */
+    prerender?: boolean;
     /** 弹层开合通知：宿主据此决定是否豁免自身的滚动收起逻辑。 */
     onOpenChange?: (open: boolean, pinned: boolean) => void;
     /** 触发钮内容（图标）。 */
@@ -60,6 +67,7 @@
     disabled = false,
     hoverIntent = false,
     pinOnClick = false,
+    prerender = false,
     onOpenChange,
     children,
     content,
@@ -103,6 +111,11 @@
   function close(): void {
     dismiss();
     trigger?.focus();
+  }
+
+  /** 宿主互斥用：同页另一实例展开时收自己，不归还焦点。 */
+  export function dismissSelf(): void {
+    if (open) dismiss();
   }
 
   function positionPanel(): void {
@@ -219,12 +232,13 @@
   {@render children()}
 </button>
 
-{#if open}
+{#if open || prerender}
   <div
     class="popover-glass {menuClass}"
     style={posStyle}
+    popover={prerender ? "manual" : undefined}
     bind:this={menuEl}
-    use:popoverLayer
+    use:popoverLayer={prerender ? open : undefined}
     role="presentation"
     onpointerenter={onPanelPointerEnter}
     onpointerleave={onPanelPointerLeave}
