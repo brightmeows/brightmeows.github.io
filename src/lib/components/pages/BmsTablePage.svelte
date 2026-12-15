@@ -254,11 +254,12 @@
     copyIntent = params.has("copy");
   }
 
-  function setMode(next: "view" | "edit", options?: { copy?: boolean }): void {
-    if (next === "view" && !isEdit) return;
+  /** 返回是否实际切换：资格前置与同态守卫可能拒绝，调用方据此跳过滚动。 */
+  function setMode(next: "view" | "edit", options?: { copy?: boolean }): boolean {
+    if (next === "view" && !isEdit) return false;
     const nextCopy = options?.copy ?? copyIntent;
     // 编辑意图资格前置：无资格且无副本意图的切换就地 no-op（Ctrl+E 不污染地址）
-    if (next === "edit" && !nextCopy && !editAllowed) return;
+    if (next === "edit" && !nextCopy && !editAllowed) return false;
     const url = new URL(window.location.href);
 
     if (next === "edit") {
@@ -289,6 +290,7 @@
     goto(url, { shallow: true });
     editIntent = next === "edit";
     copyIntent = nextCopy;
+    return true;
   }
 
   /**
@@ -296,7 +298,7 @@
    * 卡片显隐或查看态展开变化）进入视口；reduced-motion 时瞬时跳转。
    */
   function handleDockSetMode(next: DockMode, options?: { copy?: boolean }): void {
-    setMode(next, options);
+    if (!setMode(next, options)) return;
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
   }
@@ -551,8 +553,12 @@
   // 加载只发起一次：共享表在创建前（headerUrl 为 null）与创建后（拿到 R2 地址）
   // 会经历 prop 变化，但创建后的内存内容就是刚保存的内容，重载只会打断编辑。
   onMount(() => {
-    syncModeFromLocation();
-    syncCardsFromLocation();
+    // 卡片与模式的资格裁决依赖登录态：等 ensureLoaded 落定（含失败）再同步，
+    // 避免资格待定窗口把编辑深链的 ?show= 当查看态清掉（CodeRabbit #428）。
+    void auth.ensureLoaded().finally(() => {
+      syncModeFromLocation();
+      syncCardsFromLocation();
+    });
     const syncLocation = (): void => {
       syncModeFromLocation();
       syncCardsFromLocation({ writeUrl: false });
@@ -566,7 +572,6 @@
     window.addEventListener("hashchange", syncHash);
     window.addEventListener("keydown", handleKeydown);
     importUrl = `${window.location.origin}${window.location.pathname}`;
-    void auth.ensureLoaded();
     void model.loadHeader();
     return () => {
       window.removeEventListener("popstate", syncLocation);
