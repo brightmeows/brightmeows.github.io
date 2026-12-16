@@ -219,7 +219,7 @@ katex 选择器兼容性见 `src/lib/components/content/MarkdownContent.svelte` 
   - 四个列表页共用 `PostListPage` 壳（hero 加 `ContentHub`，页签渲染为链接）；首页区块直接渲染 `ContentHub`，页签是本地按钮。
   - 条目由 `getTimelineEntries` 给出：reading 按书折叠成一条（章目录页 `/reading/<book>/` 仍逐章），一律按日期降序，始终展开不折叠。
   - 新增书：`READING_BOOKS` 加书名，并建该书自己的目录页路由（样板是 `src/routes/reading/compendium/`）；时间线里的书条目链到这个路由，漏建就是首页与四个页签里的 404。
-  - 时间线不认 order：置顶与章节序是分类内的概念，进按日时间线会让日期倒挂；`compareByOrderThenDate` 只服务章间导航与章目录的组内排序。
+  - 时间线跨日期不认 order：置顶与章节序是分类内的概念，进按日时间线会让日期倒挂；`compareByOrderThenDate` 只服务章间导航与章目录的组内排序，同日先后沿用扫描器的输出序（带 order 的在前）。
   - 折叠、排序与分组是纯函数，在 `src/lib/utils/content/timeline.ts`（配相邻测试）。
 - **显式薄路由与共享组件**：各分类目录下有列表与 `[...slug]` 正文路由；正文共用 `PostArticle`，正文 import `#posts/<分类>/<slug>.md`。`[...slug]` 在 `load` 中清理末尾 `/`，因为全局 `trailingSlash="always"`。
   扫描协议（只收 `.md`、slug 与文件绑定、排序规则）与 `process.cwd()` 边界见 `src/lib/loaders/post-scanner.ts`、`src/lib/loaders/posts.ts` 头注；`src/sveltex.d.ts` 声明 Markdown 模块类型。

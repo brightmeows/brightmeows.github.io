@@ -1,8 +1,9 @@
 import type { ContentTab, Post, TimelineEntry } from "#lib/types/post.js";
 /**
  * 时间线的纯变换：reading 按书折叠、文章到条目的映射、按页签过滤并按日期
- * 降序、按日分组。内容中心刻意不认 order：置顶与章节序是分类内的概念，放进
- * 按日时间线会让日期倒挂；order 排序仍由 compareByOrderThenDate 服务章间导航。
+ * 降序、按日分组。内容中心跨日期不认 order：置顶与章节序是分类内的概念，放进
+ * 按日时间线会让日期倒挂；order 排序仍由 compareByOrderThenDate 服务章间导航，
+ * 同日先后沿用输入顺序（扫描器把带 order 的排在前面）。
  */
 import { EPOCH_DATE } from "#lib/utils/infra/date.js";
 import { lookup } from "#lib/utils/infra/object.js";
@@ -95,7 +96,7 @@ export function toTimelineEntries(
 }
 
 /**
- * 按日期降序的稳定排序；日期为空的条目排最后。
+ * 按日期降序的稳定排序，同日期保持输入顺序；回退到 EPOCH_DATE 的条目排最后。
  * @param entries - 时间线条目
  * @returns 排序后的新数组
  */
