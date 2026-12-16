@@ -19,7 +19,6 @@ function makePost(overrides: Partial<Post> & Pick<Post, "category" | "slug">): P
     title: overrides.title ?? overrides.slug,
     order: overrides.order,
     date: overrides.date,
-    firstSentence: overrides.firstSentence ?? "",
     url: overrides.url ?? `/${overrides.category}/${overrides.slug}`,
   };
 }

@@ -1,4 +1,3 @@
-import { m } from "#lib/paraglide/messages.js";
 import type { PostFrontmatter } from "#lib/types/post.js";
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -71,34 +70,4 @@ export function validateFrontmatter(data: unknown, source: string): PostFrontmat
   }
 
   return result;
-}
-
-/**
- * 从 Markdown 内容中提取第一行作为摘要
- * @param markdown - Markdown 内容
- * @returns 提取的摘要文本
- */
-export function extractFirstSentence(markdown: string): string {
-  // 移除 frontmatter
-  const withoutFrontmatter = markdown.replace(/^---[\s\S]*?---\s*/, "");
-
-  // 移除标题行
-  const withoutHeadings = withoutFrontmatter.replace(/^#+\s+.*$/gm, "");
-
-  // 按换行符分割,取第一个非空行
-  const lines = withoutHeadings.split(/\n/);
-  const firstLine = lines.find((line) => line.trim().length > 0);
-
-  if (firstLine) {
-    const trimmed = firstLine.trim();
-    // 如果第一行过长(超过 150 字符),截取并添加省略号
-    if (trimmed.length > 150) {
-      return trimmed.slice(0, 150) + "...";
-    }
-    return trimmed;
-  }
-
-  // 如果没有找到有效行,返回前 100 个字符
-  const fallback = withoutHeadings.slice(0, 100).trim();
-  return fallback.length > 0 ? fallback + "..." : m["content.no_preview"]();
 }

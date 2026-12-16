@@ -11,7 +11,7 @@ import matter from "gray-matter";
 import type { CategoryId, PostCategory } from "../constants/content";
 import type { Post } from "../types/post";
 
-import { extractFirstSentence, validateFrontmatter } from "./post-metadata";
+import { validateFrontmatter } from "./post-metadata";
 
 import { RESERVED_CATEGORY_IDS } from "#lib/constants/content.js";
 import { duplicateSlugs, sortPosts, validateCategories } from "#lib/utils/content/categories.js";
@@ -94,7 +94,6 @@ export function scanPostsDirectory(
         title,
         date,
         order: metadata.order,
-        firstSentence: metadata.description ?? extractFirstSentence(content),
         url: `${basePath}/${category.id}/${slug}`,
       });
     }
