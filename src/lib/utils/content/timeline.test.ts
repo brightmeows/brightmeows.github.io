@@ -191,7 +191,7 @@ describe("groupByDate", () => {
     ]);
   });
 
-  it("不跨条目归并：不相邻的同日条目各成一组，输入顺序不变（章目录保序）", () => {
+  it("不跨条目归并：不相邻的同日条目各成一组，输入顺序不变", () => {
     const days = groupByDate([
       makeEntry({ href: "/ch0/", date: "2026-11-05" }),
       makeEntry({ href: "/ch1/", date: "2026-11-12" }),
