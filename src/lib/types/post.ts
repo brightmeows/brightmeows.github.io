@@ -26,7 +26,6 @@ export interface Post {
   title: string;
   order?: number | undefined;
   date?: string | undefined;
-  firstSentence: string;
   url: string;
 }
 
