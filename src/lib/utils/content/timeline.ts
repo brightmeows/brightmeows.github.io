@@ -45,6 +45,11 @@ export function toTimelineEntry(post: Post): TimelineEntry {
   };
 }
 
+/** 书 id：章节 slug 的首段（`<book>/<chapter>`），单段 slug 以整段为书 id。 */
+function bookIdOf(post: Post): string {
+  return post.slug.split("/")[0] ?? post.slug;
+}
+
 /**
  * reading 分类按书折叠：书 id 取 slug 首段，日期取书内最新章节，保持首次出现顺序。
  * @param posts - reading 分类的文章
@@ -57,7 +62,7 @@ export function groupReadingBooks(
 ): ReadingBook[] {
   const groups = new Map<string, Post[]>();
   for (const post of posts) {
-    const bookId = post.slug.split("/")[0] ?? post.slug;
+    const bookId = bookIdOf(post);
     const chapters = groups.get(bookId) ?? [];
     chapters.push(post);
     groups.set(bookId, chapters);
@@ -72,8 +77,9 @@ export function groupReadingBooks(
 }
 
 /**
- * 全量时间线条目：reading 按书折叠成一条，其余分类逐篇一条。顺序保持输入顺序，
- * 排序交给 selectTimelineEntries。
+ * 全量时间线条目：reading 按书折叠成一条，其余分类逐篇一条。条目保持输入顺序，
+ * 书条目落在该书第一个章节的位置，同日先后因此对书与文章一视同仁；排序交给
+ * selectTimelineEntries。
  * @param posts - 全部文章
  * @param options - 书名表与章数文案
  * @returns 未排序的时间线条目
@@ -83,16 +89,32 @@ export function toTimelineEntries(
   options: TimelineEntryOptions
 ): TimelineEntry[] {
   const reading = posts.filter((post) => post.category === "reading");
-  const others = posts.filter((post) => post.category !== "reading").map(toTimelineEntry);
-  const books = groupReadingBooks(reading, options.bookTitles).map((book): TimelineEntry => ({
-    date: book.date,
-    title: book.title,
-    href: `/reading/${book.bookId}/`,
-    category: "reading",
-    note: options.describeBook(book.chapterCount),
-  }));
+  const bookEntries = new Map<string, TimelineEntry>();
+  for (const book of groupReadingBooks(reading, options.bookTitles)) {
+    bookEntries.set(book.bookId, {
+      date: book.date,
+      title: book.title,
+      href: `/reading/${book.bookId}/`,
+      category: "reading",
+      note: options.describeBook(book.chapterCount),
+    });
+  }
 
-  return [...others, ...books];
+  const entries: TimelineEntry[] = [];
+  for (const post of posts) {
+    if (post.category !== "reading") {
+      entries.push(toTimelineEntry(post));
+      continue;
+    }
+    const bookId = bookIdOf(post);
+    const book = bookEntries.get(bookId);
+    if (book !== undefined) {
+      entries.push(book);
+      bookEntries.delete(bookId);
+    }
+  }
+
+  return entries;
 }
 
 /**

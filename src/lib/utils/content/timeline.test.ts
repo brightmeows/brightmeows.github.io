@@ -73,6 +73,33 @@ describe("toTimelineEntries", () => {
     expect(entries.map((entry) => entry.href)).toEqual(["/notes/b/", "/blog/a/"]);
     expect(entries[1]?.date).toBe(EPOCH_DATE);
   });
+
+  it("书条目落在该书第一个章节的位置，同日先后对书与文章一视同仁", () => {
+    const bookFirst = toTimelineEntries(
+      [
+        makePost({ category: "reading", slug: "compendium/01", date: "2026-11-05", order: 1 }),
+        makePost({ category: "blog", slug: "a", date: "2026-11-05", order: 2 }),
+        makePost({ category: "reading", slug: "compendium/02", date: "2026-11-05", order: 3 }),
+      ],
+      options
+    );
+    const postFirst = toTimelineEntries(
+      [
+        makePost({ category: "blog", slug: "a", date: "2026-11-05", order: 1 }),
+        makePost({ category: "reading", slug: "compendium/01", date: "2026-11-05", order: 2 }),
+      ],
+      options
+    );
+
+    expect(selectTimelineEntries(bookFirst, "all").map((entry) => entry.href)).toEqual([
+      "/reading/compendium/",
+      "/blog/a/",
+    ]);
+    expect(selectTimelineEntries(postFirst, "all").map((entry) => entry.href)).toEqual([
+      "/blog/a/",
+      "/reading/compendium/",
+    ]);
+  });
 });
 
 describe("groupReadingBooks", () => {
