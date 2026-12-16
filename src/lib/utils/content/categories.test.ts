@@ -46,9 +46,14 @@ describe("validateCategories", () => {
     expect(issues).toContain("分类 id 占用了保留顶层路径：bms");
   });
 
-  it("报告占用内容中心保留页签 id", () => {
-    const issues = validateCategories([makeCategory("all")], [], ["all"]);
-    expect(issues).toContain("分类 id 占用了内容中心的保留页签 id：all");
+  it("报告占用内容中心保留 id 或地址", () => {
+    const issues = validateCategories(
+      [makeCategory("all"), makeCategory("posts")],
+      [],
+      ["all", "posts"]
+    );
+    expect(issues).toContain("分类 id 占用了内容中心的保留 id 或地址：all");
+    expect(issues).toContain("分类 id 占用了内容中心的保留 id 或地址：posts");
   });
 });
 

@@ -48,8 +48,8 @@ export const READING_BOOKS = {
 /** 顶层保留路径：分类 id 不得占用，避免新分类覆盖既有路由。 */
 export const RESERVED_TOP_LEVEL_PATHS = ["bms", "api", "assets", "_app"] as const;
 
-/** 内容中心保留的页签 id：分类不得使用，会与内置“全部”页签撞 id 与地址。 */
-export const RESERVED_CATEGORY_IDS = ["all"] as const;
+/** 内容中心保留的分类 id：内置“全部”页签的 id 与地址，分类不得使用，否则撞 id 或撞路由。 */
+export const RESERVED_CATEGORY_IDS = ["all", "posts"] as const;
 
 /**
  * 按 id 取分类。

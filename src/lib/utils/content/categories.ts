@@ -5,7 +5,7 @@ import type { Post } from "#lib/types/post.js";
  * 校验分类注册表：id 唯一、格式合法、不占保留顶层路径、不占内容中心保留页签 id。
  * @param categories - 分类注册表
  * @param reservedPaths - 分类 id 不得占用的顶层路径
- * @param reservedIds - 分类 id 不得使用的保留页签 id
+ * @param reservedIds - 分类 id 不得使用的内容中心保留 id（页签 id 与地址）
  * @returns 问题列表，空数组表示通过
  */
 export function validateCategories(
@@ -30,7 +30,7 @@ export function validateCategories(
       issues.push(`分类 id 占用了保留顶层路径：${category.id}`);
     }
     if (takenIds.has(category.id)) {
-      issues.push(`分类 id 占用了内容中心的保留页签 id：${category.id}`);
+      issues.push(`分类 id 占用了内容中心的保留 id 或地址：${category.id}`);
     }
   }
 
