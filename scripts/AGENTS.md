@@ -19,9 +19,9 @@
 - **本地门槛与 CI 覆盖关系**：pre-commit hooks 已覆盖 CI lint job 的全部检查（lint、check、三包 typecheck、config、i18n、jsdoc、md、docs、icons、ui、colors），外加 format 与 test，提交时自动全量跑，不要绕过。
   - 但本地与 CI 存在环境差异，hooks 全绿不等于 CI 全绿。已实证一类并已修复（2026-12-15）：pnpm 在 Windows 默认经
     cmd 执行 script，单引号被字面传递——`:(exclude)` 系 pathspec 解析成非法路径 fatal、其余单引号模式静默
-    空匹配，检查脚本收到空清单而假绿（check:md、check:quotes 首当其冲；2026-12-10 曾误归因于 MSYS 路径转换，
-    实证 Git Bash 下 `:(exclude)` 本身正常）。check:quotes 与 check:md 已包装为 bash 脚本（pipefail 兜底，
-    上游死亡即真红），check:ui 与 check:colors 的清单无单引号字面风险但同型命令如需改造照此办理；#417 的
+    空匹配，检查脚本收到空清单而假绿（2026-12-10 曾误归因于 MSYS 路径转换，
+    实证 Git Bash 下 `:(exclude)` 本身正常）。经 `git ls-files` 管道取清单的检查一律走 bash 包装脚本（样板
+    `scripts/check-quotes.sh`，头注写了理由；pipefail 兜底，上游死亡即真红），新增同型检查照此办理，命令写进新的包装脚本；#417 的
     check:i18n 曾本地 hook 放行多行注释而 CI 拦截（根因未定论）。push 后仍要盯 CI 结果，扫描类检查以 CI 为最终闸。
   - 行尾由 `.gitattributes` 统一 LF 检出（oxfmt 的 endOfLine 只认固定值、不支持 auto，默认 lf）：Windows 工作副本
     出现 CRLF 全仓格式假阳性时先重检出再排查，不要改 autocrlf 或配 endOfLine: crlf（会反过来打爆 CI 的 LF 检出）。
