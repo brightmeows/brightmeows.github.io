@@ -192,6 +192,7 @@
   "content.blog.intro": "Longer notes on tech, BMS tinkering and daily life",
   "content.notes.intro": "Short notes, lists and quick jottings",
   "content.post_count": "Posts: {count}",
+  "content.entry_count": "Entries: {count}",
   "content.reading.book_summary": "Books: {books} · Chapters: {chapters}",
   "content.reading.compendium_intro": "Chinese translation of Henry Ndubuaku's open textbook, with a reading guide and study paths",
   "content.reading.intro": "Reading notes and study paths, organized by book and chapter",

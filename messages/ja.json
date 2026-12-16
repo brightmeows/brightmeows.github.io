@@ -192,6 +192,7 @@
   "content.blog.intro": "技術、BMS の試行錯誤、日常を長めに記録",
   "content.notes.intro": "短い記録、リスト、走り書き",
   "content.post_count": "記事 {count} 件",
+  "content.entry_count": "項目 {count} 件",
   "content.reading.book_summary": "書籍 {books} 冊、章 {chapters} 件",
   "content.reading.compendium_intro": "Henry Ndubuaku のオープン教科書の中国語翻訳。読書ガイドと学習パス付き",
   "content.reading.intro": "書籍と章ごとの読書・学習ルート整理",

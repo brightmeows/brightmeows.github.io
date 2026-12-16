@@ -10,7 +10,7 @@
 <PostListPage
   heading={m["content.title"]()}
   intro={m["content.intro"]()}
-  meta={m["content.post_count"]({ count: data.entries.length })}
+  meta={m["content.entry_count"]({ count: data.entries.length })}
   entries={data.entries}
   active="all"
 />
