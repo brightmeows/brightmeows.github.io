@@ -25,7 +25,7 @@ import Table2 from "@lucide/svelte/icons/table-2";
 import User from "@lucide/svelte/icons/user";
 import type { Component } from "svelte";
 
-import { getCategory, POST_CATEGORIES } from "#lib/constants/content.js";
+import { CONTENT_TAB_HREFS, POST_CATEGORIES } from "#lib/constants/content.js";
 import { m } from "#lib/paraglide/messages.js";
 
 export interface NavItem {
@@ -81,18 +81,20 @@ export const bmsPersonalNav: NavDropdown = {
   ],
 };
 
-/** 内容分类下拉：文字跳到博客列表，箭头展开博客与杂记。 */
-const blogCategory = getCategory("blog");
+/** 内容中心下拉：文字跳到“全部”，箭头展开全部与三类页签。 */
 const contentNav: NavDropdown = {
   id: "content",
-  label: blogCategory.label,
+  label: () => m["content.title"](),
   icon: BookOpen,
-  href: `/${blogCategory.id}`,
-  children: POST_CATEGORIES.map((category) => ({
-    href: `/${category.id}`,
-    icon: { blog: Newspaper, notes: NotebookPen, reading: Library }[category.id],
-    label: category.label,
-  })),
+  href: CONTENT_TAB_HREFS.all,
+  children: [
+    { href: CONTENT_TAB_HREFS.all, icon: BookOpen, label: () => m["content.all"]() },
+    ...POST_CATEGORIES.map((category) => ({
+      href: CONTENT_TAB_HREFS[category.id],
+      icon: { blog: Newspaper, notes: NotebookPen, reading: Library }[category.id],
+      label: category.label,
+    })),
+  ],
 };
 
 /** 长栏左侧的顶层导航项。 */

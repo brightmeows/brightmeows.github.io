@@ -2,18 +2,21 @@ import type { PostCategory } from "#lib/constants/content.js";
 import type { Post } from "#lib/types/post.js";
 
 /**
- * 校验分类注册表：id 唯一、格式合法、不占保留顶层路径、首页分类恰好一个。
+ * 校验分类注册表：id 唯一、格式合法、不占保留顶层路径、不占内容中心保留页签 id。
  * @param categories - 分类注册表
  * @param reservedPaths - 分类 id 不得占用的顶层路径
+ * @param reservedIds - 分类 id 不得使用的内容中心保留 id（页签 id 与地址）
  * @returns 问题列表，空数组表示通过
  */
 export function validateCategories(
   categories: readonly PostCategory[],
-  reservedPaths: readonly string[]
+  reservedPaths: readonly string[],
+  reservedIds: readonly string[]
 ): string[] {
   const issues: string[] = [];
   const seen = new Set<string>();
   const reserved = new Set(reservedPaths);
+  const takenIds = new Set(reservedIds);
 
   for (const category of categories) {
     if (!/^[a-z][a-z0-9-]*$/.test(category.id)) {
@@ -26,11 +29,9 @@ export function validateCategories(
     if (reserved.has(category.id)) {
       issues.push(`分类 id 占用了保留顶层路径：${category.id}`);
     }
-  }
-
-  const homeCount = categories.filter((category) => category.featuredOnHome).length;
-  if (homeCount !== 1) {
-    issues.push(`featuredOnHome 必须恰好一个，实际为 ${homeCount}`);
+    if (takenIds.has(category.id)) {
+      issues.push(`分类 id 占用了内容中心的保留 id 或地址：${category.id}`);
+    }
   }
 
   return issues;
@@ -99,23 +100,4 @@ function compareDates(a: string | undefined, b: string | undefined): number {
     return -1;
   }
   return new Date(b).getTime() - new Date(a).getTime();
-}
-
-/**
- * 首页取数：只取 featuredOnHome 分类，排序后截断。
- * @param posts - 内容文章列表
- * @param categories - 分类注册表
- * @param limit - 最多返回条数
- * @returns 首页文章
- */
-export function selectHomePosts(
-  posts: readonly Post[],
-  categories: readonly PostCategory[],
-  limit = 5
-): Post[] {
-  const featured = new Set(
-    categories.filter((category) => category.featuredOnHome).map((category) => category.id)
-  );
-
-  return sortPosts(posts.filter((post) => featured.has(post.category))).slice(0, limit);
 }

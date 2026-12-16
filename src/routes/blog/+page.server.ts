@@ -1,15 +1,17 @@
 import type { PageServerLoad } from "./$types";
 
-import { getPostsByCategory } from "#lib/loaders/index.js";
+import { getTimelineEntries } from "#lib/loaders/index.js";
 import { m } from "#lib/paraglide/messages.js";
+import { selectTimelineEntries } from "#lib/utils/content/timeline.js";
 import { formatTitle } from "#lib/utils/title.js";
 
-/** 博客列表页 SSG 数据：博客分类文章与页面标题。 */
+/** 博客页签 SSG 数据：全量时间线条目、本页签条数与页面标题。 */
 export const load: PageServerLoad = () => {
-  const posts = getPostsByCategory("blog");
+  const entries = getTimelineEntries();
 
   return {
-    posts,
+    entries,
+    count: selectTimelineEntries(entries, "blog").length,
     title: formatTitle(m["content.category.blog"]()),
   };
 };
