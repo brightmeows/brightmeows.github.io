@@ -26,6 +26,6 @@
   {#if data.entries.length === 0}
     <div class="text-center text-white-70">{m["content.no_posts"]()}</div>
   {:else}
-    <PostTimeline entries={data.entries} />
+    <PostTimeline entries={data.entries} showCategory={false} />
   {/if}
 {/snippet}

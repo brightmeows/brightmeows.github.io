@@ -6,12 +6,15 @@
   /**
    * 时间线的一行：整行是标题链接，右侧恒显分类徽章。标题用 accent 色与粗体
    * 承接原文章卡片的配色；左侧 20px 留给时间线的圆点与竖线，悬停底色从行内容起。
+   * 徽章默认显示；整页同类的章目录页关掉，同一个词重复一屏没有区分作用。
    */
   interface Props {
     entry: TimelineEntry;
+    /** 是否显示分类徽章 */
+    showCategory?: boolean | undefined;
   }
 
-  let { entry }: Props = $props();
+  let { entry, showCategory = true }: Props = $props();
 </script>
 
 <a
@@ -22,5 +25,7 @@
   {#if entry.note}
     <span class="text-[0.85rem] font-normal text-white-60">{entry.note}</span>
   {/if}
-  <span class="{badgeCountSm} text-white-70">{getCategory(entry.category).label()}</span>
+  {#if showCategory}
+    <span class="{badgeCountSm} text-white-70">{getCategory(entry.category).label()}</span>
+  {/if}
 </a>

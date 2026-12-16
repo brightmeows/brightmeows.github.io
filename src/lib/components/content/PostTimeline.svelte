@@ -14,9 +14,11 @@
   interface Props {
     /** 已按呈现顺序排好的条目 */
     entries: TimelineEntry[];
+    /** 是否显示分类徽章，默认显示 */
+    showCategory?: boolean | undefined;
   }
 
-  let { entries }: Props = $props();
+  let { entries, showCategory = true }: Props = $props();
 
   const days = $derived(groupByDate(entries));
   const lastHref = $derived(entries.at(-1)?.href);
@@ -56,7 +58,7 @@
               class="absolute top-4 left-[1.5px] size-2 rounded-full bg-accent"
               aria-hidden="true"
             ></span>
-            <TimelineRow {entry} />
+            <TimelineRow {entry} {showCategory} />
           </li>
         {/each}
       </ol>
