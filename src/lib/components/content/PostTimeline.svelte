@@ -9,6 +9,7 @@
    * 始终展开，不做折叠。左列 20px 留给点线，行内容从 20px 起。
    * 线取 white-20，与 chip 描边同档，线和控件的视觉权重一致。
    * 组以索引为键：连续段分组下同一日期可以出现多次（章目录的章节日期不单调时）。
+   * 两层 ol 都显式带 role="list"：list-none 下 Safari 不把它们暴露为列表。
    */
   interface Props {
     /** 已按呈现顺序排好的条目 */
@@ -21,7 +22,7 @@
   const lastHref = $derived(entries.at(-1)?.href);
 </script>
 
-<ol class="m-0 list-none p-0">
+<ol role="list" class="m-0 list-none p-0">
   {#each days as day, dayIndex (dayIndex)}
     {@const firstDay = dayIndex === 0}
     <li class="p-0">
@@ -36,7 +37,7 @@
         {/if}
         {day.date}
       </time>
-      <ol class="m-0 list-none p-0">
+      <ol role="list" class="m-0 list-none p-0">
         {#each day.entries as entry, index (entry.href)}
           {@const isFirst = firstDay && index === 0}
           {@const isLast = entry.href === lastHref}
