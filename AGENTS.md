@@ -270,6 +270,8 @@ CI 的 lint/test/format 不依赖 build 产物（把构建产物目录移走后�
   - 用户授权是流程约定，GitHub 侧没有机械闸：单人仓库里作者不能批准自己的 PR，`required_approving_review_count` 保持 0。代理开 PR 后、执行 `gh pr merge` 前，把 PR 链接、变更摘要与检查结果交给用户，等明确授权再合并。
   - 代理开 PR 的描述必须自带行为变更清单：逐条列出行为变更点（哪些分支的响应与此前不同、语义变更与理由），纯重构也要写明“无行为变更”，review 以这份清单为核对单。动机：全库减量批次的 #418/#419 两处真回归都是变更点未在描述明示、review 靠肉眼比对代码才发现。
   - dependabot 的 patch/minor 与安全更新由 `dependabot-auto-merge.yml` 自动合并，major 更新留用户手动审阅合并。
+- **叠着的 PR 用 `gh stack link` 连成栈**：按自底向上的顺序传分支名或 PR 号，它不依赖本地跟踪状态，各分支照旧在各自的 worktree 里开发。栈里的每个 PR 都按栈底评估 ruleset，`pull_request` 触发的 CI 也对每个 PR 跑，`.github/workflows/ci.yml` 与 ruleset 都不必为叠 PR 改动。
+  - 手工把 base 改到另一个 PR 的分支上，GitHub 不认作栈成员：PR 的 `stack` 字段为空，CI 不跑，ruleset 也不约束，合并框的 CLEAN 是假象（#436 实测）。合并上层 PR 前先查它属于栈，补救用 `gh stack link`，或者等下层合并后关闭再重开，靠 `reopened` 事件触发 CI。
 - **分支合并即清理**：分支经 PR 合并后立即清理现场，不留挂起引用。
   - `git worktree remove .worktrees/<分支名>` 拆工作树，`git branch -d <分支>` 删本地分支，`git fetch --prune` 收掉失效的 remote-tracking ref。
   - 远端分支由 delete_branch_on_merge 随合并自动删除；PR 关闭未合并时手动 `git push origin --delete <分支>`。
