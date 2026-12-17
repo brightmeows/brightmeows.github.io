@@ -215,6 +215,8 @@ katex 选择器兼容性见 `src/lib/components/content/MarkdownContent.svelte` 
 - **`content/posts/` 存放内容源文件**：位于项目根目录而非 `src/` 内，因为 `#posts` 别名路径用作模块 URL（Vite 处理 `import()` 时生成）。
   - 若放在仓库根的 posts 目录，则模块 URL 会与路由前缀冲突；放在 content/posts 下不冲突。
   - Kit 3 起 `config.alias` 已弃用：内容别名已迁 package.json subpath imports（`#posts/*` → `./content/posts/*`），迁移后模块 URL 形态不变（仍为 content/posts 下相对形态，已验证无路由前缀冲突）。
+- **正文从导语或二级标题写起，标题只放 frontmatter 的 `title`**：hero 已把 `title` 渲染成页面唯一的 h1，正文再写一遍会让页首出现两个相同的大标题。
+  - `pnpm check:md` 挡不住这个：MD041 见到 frontmatter 里有 `title` 就不再要求正文首行标题。唯一的例外是 `content/posts/notes/markdown-elements-test.md`，它的首行 h1 是正文 h1 渲染样例的测试内容。
 - **内容中心是一套时间线**：`/posts/` 是“全部”页签，`/blog/`、`/notes/`、`/reading/` 原地就是各自分类页签的地址（旧链不失效，地址在 `CONTENT_TAB_HREFS`）。
   - 四个列表页共用 `PostListPage` 壳（hero 加 `ContentHub`，页签渲染为链接）；首页区块直接渲染 `ContentHub`，页签是本地按钮。
   - 条目由 `getTimelineEntries` 给出：reading 按书折叠成一条（章目录页 `/reading/<book>/` 仍逐章），一律按日期降序，始终展开不折叠。
