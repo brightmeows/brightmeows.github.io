@@ -4,7 +4,7 @@
 
   import { badgeCountSm, btnChip, btnChipOnAccent } from "#lib/constants/ui-classes.js";
 
-  /** 编辑态卡片显隐条的一项。 */
+  /** 分区显隐条的一项（查看态与编辑态共用）。 */
   export interface TableCardBarItem {
     id: string;
     label: string;
@@ -21,7 +21,7 @@
 
   let { items, ariaLabel, onToggle }: Props = $props();
 
-  // 编辑态工作卡显隐：整块按钮切换，不再拆成复选框加跳转两个动作。
+  // 查看态与编辑态的分区显隐：整块按钮切换，不再拆成复选框加跳转两个动作。
   // 横向滚动而不是换行，保持单行高度，避免长表滚动时挤压内容。
 </script>
 

@@ -1,6 +1,7 @@
 /**
- * 难度表编辑页三卡的可见性决策：`?show=` 解析与序列化、动态默认与
- * 至少保留一张的约束。URL、sessionStorage 与滚动等副作用留在页面层。
+ * 难度表页面三张分区的显隐决策：查看态与编辑态共用同一套可见集合，
+ * `?show=` 解析与序列化、动态默认与至少保留一张的约束。URL、sessionStorage
+ * 与滚动等副作用留在页面层。
  */
 export const TABLE_CARD_IDS = ["header", "charts", "course"] as const;
 
@@ -40,7 +41,7 @@ export function defaultCardShow(defaults: TableCardDefaults): TableCardId[] {
   return ["charts"];
 }
 
-/** 查看态默认只展开谱面；Header 与段位折叠。 */
+/** 查看态默认只显示谱面；头部与段位隐藏。 */
 export function defaultViewSections(): TableCardId[] {
   return ["charts"];
 }
@@ -57,19 +58,7 @@ export function setCardShow(
   return next.size === 0 ? [...current] : orderCards(next);
 }
 
-/** 查看态设置一张 section 的展开状态；允许全部折叠。 */
-export function setSectionOpen(
-  current: readonly TableCardId[],
-  id: TableCardId,
-  open: boolean
-): TableCardId[] {
-  const next = new Set(current);
-  if (open) next.add(id);
-  else next.delete(id);
-  return orderCards(next);
-}
-
-/** 卡片组合为空时回退到给定默认；用于查看态全部折叠后切入编辑态。 */
+/** 卡片组合为空时回退到给定默认；切换编辑态时的空组合防线。 */
 export function ensureVisibleCards(
   current: readonly TableCardId[],
   fallback: readonly TableCardId[]

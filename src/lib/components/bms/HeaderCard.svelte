@@ -1,23 +1,18 @@
 <script lang="ts">
-  import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import type { Snippet } from "svelte";
 
   import TableOverviewPanel from "#lib/components/bms/TableOverviewPanel.svelte";
   import type { EditorNotice } from "#lib/controllers/editor.js";
   import type { TableModel } from "#lib/data/table-page-model.svelte.js";
-  import { m } from "#lib/paraglide/messages.js";
 
   /**
-   * 头部卡：概览面板的查看/编辑双包装。编辑态是锚点 div（页面按 ?show= 过滤
-   * 挂载），查看态是 details 折叠；面板接线收在卡内，模型走窄面（bind 经模型
+   * 头部卡：概览面板的锚点包装。分区显隐由页面按钮行与挂载过滤管理，查看态
+   * 与编辑态共用同一包装；面板接线收在卡内，模型走窄面（bind 经模型
    * getter/setter 落账）。等级参考状态属主仍是页面组件（目录生成消费），经
    * bind 透传，见 src/AGENTS.md 的数据与边界节。
    */
   interface Props {
     editing: boolean;
-    /** 查看态折叠开合；编辑态恒渲染，挂载过滤在页面。 */
-    open: boolean;
-    onToggle: (open: boolean) => void;
     model: HeaderCardModel;
     /** 头部 JSON 地址；有值时概览内挂等级参考折叠区。 */
     headerUrl?: string | undefined;
@@ -29,8 +24,6 @@
 
   let {
     editing,
-    open,
-    onToggle,
     model,
     headerUrl = undefined,
     management = undefined,
@@ -52,10 +45,6 @@
     | "notice"
     | "markDirty"
   >;
-
-  function handleToggle(event: Event): void {
-    if (event.currentTarget instanceof HTMLDetailsElement) onToggle(event.currentTarget.open);
-  }
 </script>
 
 {#snippet content()}
@@ -77,23 +66,6 @@
   />
 {/snippet}
 
-{#if editing}
-  <div id="overview" class="scroll-mt-20">
-    {@render content()}
-  </div>
-{:else}
-  <details id="overview" class="scroll-mt-20" {open} ontoggle={handleToggle}>
-    <summary
-      class="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-glass-sm py-2 text-[1.05rem] font-semibold text-white [&::-webkit-details-marker]:hidden"
-    >
-      <ChevronDown
-        class="size-4 shrink-0 text-white-50 transition-transform {open ? 'rotate-180' : ''}"
-        aria-hidden="true"
-      />
-      {m["editor.frame.header"]()}
-    </summary>
-    <div class="pt-4">
-      {@render content()}
-    </div>
-  </details>
-{/if}
+<div id="overview" class="scroll-mt-20">
+  {@render content()}
+</div>

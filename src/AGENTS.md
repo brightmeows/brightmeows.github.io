@@ -104,7 +104,7 @@
   - 视觉：hero 纯星空无底色；辅助区不裁切；不使用玻璃卡、背景光或纵向列表。
   - 层叠：`PageShell` 的 `main` 用 `position: relative; isolation: isolate` 自建层叠上下文，一次覆盖所有页面裸内容。星空画布是 fixed `z-0` 的定位元素，静态 hero 与未隔离的切换器行会被画布盖住（实测两次：标题消失、控件碎片）。
   - 无障碍：标题只渲染一次；详情页与文章标题传 `clamp={false}`，索引页保留两行截断；首页目录按钮是 ClickPopover 触发钮（自带 aria-expanded），外部图标行走 `nav` 加 aria-label。
-  - 表格 sticky 表头默认 `top-0`，编辑态卡片行 sticky 时经 `--entries-sticky-top` 让到卡片行下方；锚点呼吸留白继续由 `scroll-mt-*` 承担。
+  - 表格 sticky 表头默认 `top-0`，两态显隐条 sticky 时经 `--entries-sticky-top` 让到显隐条下方；锚点呼吸留白继续由 `scroll-mt-*` 承担。
   - 接入：首页由 `src/lib/components/pages/HomeHero.svelte` 承担，目录进 `extra`：两颗大下拉按钮（BMS 服务渐变主按钮档、个人表幽灵档，顶栏同款混合：文字段直达组落点、箭头段开菜单）加外部链接图标行（统一外链图标加行标题），内容组不做 hero 入口（顶栏与下方“查看全部”承接内容发现）；这是唯一使用 `extra` 目录的页面，不扩散到子页。
   - 目录菜单数据收编 `nav.ts` 的顶栏下拉组（单一来源），菜单与顶栏完全同构；功能图标同样在 `nav.ts` 单源（`NavItem.icon`/`NavDropdown.icon`，同一功能全站同图标、各功能互异），顶栏文字项、两处下拉菜单与 hero 按钮共用。
   - 弹层预渲染进 DOM（ClickPopover 的 prerender 形态），SSG 子链接保持可爬；悬停意图经容器转发覆盖整颗按钮（ClickPopover 句柄 pointerEnter/pointerLeave），点击钉住与两实例互斥沿用原协议。
@@ -163,7 +163,7 @@ R2 地址单一来源与镜像、共享两对 URL 构造函数都在 `src/lib/co
 - `[id]/`（查看与编辑合并的页面，默认查看态复用 `BmsTablePage`，`?edit=1` 就地切换编辑；`[id]/+layout.ts` 把整个子树设为 `prerender = false`）。
 - 列表页在 `/bms/table/shared`（客户端拉 `/bms/table/shared/tables.json`）；`/bms/table` 是表总览索引页：共享与镜像入口卡在上、自托管表列表内联在下，刻意无运行时取数。
 - 查看对所有人开放，编辑意图经写资格前置（作者或新表），非作者的本地改造入口是创建副本；本地草稿、导出与另存共享不变，保存、改名与删除仅作者（admin 可删）。
-  非作者无主按钮，创建副本入口在 dock 菜单的表操作段，进入带 `?copy=1` 的副本编辑态，保存时跳新建页确认 id；
+  非作者的查看页以 hero 主按钮“创建副本”进入带 `?copy=1` 的副本编辑态（dock 展开面板同显主按钮），保存时跳新建页确认 id；
   admin 对他人共享表在查看态菜单多“管理此表”删除入口，不进编辑器。未知自定义字段经 `applyEntryFields` 原样保留，段位（course）与导入面板由编辑态内容承担。
 - 写操作不消耗每日配额（防线是持有上限 + 全操作审计 + admin 删除）。
 - 查看态的 `actions` snippet 是 `BmsTablePage` 标题操作行的扩展点（作者与提示文本；表整体下载统一走 dock 表操作段，登录入口在顶栏）；`management` snippet 在编辑态头部卡承载改 id 与删除，副本模式隐藏；admin 对他人共享表的删除入口在查看态菜单的“管理此表”。
@@ -179,11 +179,11 @@ R2 地址单一来源与镜像、共享两对 URL 构造函数都在 `src/lib/co
 
 - 查看态默认、地址即导入地址（meta 注入不变）；点主按钮以 `?edit=1` 浅层路由就地切换（压入历史、返回键回查看态、深链与刷新保持编辑态）
   并经写资格前置（self 是 admin、shared 是作者或新表、mirror 不可编辑），无资格的深链与 Ctrl+E 归查看态、地址参数惰性保留。
-  主按钮按权限取舍：共享表作者“编辑此表”，自托管表 admin“本地编辑”；镜像表、他人共享表与自托管表非 admin 无主按钮，创建副本作为小按钮收在 dock 菜单的表操作段。
+  查看态恒有模式主按钮：共享表作者“编辑此表”，自托管表 admin“本地编辑”，镜像表、他人共享表与自托管表非 admin“创建副本”；dock 展开面板同显。
   副本意图另带 `?copy=1`，保存时跳新建页确认 id（复用草稿认领）。
-- 页面协议（两段式加载、三卡结构、hero 动作契约、notice、保存闸门、shared 整包保存与草稿认领另存、放弃修改）见 `src/lib/components/pages/BmsTablePage.svelte` 头注；
+- 页面协议（两段式加载、三卡分区、hero 动作契约、notice、保存闸门、shared 整包保存与草稿认领另存、放弃修改）见 `src/lib/components/pages/BmsTablePage.svelte` 头注；
   dock 收展与面板段见 `src/lib/components/bms/TableDock.svelte` 头注；条目表、等级分组与编辑态暂存浮条见 `EntriesPanel` 头注；
-  三卡组件（HeaderCard/EntriesCard/CourseCard）承载查看折叠与编辑锚点两种包装加面板接线；等级参考状态、
+  三张分区卡（HeaderCard/EntriesCard/CourseCard）承载锚点包装加面板接线，查看态与编辑态共用 `TableCardBar` 显隐条（按可见集合挂载，顺序固定为头部、谱面、段位；查看态默认只显示谱面且切换不持久化，编辑态用 `?show=` 与 sessionStorage 记住组合，两态至少保留一张）；等级参考状态、
   `?show=` 组合、拖拽路由与暂存浮条仍属页面（跨卡消费或 DOM 层叠冻结），经 bind 与 prop 下行；
   草稿闭环见 `src/lib/data/api/table-drafts.ts` 头注；拖拽管线见 `src/lib/utils/infra/bms-drop.ts` 头注；
   编辑态整页文件拖拽按落点路由，段位行写入该段位，其余位置追加谱面条目。
