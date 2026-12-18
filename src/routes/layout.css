@@ -448,8 +448,8 @@
     background-color: color-mix(in srgb, var(--color-accent) 20%, var(--color-background));
   }
 
-  /* 分区显隐条 sticky 在顶栏下方，总高 8rem；大表表头让到显隐条下面。 */
-  .table-cardbar-sticky {
+  /* 编辑态卡片行 sticky 在顶栏下方，总高 8rem；大表表头让到卡片行下面。 */
+  .editor-cardbar-sticky {
     --entries-sticky-top: 8rem;
   }
 

@@ -104,7 +104,7 @@
   - 视觉：hero 纯星空无底色；辅助区不裁切；不使用玻璃卡、背景光或纵向列表。
   - 层叠：`PageShell` 的 `main` 用 `position: relative; isolation: isolate` 自建层叠上下文，一次覆盖所有页面裸内容。星空画布是 fixed `z-0` 的定位元素，静态 hero 与未隔离的切换器行会被画布盖住（实测两次：标题消失、控件碎片）。
   - 无障碍：标题只渲染一次；详情页与文章标题传 `clamp={false}`，索引页保留两行截断；首页目录按钮是 ClickPopover 触发钮（自带 aria-expanded），外部图标行走 `nav` 加 aria-label。
-  - 表格 sticky 表头默认 `top-0`，两态显隐条 sticky 时经 `--entries-sticky-top` 让到显隐条下方；锚点呼吸留白继续由 `scroll-mt-*` 承担。
+  - 表格 sticky 表头默认 `top-0`，编辑态卡片行 sticky 时经 `--entries-sticky-top` 让到卡片行下方；锚点呼吸留白继续由 `scroll-mt-*` 承担。
   - 接入：首页由 `src/lib/components/pages/HomeHero.svelte` 承担，目录进 `extra`：两颗大下拉按钮（BMS 服务渐变主按钮档、个人表幽灵档，顶栏同款混合：文字段直达组落点、箭头段开菜单）加外部链接图标行（统一外链图标加行标题），内容组不做 hero 入口（顶栏与下方“查看全部”承接内容发现）；这是唯一使用 `extra` 目录的页面，不扩散到子页。
   - 目录菜单数据收编 `nav.ts` 的顶栏下拉组（单一来源），菜单与顶栏完全同构；功能图标同样在 `nav.ts` 单源（`NavItem.icon`/`NavDropdown.icon`，同一功能全站同图标、各功能互异），顶栏文字项、两处下拉菜单与 hero 按钮共用。
   - 弹层预渲染进 DOM（ClickPopover 的 prerender 形态），SSG 子链接保持可爬；悬停意图经容器转发覆盖整颗按钮（ClickPopover 句柄 pointerEnter/pointerLeave），点击钉住与两实例互斥沿用原协议。

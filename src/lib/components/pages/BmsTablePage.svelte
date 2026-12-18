@@ -15,8 +15,9 @@
    * 三张分区卡：头部（含等级参考折叠区）、谱面、段位。查看态与编辑态共用
    * TableCardBar 显隐条，按可见集合挂载卡片（顺序固定为头部、谱面、段位），
    * 查看态默认只显示谱面、切换不写 URL 与 sessionStorage；编辑态用 ?show= 逗号
-   * 列表记录组合并用 sessionStorage 记住上次组合；两态都至少保留一张。显隐条
-   * sticky 在顶栏下方，大表表头经 --entries-sticky-top 让到条下。标题区 hero
+   * 列表记录组合并用 sessionStorage 记住上次组合；两态都至少保留一张。查看态
+   * 显隐条是随文档流的裸按钮行，编辑态显隐条包 GlassPanel 并 sticky 在顶栏
+   * 下方，大表表头经 --entries-sticky-top 让到条下。标题区 hero
    * 承载标题、符号 meta 与一行常用动作（模式主按钮加复制导入链接、查看 header.json、
    * 查看 data.json：查看态主按钮为编辑、本地编辑或创建副本，编辑态切回预览；
    * ghost 走 btnGhostMd，复制按钮以原生 title 携带完整导入地址，导入地址不明文
@@ -810,7 +811,9 @@
 
 <!-- mainClass 覆盖默认 pb-8：底部为操作 dock 的右下角面板留出空间 -->
 <PageShell
-  mainClass="m-0 mx-auto box-border w-full max-w-350 px-8 pt-24 pb-40 table-cardbar-sticky"
+  mainClass="m-0 mx-auto box-border w-full max-w-350 px-8 pt-24 pb-40 {isEdit
+    ? 'editor-cardbar-sticky'
+    : ''}"
   {tocItems}
   hero={heroPane}
   sectionSwitcher={switcherPane}
@@ -1078,7 +1081,7 @@
       {m["editor.frame.shared_local_hint"]()}
     </p>
   {/if}
-  {#if headerReady}
+  {#if headerReady && isEdit}
     <div class="sticky top-[3.75rem] z-30 mx-auto mb-4 w-full max-w-350">
       <GlassPanel
         padding="sm"
@@ -1091,6 +1094,14 @@
           onToggle={toggleCard}
         />
       </GlassPanel>
+    </div>
+  {:else if headerReady}
+    <div class="mx-auto mb-4 w-full max-w-[1000px]">
+      <TableCardBar
+        items={cardBarItems}
+        ariaLabel={m["table.page.sections"]()}
+        onToggle={toggleCard}
+      />
     </div>
   {/if}
   {#if copyMode || (isEdit && !dataReady)}
