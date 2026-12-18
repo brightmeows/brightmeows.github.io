@@ -10,7 +10,7 @@ import {
 } from "@brightmeows/bms/editor";
 import type { ChartData } from "@brightmeows/bms/format";
 import { editorHeaderState } from "@brightmeows/bms/header";
-import { computeTableStats, groupChartsByLevel, resolveCourses } from "@brightmeows/bms/transform";
+import { resolveCourses } from "@brightmeows/bms/transform";
 import { serializeSharedJson, withLocalDataUrl } from "@brightmeows/mirror/shared";
 
 import {
@@ -206,8 +206,6 @@ export function createTableModel(input: TableModelInput) {
 
   // ---- 派生：查看态展示 ----
   const headerRecord = $derived(buildHeader());
-  const groups = $derived(groupChartsByLevel(entries));
-  const tableStats = $derived(computeTableStats(groups));
   const courseGroups = $derived(resolveCourses(headerRecord.course, entries));
   const canSave = $derived.by(
     () =>
@@ -574,9 +572,6 @@ export function createTableModel(input: TableModelInput) {
     // 派生展示
     get headerRecord() {
       return headerRecord;
-    },
-    get tableStats() {
-      return tableStats;
     },
     get courseGroups() {
       return courseGroups;

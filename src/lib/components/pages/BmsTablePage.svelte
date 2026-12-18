@@ -7,25 +7,26 @@
 
 <script lang="ts">
   /**
-   * 难度表页面协议：三类表共用一个路由面（地址即导入地址），主按钮按权限取舍
-   * （作者编辑、admin 本地编辑；镜像、他人共享与自托管非 admin 无主按钮，
-   * 创建副本作为小按钮收在 dock 菜单的表操作段），?edit=1 浅层路由就地切换编辑态。
+   * 难度表页面协议：三类表共用一个路由面（地址即导入地址），查看态恒有模式主按钮
+   * （作者编辑、admin 本地编辑；镜像、他人共享与自托管非 admin 是创建副本），
+   * ?edit=1 浅层路由就地切换编辑态。
    * 页面持有唯一一份内存模型与两段式加载（header 先行、data 随后、草稿探查殿后）；
-   * data 未就绪时只读（主按钮禁用、副本入口不出现），data 失败可从菜单恢复本地草稿。
-   * 三张工作卡：头部（含等级参考折叠区）、谱面、段位；查看态原生 details 折叠且
-   * 默认只展开谱面，且段位折叠区置于谱面条目之前：大表的条目区极长，段位入口
-   * 不能被压到页底不可达。编辑态 TableCardBar 管理可见卡（?show= 逗号列表记录组合，
-   * 编辑态用 sessionStorage 记住上次组合）。标题区 hero 承载标题、符号 meta 与
-   * 一行常用动作（模式主按钮加复制导入链接、查看 header.json、查看 data.json：
-   * 查看态主按钮进编辑或本地编辑，编辑态主按钮切回预览；ghost 走 btnGhostMd，
-   * 复制按钮以原生 title 携带完整导入地址，导入地址不明文展示）。hero 之后
-   * 可渲染一行收录声明（disclaimer prop，路由层拼 i18n 文案传入，镜像表用，
-   * 空则不渲染；组件不认领镜像专属文案）。编辑态整页
-   * 文件拖拽按落点路由：段位行写入该段位，其余位置追加谱面条目。notice：成功类
-   * 短时自动清除（带动作的跳过清除），warn/error 常驻到被替换。编辑态条目勾选
-   * 即暂存，底部居中浮条承载落位动作（指派等级、加入段位、删除；见暂存浮条段），
-   * 浮条渲染在玻璃卡外：卡片的 backdrop-filter 会劫持 fixed 后代的包含块。
-   * 保存闸门：save/
+   * data 未就绪时只读（主按钮禁用），data 失败可从菜单恢复本地草稿。
+   * 三张分区卡：头部（含等级参考折叠区）、谱面、段位。查看态与编辑态共用
+   * TableCardBar 显隐条，按可见集合挂载卡片（顺序固定为头部、谱面、段位），
+   * 查看态默认只显示谱面、切换不写 URL 与 sessionStorage；编辑态用 ?show= 逗号
+   * 列表记录组合并用 sessionStorage 记住上次组合；两态都至少保留一张。查看态
+   * 显隐条是随文档流的裸按钮行，编辑态显隐条包 GlassPanel 并 sticky 在顶栏
+   * 下方，大表表头经 --entries-sticky-top 让到条下。标题区 hero
+   * 承载标题、符号 meta 与一行常用动作（模式主按钮加复制导入链接、查看 header.json、
+   * 查看 data.json：查看态主按钮为编辑、本地编辑或创建副本，编辑态切回预览；
+   * ghost 走 btnGhostMd，复制按钮以原生 title 携带完整导入地址，导入地址不明文
+   * 展示）。hero 之后可渲染一行收录声明（disclaimer prop，路由层拼 i18n 文案传入，
+   * 镜像表用，空则不渲染；组件不认领镜像专属文案）。编辑态整页文件拖拽按落点路由：
+   * 段位行写入该段位，其余位置追加谱面条目。notice：成功类短时自动清除（带动作的
+   * 跳过清除），warn/error 常驻到被替换。编辑态条目勾选即暂存，底部居中浮条承载
+   * 落位动作（指派等级、加入段位、删除；见暂存浮条段），浮条渲染在玻璃卡外：
+   * 卡片的 backdrop-filter 会劫持 fixed 后代的包含块。保存闸门：save/
    * saveAsSharedNow/Ctrl+S 都以 data 就绪为前置（加载中 entries 为空，误保存会
    * 清空共享表）。shared 模式接入整包保存（发布前必须全部指派，保存前比对线上
    * updated_at 并发提示）与同源草稿认领另存；放弃未保存修改在两态都可用。
@@ -95,7 +96,6 @@
     parseCardShow,
     serializeCardShow,
     setCardShow,
-    setSectionOpen,
     type TableCardId,
   } from "#lib/controllers/table-cards.js";
   import type { DockMode } from "#lib/controllers/table-dock.js";
@@ -228,8 +228,6 @@
     if (primaryKind === "local") return m["editor.permission.local_edit"]();
     return m["editor.enter.table"]();
   });
-  /** 副本场景（镜像、他人共享、自托管非 admin）不渲染主按钮，入口收进表操作段。 */
-  const showDockPrimary = $derived(primaryKind !== "copy");
   const editHint = $derived.by(() => {
     if (copyMode || primaryKind === "copy") return m["editor.enter.table_hint_copy"]();
     if (createMode) return m["editor.enter.table_hint_create"]();
@@ -303,7 +301,7 @@
     window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
   }
 
-  /** 查看态主按钮与表操作段副本入口的回调：编辑、本地编辑或进入副本编辑。 */
+  /** 查看态主按钮的回调：编辑、本地编辑或进入副本编辑。 */
   function handlePrimary(): void {
     if (!dataReady) return;
     handleDockSetMode("edit", { copy: primaryKind === "copy" });
@@ -678,7 +676,7 @@
     void goto(url, { shallow: true, replace: true });
   }
 
-  /** 查看态只更新展开集合，不写 URL 与 sessionStorage；编辑态持久化显隐。 */
+  /** 查看态只更新可见集合，不写 URL 与 sessionStorage；编辑态持久化显隐。 */
   function applyCards(next: readonly TableCardId[], options?: { persist?: boolean }): void {
     cards = [...next];
     if (options?.persist === false) return;
@@ -714,7 +712,7 @@
       return;
     }
 
-    // 查看态把旧 ?show= 当作初始展开集合，随后从地址栏清掉：折叠状态不持久化。
+    // 查看态把旧 ?show= 当作初始可见集合，随后从地址栏清掉：显示状态不持久化。
     cards = fromUrl ?? defaultViewSections();
     if (fromUrl !== null) {
       const url = new URL(window.location.href);
@@ -725,18 +723,18 @@
 
   function toggleCard(id: string, visible: boolean): void {
     if (!isTableCardId(id)) return;
+    if (!visible && cards.length === 1 && cards[0] === id) {
+      model.notice = { kind: "warn", text: m["editor.cards.keep_one"]() };
+      return;
+    }
     if (isEdit) {
-      if (!visible && cards.length === 1 && cards[0] === id) {
-        model.notice = { kind: "warn", text: m["editor.cards.keep_one"]() };
-        return;
-      }
       applyCards(setCardShow(cards, id, visible));
       return;
     }
-    applyCards(setSectionOpen(cards, id, visible), { persist: false });
+    applyCards(setCardShow(cards, id, visible), { persist: false });
   }
 
-  /** 深链锚点对应的卡；查看态展开，编辑态显示。 */
+  /** 深链锚点对应的卡；两态都按可见集合显示。 */
   function sectionFromHash(hash: string): TableCardId | null {
     if (hash === "#overview") return "header";
     if (hash === "#charts-list") return "charts";
@@ -823,13 +821,11 @@
     ? [headerLoadingPane]
     : model.headerLoadState === "error"
       ? [headerErrorPane]
-      : isEdit
-        ? [
-            ...(cards.includes("header") ? [headerPane] : []),
-            ...(cards.includes("charts") ? [entriesPane] : []),
-            ...(cards.includes("course") ? [coursePane] : []),
-          ]
-        : [headerPane, coursePane, entriesPane]}
+      : [
+          ...(cards.includes("header") ? [headerPane] : []),
+          ...(cards.includes("charts") ? [entriesPane] : []),
+          ...(cards.includes("course") ? [coursePane] : []),
+        ]}
 />
 
 <!-- 底部操作 dock：header 就绪即可打开；data 未就绪时编辑与保存禁用 -->
@@ -844,12 +840,11 @@
     {adminActions}
     importSection={isEdit ? importSection : undefined}
     onSetMode={handleDockSetMode}
-    showPrimary={showDockPrimary}
     {primaryLabel}
     primaryDisabled={!dataReady}
     primaryTitle={!dataReady ? m["editor.partial.edit_disabled"]() : undefined}
     onPrimary={handlePrimary}
-    {copyMode}
+    primaryIsCopy={primaryKind === "copy"}
   />
 {/if}
 
@@ -967,23 +962,16 @@
     <BookOpen class="size-4 shrink-0" aria-hidden="true" />
     {m["table.page.reference"]()}
   </a>
-  {#if !isEdit && dataReady && saveAsShared === "same-origin"}
-    {#if primaryKind === "copy"}
-      <button class="{btnGhost} w-full" type="button" disabled={model.busy} onclick={handlePrimary}>
-        <Copy class="size-4 shrink-0" aria-hidden="true" />
-        {primaryLabel}
-      </button>
-    {:else if !copyMode}
-      <button
-        class="{btnGhost} w-full"
-        type="button"
-        disabled={model.busy}
-        onclick={() => void model.saveAsSharedNow()}
-      >
-        <Copy class="size-4 shrink-0" aria-hidden="true" />
-        {sharedMode ? m["shared.detail.fork"]() : m["editor.save.as_shared"]()}
-      </button>
-    {/if}
+  {#if !isEdit && !copyMode && dataReady && saveAsShared === "same-origin" && primaryKind !== "copy"}
+    <button
+      class="{btnGhost} w-full"
+      type="button"
+      disabled={model.busy}
+      onclick={() => void model.saveAsSharedNow()}
+    >
+      <Copy class="size-4 shrink-0" aria-hidden="true" />
+      {sharedMode ? m["shared.detail.fork"]() : m["editor.save.as_shared"]()}
+    </button>
   {/if}
 {/snippet}
 
@@ -995,7 +983,7 @@
         {m["editor.dock.preview"]()}
       </button>
     {/if}
-  {:else if showDockPrimary}
+  {:else}
     <button
       class={btnPrimary}
       type="button"
@@ -1003,7 +991,7 @@
       title={!dataReady ? m["editor.partial.edit_disabled"]() : editHint}
       onclick={handlePrimary}
     >
-      {#if copyMode}
+      {#if primaryKind === "copy"}
         <Copy class="size-4 shrink-0" aria-hidden="true" />
       {:else}
         <Pencil class="size-4 shrink-0" aria-hidden="true" />
@@ -1079,20 +1067,6 @@
 {/snippet}
 
 {#snippet switcherPane()}
-  <div
-    class="mx-auto mb-4 flex w-full max-w-[1000px] flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[0.9rem] text-white-60"
-  >
-    {#if model.ready && model.tableStats}
-      <span>
-        {m["table.stats.summary"]({
-          total: model.tableStats.totalCharts,
-          difficulties: model.tableStats.difficulties.length,
-        })}
-      </span>
-    {:else if headerReady}
-      <span>{m["table.stats.data_pending"]()}</span>
-    {/if}
-  </div>
   {#if headerReady && actions}
     <div
       class="mx-auto mb-4 flex w-full max-w-[1000px] flex-wrap items-center justify-center gap-2"
@@ -1107,7 +1081,7 @@
       {m["editor.frame.shared_local_hint"]()}
     </p>
   {/if}
-  {#if isEdit}
+  {#if headerReady && isEdit}
     <div class="sticky top-[3.75rem] z-30 mx-auto mb-4 w-full max-w-350">
       <GlassPanel
         padding="sm"
@@ -1120,6 +1094,14 @@
           onToggle={toggleCard}
         />
       </GlassPanel>
+    </div>
+  {:else if headerReady}
+    <div class="mx-auto mb-4 w-full max-w-[1000px]">
+      <TableCardBar
+        items={cardBarItems}
+        ariaLabel={m["table.page.sections"]()}
+        onToggle={toggleCard}
+      />
     </div>
   {/if}
   {#if copyMode || (isEdit && !dataReady)}
@@ -1187,8 +1169,6 @@
 {#snippet headerPane()}
   <HeaderCard
     editing={isEdit}
-    open={cards.includes("header")}
-    onToggle={(o) => toggleCard("header", o)}
     {model}
     headerUrl={headerUrl ?? undefined}
     management={copyMode ? undefined : management}
@@ -1200,10 +1180,7 @@
 {#snippet entriesPane()}
   <EntriesCard
     editing={isEdit}
-    open={cards.includes("charts")}
-    onToggle={(o) => toggleCard("charts", o)}
     {model}
-    count={sectionCount("charts")}
     onAddDrawerOpenChange={(o) => (addDrawerOpen = o)}
     bind:hiddenLevels
     bind:hideUnassigned
@@ -1211,14 +1188,7 @@
 {/snippet}
 
 {#snippet coursePane()}
-  <CourseCard
-    editing={isEdit}
-    open={cards.includes("course")}
-    onToggle={(o) => toggleCard("course", o)}
-    {model}
-    count={sectionCount("course")}
-    {dropTargetKey}
-  />
+  <CourseCard editing={isEdit} {model} {dropTargetKey} />
 {/snippet}
 
 {#snippet importSection()}

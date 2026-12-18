@@ -7,7 +7,6 @@ import {
   parseCardShow,
   serializeCardShow,
   setCardShow,
-  setSectionOpen,
 } from "./table-cards";
 
 describe("parseCardShow", () => {
@@ -55,18 +54,8 @@ describe("defaultCardShow", () => {
 });
 
 describe("defaultViewSections", () => {
-  it("查看态默认只展开谱面", () => {
+  it("查看态默认只显示谱面", () => {
     expect(defaultViewSections()).toEqual(["charts"]);
-  });
-});
-
-describe("setSectionOpen", () => {
-  it("允许全部折叠", () => {
-    expect(setSectionOpen(["charts"], "charts", false)).toEqual([]);
-  });
-
-  it("展开按固定顺序", () => {
-    expect(setSectionOpen(["charts"], "header", true)).toEqual(["header", "charts"]);
   });
 });
 

@@ -25,12 +25,13 @@
   import type { TableModel } from "#lib/data/table-page-model.svelte.js";
   import { m } from "#lib/paraglide/messages.js";
   /**
-   * 右下角 dock：模式主按钮（编辑此表/本地编辑/预览）已升到页面 hero 动作行，
-   * dock 不再常驻主按钮——查看态收起只剩“菜单”按钮（创建副本收进面板表操作
-   * 段），编辑态收起是只读“编辑中”胶囊、dirty 时的保存按钮与“菜单”按钮；
-   * 展开面板保留主按钮（操作聚合）并收导入全三 tab、导出下载、格式参考、
-   * fork、草稿与 notice 等段。保存常驻菜单外，状态胶囊只读，菜单按钮负责展开；
-   * 面板展开时按下面板外任意处即收起（外点收起），不干扰滚动状态机。
+   * 右下角 dock：模式主按钮（编辑此表/本地编辑/创建副本/预览）在页面 hero
+   * 动作行，dock 收起态不常驻主按钮——查看态收起只剩“菜单”按钮，编辑态收起是
+   * 只读“编辑中”胶囊、dirty 时的保存按钮与“菜单”按钮；展开面板对查看态同样
+   * 显示主按钮（操作聚合）并收表操作（静态标题下直接展示导出下载、格式参考与
+   * fork，不折叠）、导入全三 tab（折叠段）、草稿与 notice 等段。保存常驻菜单外，
+   * 状态胶囊只读，菜单按钮负责展开；面板展开时按下面板外任意处即收起（外点
+   * 收起），不干扰滚动状态机。
    * 右下角另有回到顶部浮动件（BackToTopButton，z 低于本 dock）：本 dock 展开时
    * 面板盖住它是刻意的避让设计；收起态下它抬高在本 dock 上方。
    * 收展由 controllers/table-dock 状态机驱动（编辑态默认展开、查看态默认收起，
@@ -43,17 +44,16 @@
 
   /**
    * 难度表页底部操作 dock：
-   * - 常驻右下角：查看态收起是主按钮（编辑、本地编辑；副本场景不渲染
-   *   主按钮，收起只剩“菜单”）加“菜单”按钮（SlidersHorizontal 图标加
-   *   文字；信号色点挂在按钮上）；编辑态收起是只读“编辑中”胶囊（色点
+   * - 常驻右下角：查看态收起只剩“菜单”按钮（SlidersHorizontal 图标加
+   *   文字；信号色点挂在按钮上），编辑态收起是只读“编辑中”胶囊（色点
    *   加短词：黄=未保存、
    *   橙=警告、红=错误、绿=完成、浅蓝=待恢复草稿，悬停 title 保留完整
    *   notice 文本）、dirty 时的保存按钮与“菜单”按钮。展开态是 340px
    *   玻璃面板（窄屏回退全宽），面板头为模式状态标识，下方纵排承载
    *   预览、保存、另存、放弃、notice、草稿横幅与自动保存时刻；查看态
-   *   主按钮下内联进入编辑说明；表整体操作与导入区以折叠段收进面板
-   *   （表操作查看态默认展开、编辑态默认收起；导入段默认收起，空表
-   *   自动展开一次，手动收起后本会话不再自动），导入段展开时面板加宽
+   *   主按钮下内联进入编辑说明；表操作以静态标题直接展示，导入区收进
+   *   折叠段（默认收起，空表自动展开一次，手动收起后本会话不再自动），
+   *   导入段展开时面板加宽
    *   到 480px；管理员对他人共享表的删除槽在菜单底部；
    * - 保存常驻收起态与面板内，不埋进菜单；状态胶囊只读，菜单按钮负责
    *   展开；
@@ -72,8 +72,6 @@
     mode: DockMode;
     /** 创建态（共享表首次保存前）：无“查看模式”按钮。 */
     createMode: boolean;
-    /** 查看态是否渲染主按钮；副本场景为 false，创建副本收进表操作段。 */
-    showPrimary: boolean;
     /** 是否显示“另存为我的共享表”。 */
     showSaveAsShared: boolean;
     /** “编辑此表”按钮下方的内联说明文案。 */
@@ -86,20 +84,19 @@
     adminActions?: Snippet | undefined;
     /** 模式切换回调：页面实现切换后的滚回页首。 */
     onSetMode: (next: DockMode) => void;
-    /** 查看态主按钮文案、禁用态与回调（编辑、本地编辑；仅 showPrimary 时渲染）。 */
+    /** 查看态主按钮文案、禁用态与回调（编辑、本地编辑或创建副本）。 */
     primaryLabel: string;
     primaryDisabled: boolean;
     primaryTitle?: string | undefined;
     onPrimary: () => void;
-    /** 副本意图：主按钮使用 Copy 图标，面板头仍显示编辑态。 */
-    copyMode: boolean;
+    /** 查看态主按钮是副本意图：使用 Copy 图标。 */
+    primaryIsCopy: boolean;
   }
 
   let {
     model,
     mode,
     createMode,
-    showPrimary,
     showSaveAsShared,
     editHint,
     tableActions = undefined,
@@ -110,7 +107,7 @@
     primaryDisabled,
     primaryTitle = undefined,
     onPrimary,
-    copyMode,
+    primaryIsCopy,
   }: Props = $props();
 
   /** 成功类 notice 的自动清除时延；带动作的成功类通知跳过自动清除，warn 与 error 常驻到被下一次替换。 */
@@ -141,8 +138,7 @@
   // svelte-ignore non_reactive_update —— bind:this 的元素引用无需触发渲染，事件回调实时读取
   let panelRoot: HTMLElement | null = null;
 
-  // ---- 折叠段：表操作与导入 ----
-  let tableActionsOpen = $state(false);
+  // ---- 折叠段：导入 ----
   let importOpen = $state(false);
   /** 用户手动收起导入段后，本会话不再自动展开。 */
   let importDismissed = $state(false);
@@ -151,7 +147,6 @@
   $effect(() => {
     scrollState = createDockScrollState(mode);
     expansion = scrollState.expansion;
-    tableActionsOpen = mode === "view";
     importOpen = false;
     importDismissed = false;
   });
@@ -161,10 +156,6 @@
     if (mode !== "edit" || importDismissed) return;
     if (model.dataLoadState === "loaded" && model.entries.length === 0) importOpen = true;
   });
-
-  function toggleTableActions(): void {
-    tableActionsOpen = !tableActionsOpen;
-  }
 
   function toggleImport(): void {
     importOpen = !importOpen;
@@ -390,23 +381,21 @@
             </button>
           {/if}
         {:else}
-          {#if showPrimary}
-            <button
-              class="{btnPrimary} w-full"
-              type="button"
-              disabled={primaryDisabled}
-              title={primaryTitle}
-              onclick={onPrimary}
-            >
-              {#if copyMode}
-                <Copy class="size-4 shrink-0" aria-hidden="true" />
-              {:else}
-                <Pencil class="size-4 shrink-0" aria-hidden="true" />
-              {/if}
-              {primaryLabel}
-            </button>
-            <p class="text-center text-[0.8rem] text-white-50">{editHint}</p>
-          {/if}
+          <button
+            class="{btnPrimary} w-full"
+            type="button"
+            disabled={primaryDisabled}
+            title={primaryTitle}
+            onclick={onPrimary}
+          >
+            {#if primaryIsCopy}
+              <Copy class="size-4 shrink-0" aria-hidden="true" />
+            {:else}
+              <Pencil class="size-4 shrink-0" aria-hidden="true" />
+            {/if}
+            {primaryLabel}
+          </button>
+          <p class="text-center text-[0.8rem] text-white-50">{editHint}</p>
         {/if}
 
         {#if model.dirty}
@@ -455,16 +444,12 @@
 
       {#if tableActions}
         <div class="mt-3 border-t border-white-15 pt-2">
-          <ToggleButton
-            expanded={tableActionsOpen}
-            label={m["editor.dock.table_actions"]()}
-            onToggle={toggleTableActions}
-          />
-          {#if tableActionsOpen}
-            <div class="mt-2 flex flex-col items-stretch gap-2">
-              {@render tableActions()}
-            </div>
-          {/if}
+          <div class="px-1 pb-2 text-[0.85rem] text-white-50">
+            {m["editor.dock.table_actions"]()}
+          </div>
+          <div class="flex flex-col items-stretch gap-2">
+            {@render tableActions()}
+          </div>
         </div>
       {/if}
 
