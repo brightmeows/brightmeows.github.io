@@ -50,9 +50,9 @@ describe("占位符", () => {
 });
 
 describe("引用与死 key", () => {
-  it('收集 m["key"] 与 mapped as 形式', () => {
-    const text = 'm["a.b"](); m[mapped as "nav.bms"](); m[normal]()';
-    expect(collectMessageRefs(text).sort()).toEqual(["a.b", "nav.bms"]);
+  it('收集 m["key"] 字面量引用，动态键不计', () => {
+    const text = 'm["a.b"](); m[normal]()';
+    expect(collectMessageRefs(text)).toEqual(["a.b"]);
   });
 
   it("引用不存在的 key 报错，存在的通过", () => {

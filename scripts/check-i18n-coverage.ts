@@ -36,8 +36,8 @@ import { isRecord } from "./guards.ts";
 /** 中日韩字符（表意文字 + 假名 + 谚文 + CJK 符号区）。
  *  必须带 `u` 标志：无 `u` 时按 UTF-16 码元匹配，范围端点比较会误伤 emoji。 */
 const CJK_PATTERN = /[぀-ヿ㐀-䶿一-鿿豈-﫿]/u;
-/** 消息 key 引用：`m["key"]` 与 breadcrumbs 的 `m[mapped as "key"]`。 */
-const MESSAGE_REF_PATTERN = /m\[\s*(?:mapped as\s*)?"([a-z][a-z0-9_.]*)"\s*\]/g;
+/** 消息 key 引用：`m["key"]`。 */
+const MESSAGE_REF_PATTERN = /m\[\s*"([a-z][a-z0-9_.]*)"\s*\]/g;
 /** 占位符：`{name}`。 */
 const PLACEHOLDER_PATTERN = /\{([a-z][a-z0-9_]*)\}/g;
 /** Worker 错误码字面量：`code: "api.xxx"`（只许经 API_ERROR_CODES 引用，命中即漂移）。 */
