@@ -17,7 +17,8 @@
    * 查看态默认只显示谱面、切换不写 URL 与 sessionStorage；编辑态用 ?show= 逗号
    * 列表记录组合并用 sessionStorage 记住上次组合；两态都至少保留一张。查看态
    * 显隐条是随文档流的裸按钮行，编辑态显隐条包 GlassPanel 并 sticky 在顶栏
-   * 下方，大表表头经 --entries-sticky-top 让到条下。标题区 hero
+   * 下方，大表表头经 --entries-sticky-top 让到条下。panes 经 PageShell 的
+   * paneKeys 按卡 id 键控，增删分区不重挂载其余卡。标题区 hero
    * 承载标题、符号 meta 与一行常用动作（模式主按钮加复制导入链接、查看 header.json、
    * 查看 data.json：查看态主按钮为编辑、本地编辑或创建副本，编辑态切回预览；
    * ghost 走 btnGhostMd，复制按钮以原生 title 携带完整导入地址，导入地址不明文
@@ -817,6 +818,7 @@
   {tocItems}
   hero={heroPane}
   sectionSwitcher={switcherPane}
+  paneKeys={model.headerLoadState === "loaded" ? cards : undefined}
   panes={model.headerLoadState === "loading"
     ? [headerLoadingPane]
     : model.headerLoadState === "error"

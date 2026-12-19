@@ -16,6 +16,8 @@
     mainClass?: string;
     /** 玻璃面板列表（每个元素为一个独立玻璃面板） */
     panes?: Snippet[];
+    /** 面板稳定键：与 panes 下标对应，缺省按索引键控；增删分区时防止按索引重挂载大面板 */
+    paneKeys?: string[] | undefined;
     /** 页首主视觉；不包玻璃，渲染在内容列顶部 */
     hero?: Snippet | undefined;
     /** 分区切换行；渲染在 hero 与内容卡之间，不包玻璃 */
@@ -34,6 +36,7 @@
     tocItems = [],
     mainClass,
     panes = [],
+    paneKeys = undefined,
     hero,
     sectionSwitcher,
     sidebar,
@@ -77,7 +80,7 @@
         {#if sectionSwitcher}
           {@render sectionSwitcher()}
         {/if}
-        {#each panes as pane, i (i)}
+        {#each panes as pane, i (`${paneKeys?.[i] ?? i}`)}
           {@const isLast = i === panes.length - 1}
           <GlassContainer animate={true} class="w-full {!isLast ? 'mb-8' : ''}">
             {@render pane()}
@@ -104,7 +107,7 @@
       {#if sectionSwitcher}
         {@render sectionSwitcher()}
       {/if}
-      {#each panes as pane, i (i)}
+      {#each panes as pane, i (`${paneKeys?.[i] ?? i}`)}
         {@const isLast = i === panes.length - 1}
         <GlassContainer
           animate={true}
