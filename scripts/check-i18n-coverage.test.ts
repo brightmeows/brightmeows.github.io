@@ -102,12 +102,11 @@ describe("两层命名断言", () => {
 });
 
 describe("CJK 扫描", () => {
-  it("注释、console 与 i18n-exempt 行豁免", () => {
+  it("注释与 console 行豁免", () => {
     expect(isExemptLine("  // 中文注释")).toBe(true);
     expect(isExemptLine("  * 中文")).toBe(true);
     expect(isExemptLine("<!-- 中文 -->")).toBe(true);
     expect(isExemptLine('console.error("失败");')).toBe(true);
-    expect(isExemptLine('"中文" // i18n-exempt')).toBe(true);
     expect(isExemptLine('const a = "中文";')).toBe(false);
   });
 

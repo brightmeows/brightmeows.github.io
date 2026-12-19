@@ -19,8 +19,7 @@ Tailwind 默认圆角档退役）。本扫描拦：
   linkInline 令牌与 link-accent 全局类两个入口。
 
 豁免：皮肤指纹规则不检 src/lib/components/ui/ 下的原语组件（视觉形态
-定义本体），圆角尺规则对 ui/ 同样生效；行内含 ui-tokens-ignore 可豁免
-单行（新增豁免先想能否直接换令牌）。文件列表来自 argv（xargs 传入）或
+定义本体），圆角尺规则对 ui/ 同样生效。文件列表来自 argv（xargs 传入）或
 NUL 分隔的 stdin；受检范围（仅 .svelte）在 package.json 的 check:ui。
 """
 
@@ -67,9 +66,6 @@ def check_file(path: str, is_ui: bool) -> list[str]:
         content = fh.read()
     failed: list[str] = []
     for match in CLASS_ATTRS.finditer(content):
-        segment = content[match.start() - 60 : match.start() + 20]
-        if "ui-tokens-ignore" in segment or "ui-tokens-ignore" in match.group(1):
-            continue
         cls = match.group(1)
         lineno = strip_line_numbers(content, match.start())
         if RADIUS_DEFAULT.search(cls):

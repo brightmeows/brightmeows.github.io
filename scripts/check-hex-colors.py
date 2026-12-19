@@ -7,7 +7,6 @@ layout.css 是唯一允许出现 hex 的源文件（@theme 变量与主题块集
 字面量；三、四位 shorthand 刻意不拦（#feed/#bed 这类全 hex 英文词会撞
 锚点串误报，取舍是只守设计常用的六与八位）：
 
-- 行内含 color-literal-ignore 可豁免单行（新增豁免先想能否直接换令牌）。
 - #lib 导入别名、#mirror-admin 锚点这类井号后跟非 hex 字符的串不构成
   #RRGGBB 形态，天然不命中。
 - packages 的画布段位色板（levelSegmentColor）属领域计算色，不在 src
@@ -33,8 +32,6 @@ def main() -> int:
             continue
         with open(path, encoding="utf-8") as fh:
             for lineno, line in enumerate(fh, 1):
-                if "color-literal-ignore" in line:
-                    continue
                 if HEX.search(line):
                     failed.append(
                         f"{path}:{lineno}: 语义色十六进制字面量，"

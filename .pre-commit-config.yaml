@@ -163,8 +163,8 @@ repos:
 
   # 语义色十六进制字面量纪律：src 下 .svelte/.ts 禁裸写颜色 hex，一律走
   # 令牌工具类、var(--color-*) 或 @theme；layout.css 是唯一豁免源（不在
-  # 受检清单），行内 color-literal-ignore 豁免单行。packages 的画布段位
-  # 色板属领域计算色，不在范围（见 scripts/check-hex-colors.py 头注）。
+  # 受检清单）。packages 的画布段位色板属领域计算色，不在范围（见
+  # scripts/check-hex-colors.py 头注）。
   - repo: local
     hooks:
       - id: color-tokens

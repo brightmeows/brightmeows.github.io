@@ -22,8 +22,6 @@
  * - `src/lib/loaders/post-metadata.ts`、`post-scanner.ts`、`src/lib/utils/content/categories.ts`：
  *   构建期内容诊断（仅开发者可见）
  * - `src/routes/bms/index.md`：单份中文内容源（markdown 类内容不做三语适配）
- * - 行内含 `i18n-exempt` 标记：临时豁免逃生口
- *
  * 纯读、不联网、毫秒级，进 pre-commit 与 CI。用法：`node scripts/check-i18n-coverage.ts`
  */
 
@@ -196,13 +194,12 @@ export function deadKeyIssues(messages: Messages, refs: string[]): string[] {
     .map((key) => `messages 中声明但源码未引用（死 key）：${key}`);
 }
 
-/** 行级豁免：注释（整行与行内）、console 输出、i18n-exempt 标记。 */
+/** 行级豁免：注释（整行与行内）与 console 输出。 */
 export function isExemptLine(line: string): boolean {
   const trimmed = line.trim();
   if (trimmed.startsWith("//") || trimmed.startsWith("*") || trimmed.startsWith("/*")) return true;
   if (trimmed.startsWith("<!--")) return true;
   if (trimmed.includes("console.")) return true;
-  if (trimmed.includes("i18n-exempt")) return true;
   return false;
 }
 

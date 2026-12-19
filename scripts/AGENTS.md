@@ -51,14 +51,14 @@
   - 日语内容豁免（`messages/ja.json` 与 `*.ja.md`）：日语正式引号为 U+300C/U+300D，与简中排版规则不同，不适用本检查；其余门槛（易混淆字符、i18n 覆盖）照常约束这些文件。
 - `scripts/check-commit-msg.py`：Conventional Commits 格式校验（见根 `AGENTS.md` 的“提交格式”节），pre-commit commit-msg stage 与 CI 的 PR job 共用。
 - `scripts/check-ui-icons.py`：UI 模板图标纪律：`src/**/*.svelte` 禁用 emoji 主区（U+1F300 至 U+1FAFF）与历史图标符号（⏳⚠✓✕✗▶▼○），图标一律走 @lucide/svelte 组件。
-  - 文案层排版箭头（→，U+2192）不在禁用集；行内含 `ui-icons-ignore` 可豁免单行（新增豁免先想能否直接换 lucide）。
+  - 文案层排版箭头（→，U+2192）不在禁用集。
   - `pnpm check:icons` 调用它，pre-commit 与 CI 共用。
 - `scripts/check-ui-tokens.py`：按钮与链接令牌纪律：任意元素的 class 禁圆角默认档 rounded-sm/md/lg/xl/2xl（rounded-full 圆形豁免，玻璃阶梯 rounded-glass-* 兼作全站圆角尺）。
   - button/label 元素的 class 禁 cursor-pointer 配圆角或“描边加底色”的 chip 皮肤指纹；a 元素禁裸用 text-accent（行内主链接走 linkInline、正文强调链走 link-accent）。
-  - 皮肤指纹规则豁免玻璃与图标原语组件（`src/lib/components/ui/`，视觉形态定义本体）；圆角尺规则对 ui/ 同样生效。行内含 `ui-tokens-ignore` 可豁免单行（新增豁免先想能否直接换令牌）。
+  - 皮肤指纹规则豁免玻璃与图标原语组件（`src/lib/components/ui/`，视觉形态定义本体）；圆角尺规则对 ui/ 同样生效。
   - `pnpm check:ui` 调用它，pre-commit 与 CI 共用。
 - `scripts/check-hex-colors.py`：语义色十六进制字面量守门：src 下 `.svelte`/`.ts` 禁 `#RRGGBB`/`#RRGGBBAA` 六与八位字面量（三、四位 shorthand 刻意不拦，全 hex 英文词会撞锚点串误报），一律走令牌工具类、var(--color-*) 或 @theme。
-  - `src/routes/layout.css`（@theme 与主题块）是唯一豁免源，不在受检清单；行内含 `color-literal-ignore` 可豁免单行（新增豁免先想能否直接换令牌）。packages 的画布段位色板（levelSegmentColor）属领域计算色，不在范围。
+  - `src/routes/layout.css`（@theme 与主题块）是唯一豁免源，不在受检清单。packages 的画布段位色板（levelSegmentColor）属领域计算色，不在范围。
   - `pnpm check:colors` 调用它，pre-commit 与 CI 共用。
 - `scripts/check-site-config.ts`：离线一致性校验（五条断言：wrangler routes 与 worker hosts 完全一致、工作流无硬编码域名、CORS 覆盖 `origin`、版本来源唯一（devEngines 范围加工作流不传 pnpm 版本）、wrangler vars 与 R2 配置一致）。
   - `pnpm check:config` 调用它，pre-commit 与 CI 都跑。

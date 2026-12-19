@@ -4,8 +4,7 @@
 图标一律走 @lucide/svelte 组件（stroke 线性画法）。禁用字符集为
 emoji 主区（U+1F300 至 U+1FAFF）与历史上作为图标使用过的符号
 （⏳ ⚠ ✓ ✕ ✗ ▶ ▼ ○）；文案层的排版箭头（→，U+2192）不在禁用集，
-代码注释同样不受约束（本检查只扫 .svelte）。行内含 ui-icons-ignore
-可豁免单行，新增豁免先想能否直接换 lucide。
+代码注释同样不受约束（本检查只扫 .svelte）。
 """
 
 import sys
@@ -30,8 +29,6 @@ def main() -> int:
             continue
         with open(path, encoding="utf-8") as fh:
             for lineno, line in enumerate(fh, 1):
-                if "ui-icons-ignore" in line:
-                    continue
                 hits = sorted({ch for ch in line if is_banned(ch)})
                 if hits:
                     shown = " ".join(f"{ch}(U+{ord(ch):04X})" for ch in hits)
