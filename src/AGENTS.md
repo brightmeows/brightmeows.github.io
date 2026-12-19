@@ -183,7 +183,8 @@ R2 地址单一来源与镜像、共享两对 URL 构造函数都在 `src/lib/co
   副本意图另带 `?copy=1`，保存时跳新建页确认 id（复用草稿认领）。
 - 页面协议（两段式加载、三卡分区、hero 动作契约、notice、保存闸门、shared 整包保存与草稿认领另存、放弃修改）见 `src/lib/components/pages/BmsTablePage.svelte` 头注；
   dock 收展与面板段见 `src/lib/components/bms/TableDock.svelte` 头注；条目表、等级分组与编辑态暂存浮条见 `EntriesPanel` 头注；
-  三张分区卡（HeaderCard/EntriesCard/CourseCard）承载锚点包装加面板接线，查看态与编辑态共用 `TableCardBar` 显隐条（按可见集合挂载，顺序固定为头部、谱面、段位；查看态默认只显示谱面且切换不持久化，编辑态用 `?show=` 与 sessionStorage 记住组合，两态至少保留一张）；等级参考状态、
+  三张分区卡（HeaderCard/EntriesCard/CourseCard）承载锚点包装加面板接线，查看态与编辑态共用 `TableCardBar` 显隐条（按可见集合挂载，顺序固定为头部、谱面、段位；查看态默认只显示谱面且切换不持久化，编辑态用 `?show=` 与 sessionStorage 记住组合，两态至少保留一张）；
+  页面经 `PageShell` 的 `paneKeys` 按卡 id 键控，增删分区不按索引重挂载其余大面板；等级参考状态、
   `?show=` 组合、拖拽路由与暂存浮条仍属页面（跨卡消费或 DOM 层叠冻结），经 bind 与 prop 下行；
   草稿闭环见 `src/lib/data/api/table-drafts.ts` 头注；拖拽管线见 `src/lib/utils/infra/bms-drop.ts` 头注；
   编辑态整页文件拖拽按落点路由，段位行写入该段位，其余位置追加谱面条目。

@@ -2,13 +2,10 @@
   import type { Snippet } from "svelte";
 
   import HeaderFields from "./HeaderFields.svelte";
-  import LevelRefTable from "./LevelRefTable.svelte";
 
-  import DetailsPanel from "#lib/components/ui/DetailsPanel.svelte";
   import type { EditorNotice } from "#lib/controllers/editor.js";
-  import { m } from "#lib/paraglide/messages.js";
 
-  /** 概览内容：查看态只读摘要，编辑态复用头部表单；卡片显隐由页面管理。 */
+  /** 概览内容：查看态只读紧凑摘要，编辑态复用头部表单；卡片显隐由页面管理。 */
   interface Props {
     editing: boolean;
     name: string;
@@ -57,19 +54,13 @@
     bind:mode={headerMode}
     bind:levels
     {extraJson}
+    {headerUrl}
+    bind:levelRefHasData
+    bind:levelRefLoadState
     {disabled}
     onchange={onChange}
     {onNotice}
   />
-  {#if headerUrl !== undefined && headerUrl !== "" && levelRefLoadState !== "not-found"}
-    <DetailsPanel id="level-ref" summary={m["levelref.heading"]()} variant="plain" sub={true}>
-      <LevelRefTable
-        {headerUrl}
-        bind:hasData={levelRefHasData}
-        bind:loadState={levelRefLoadState}
-      />
-    </DetailsPanel>
-  {/if}
   {#if editing && management && !disabled}
     <div class="mt-6">
       {@render management()}

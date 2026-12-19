@@ -81,6 +81,10 @@ export const btnToggle =
 export const btnToggleMd =
   "cursor-pointer inline-flex items-center justify-center gap-[0.3rem] rounded-glass-sm border border-white-20 bg-white-10 px-3 py-1.5 text-[0.9rem] whitespace-nowrap text-white-60 transition-all duration-200 ease-in-out hover:bg-white-20 hover:text-white-85 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none";
 
+/** 行内纯文字折叠开关（查看态紧凑头部第三行等摘要形态；无描边底色，chevron 由调用方按展开态旋转）。 */
+export const btnDisclosure =
+  "cursor-pointer inline-flex items-center gap-1 rounded-glass-sm px-1 py-0.5 text-[0.9rem] text-white-70 transition-colors duration-200 hover:bg-white-10 hover:text-white focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none";
+
 // ---- 图标按钮（方形透明） ----
 
 /** 标准图标按钮。 */
