@@ -50,9 +50,9 @@ describe("占位符", () => {
 });
 
 describe("引用与死 key", () => {
-  it('收集 m["key"] 与 mapped as 形式', () => {
-    const text = 'm["a.b"](); m[mapped as "nav.bms"](); m[normal]()';
-    expect(collectMessageRefs(text).sort()).toEqual(["a.b", "nav.bms"]);
+  it('收集 m["key"] 字面量引用，动态键不计', () => {
+    const text = 'm["a.b"](); m[normal]()';
+    expect(collectMessageRefs(text)).toEqual(["a.b"]);
   });
 
   it("引用不存在的 key 报错，存在的通过", () => {
@@ -102,12 +102,11 @@ describe("两层命名断言", () => {
 });
 
 describe("CJK 扫描", () => {
-  it("注释、console 与 i18n-exempt 行豁免", () => {
+  it("注释与 console 行豁免", () => {
     expect(isExemptLine("  // 中文注释")).toBe(true);
     expect(isExemptLine("  * 中文")).toBe(true);
     expect(isExemptLine("<!-- 中文 -->")).toBe(true);
     expect(isExemptLine('console.error("失败");')).toBe(true);
-    expect(isExemptLine('"中文" // i18n-exempt')).toBe(true);
     expect(isExemptLine('const a = "中文";')).toBe(false);
   });
 

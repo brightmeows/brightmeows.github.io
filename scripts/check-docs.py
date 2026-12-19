@@ -21,15 +21,18 @@
   src/、packages/、scripts/、config/ 中以固定串搜到；纯大写无下划线
   的通用缩写（JSON、SSG 等）不是符号名，不检。
 
-围栏代码块内不检。行内含 check-docs-ignore 豁免单行（新增豁免先想
-能否直接修正引用）。文件列表来自 argv（xargs 传入）或 NUL 分隔的
-stdin；受检范围（AGENTS.md）在 package.json 的 check:docs。
+围栏代码块内不检。文件列表来自 argv，无参数时按 PATHSPECS 扫 git
+跟踪文件（AGENTS.md）。
 """
 
 import json
 import os
 import re
 import sys
+
+from _tracked import tracked_files
+
+PATHSPECS = ("AGENTS.md", "**/AGENTS.md")
 
 INLINE_CODE = re.compile(r"`([^`]+)`")
 FENCES = re.compile(r"```.*?```", re.DOTALL)
@@ -117,8 +120,6 @@ def check_file(path: str, repo_root: str, scripts: set[str], corpus: str) -> lis
     content = FENCES.sub("", content)
     failed: list[str] = []
     for line_number, line in enumerate(content.splitlines(), 1):
-        if "check-docs-ignore" in line:
-            continue
         for span in INLINE_CODE.findall(line):
             resolved = resolve_span(span)
             if resolved is not None:
@@ -141,20 +142,11 @@ def check_file(path: str, repo_root: str, scripts: set[str], corpus: str) -> lis
     return failed
 
 
-def read_files() -> list[str]:
-    data = sys.stdin.buffer.read() if sys.stdin.isatty() is False else b""
-    if not data and len(sys.argv) > 1:
-        return sys.argv[1:]
-    if not data:
-        return []
-    return [item for item in data.decode("utf-8").split("\0") if item]
-
-
 def main() -> int:
     repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     scripts = load_scripts(repo_root)
     corpus = build_symbol_corpus(repo_root)
-    paths = read_files()
+    paths = sys.argv[1:] or tracked_files(*PATHSPECS)
     failed: list[str] = []
     for path in paths:
         failed.extend(check_file(path, repo_root, scripts, corpus))

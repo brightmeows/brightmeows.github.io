@@ -7,34 +7,33 @@ layout.css 是唯一允许出现 hex 的源文件（@theme 变量与主题块集
 字面量；三、四位 shorthand 刻意不拦（#feed/#bed 这类全 hex 英文词会撞
 锚点串误报，取舍是只守设计常用的六与八位）：
 
-- 行内含 color-literal-ignore 可豁免单行（新增豁免先想能否直接换令牌）。
 - #lib 导入别名、#mirror-admin 锚点这类井号后跟非 hex 字符的串不构成
   #RRGGBB 形态，天然不命中。
 - packages 的画布段位色板（levelSegmentColor）属领域计算色，不在 src
-  受检范围内（范围界定见 package.json 的 check:colors）。
+  受检范围内（受检范围以 PATHSPECS 为准）。
 
-文件列表来自 argv（xargs 传入）或 NUL 分隔的 stdin。
+文件列表来自 argv，无参数时按 PATHSPECS 扫 git 跟踪文件。
 """
 
 import re
 import sys
+
+from _tracked import tracked_files
+
+PATHSPECS = ("src/**/*.svelte", "src/**/*.ts", ":(exclude)src/routes/layout.css")
 
 # 六或八位 hex；负向断言排除锚点 slug 连字符（#facade-pattern 不命中）
 HEX = re.compile(r"#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?(?![0-9a-fA-F-])")
 
 
 def main() -> int:
-    paths = sys.argv[1:]
-    if not paths:
-        paths = [raw.decode() for raw in sys.stdin.buffer.read().split(b"\0") if raw]
+    paths = sys.argv[1:] or tracked_files(*PATHSPECS)
     failed: list[str] = []
     for path in paths:
         if not (path.endswith(".svelte") or path.endswith(".ts")):
             continue
         with open(path, encoding="utf-8") as fh:
             for lineno, line in enumerate(fh, 1):
-                if "color-literal-ignore" in line:
-                    continue
                 if HEX.search(line):
                     failed.append(
                         f"{path}:{lineno}: 语义色十六进制字面量，"
