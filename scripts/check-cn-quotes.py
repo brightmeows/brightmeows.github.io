@@ -20,11 +20,20 @@ i18n 覆盖门槛约束）。
 “引号即数据”的场景），豁免与原因就近可见。
 
 用法：
-    python3 scripts/check-cn-quotes.py 文件 [更多文件 ...]
+    python3 scripts/check-cn-quotes.py [文件 ...]
+
+无参数时按 PATHSPECS 扫 git 跟踪文件。
 """
 
 import re
 import sys
+
+from _tracked import tracked_files
+
+PATHSPECS = (
+    "*.md", "*.svx", "*.ts", "*.svelte", "*.js", "*.py", "*.yml", "*.yaml",
+    "*.json", "*.jsonc", "*.toml", "*.css", "*.html", ":(exclude)static/**",
+)
 
 # Markdown 违规字符：直引号 U+0022/U+0027、全角无向引号 U+FF02、直角引号 U+300C-300F
 _MD_BAD_QUOTES = re.compile("[\u0022\u0027\uFF02\u300C\u300D\u300E\u300F]")
@@ -90,10 +99,8 @@ def check_file(path: str) -> int:
 
 
 def main() -> int:
-    if len(sys.argv) < 2:
-        print(__doc__, file=sys.stderr)
-        return 2
-    total = sum(check_file(path) for path in sys.argv[1:])
+    paths = sys.argv[1:] or tracked_files(*PATHSPECS)
+    total = sum(check_file(path) for path in paths)
     return 1 if total else 0
 
 

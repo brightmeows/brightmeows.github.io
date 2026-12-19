@@ -122,7 +122,7 @@ repos:
   # Markdown 扫直引号与直角/全角无向引号（跳过 frontmatter、代码块与
   # HTML 标签）；代码与配置只扫直角与全角无向引号（ASCII 直引号是语法）。
   # static/ 是数据资产（含日文原文）不扫；行内含 cn-quotes-ignore 可豁免。
-  # 受检扩展名与 static 排除规则在 package.json 的 check:quotes。
+  # 受检扩展名与 static 排除规则在脚本的 PATHSPECS。
   # 日语内容（messages/ja.json 与 *.ja.md）按路径跳过，见脚本头注。
   - repo: local
     hooks:
@@ -135,8 +135,8 @@ repos:
 
   # UI 模板图标纪律：src 下 .svelte 不得用 emoji 与文本符号当图标，
   # 一律走 @lucide/svelte（stroke 线性画法）；文案排版箭头不在禁用集。
-  # 禁用字符集与豁免口径见 scripts/check-ui-icons.py 头注；受检范围
-  # （仅 .svelte）在 package.json 的 check:icons。
+  # 禁用字符集见 scripts/check-ui-icons.py 头注；受检范围
+  # （仅 .svelte）在脚本的 PATHSPECS。
   - repo: local
     hooks:
       - id: ui-icons
@@ -151,7 +151,7 @@ repos:
   # 一律走 ui-classes 令牌（按钮/chip 家族与 linkInline）或 link-accent。
   # 玻璃与图标原语组件（src/lib/components/ui）整体豁免，圆形
   # （rounded-full）形态豁免。指纹集与豁免口径见脚本头注；受检范围
-  # （仅 .svelte）在 package.json 的 check:ui。
+  # （仅 .svelte）在脚本的 PATHSPECS。
   - repo: local
     hooks:
       - id: ui-tokens
