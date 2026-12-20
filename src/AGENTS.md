@@ -285,7 +285,7 @@ katex 选择器兼容性见 `src/lib/components/content/MarkdownContent.svelte` 
 玻璃圆角阶梯 glass-sm/md/lg/xl（值在 layout.css 的 `--radius-glass-*`）兼作全站圆角尺，非玻璃元素同阶梯取值；全站映射完成后 Tailwind 默认圆角档退役，非胶囊按钮统一 glass-sm，主按钮胶囊与圆形（rounded-full）是仅有的非阶梯形态。
 
 - 语义色（accent、success、error、warning 及其透明度）一律走令牌工具类或 var(--color-*)，禁止十六进制字面量（含组件 style 块）；品牌渐变 `--gradient-brand` 与未指派灰 `--color-unassigned` 单源在 layout.css 的 @theme。
-  机械守门是 `pnpm check:colors`（layout.css 是唯一 hex 豁免源，行内豁免标记见 `scripts/check-hex-colors.py` 头注）。
+  机械守门是 `pnpm check:colors`（layout.css 是唯一 hex 豁免源，范围与取舍见 `scripts/check-hex-colors.py` 头注）。
 - 渐变按钮双轨分工：面板行标准尺寸用 btnGradientBlue/Orange 令牌，行内紧凑尺寸与 green/custom 变体用 GradientButton、IconButton 组件。
 - 三套图标按钮分工：btnIcon 族方形透明（含 size-6 的 btnIconSm）、chartLinkIcon 表内方形描边、IconButton 圆形渐变。
 - 筛选 chip 家族是完整状态令牌：btnChip（灰态）加 btnChipOnAccent/btnChipOnWarning（按语义分激活色）加 btnChipOnSuccess（复制反馈态）；chip 是状态控件，不做部分类组合。

@@ -28,12 +28,12 @@
     "check:cache": "node scripts/check-cache-rules.ts",
     "check:i18n": "node scripts/check-i18n-coverage.ts",
     "check:jsdoc": "node scripts/check-jsdoc.ts",
-    "check:quotes": "bash scripts/check-quotes.sh",
-    "check:icons": "bash scripts/check-icons.sh",
-    "check:ui": "bash scripts/check-ui.sh",
-    "check:colors": "bash scripts/check-colors.sh",
+    "check:quotes": "python3 scripts/check-cn-quotes.py",
+    "check:icons": "python3 scripts/check-ui-icons.py",
+    "check:ui": "python3 scripts/check-ui-tokens.py",
+    "check:colors": "python3 scripts/check-hex-colors.py",
     "check:md": "bash scripts/check-md.sh",
-    "check:docs": "bash scripts/check-docs.sh"
+    "check:docs": "python3 scripts/check-docs.py"
   },
   "dependencies": {
     "@brightmeows/bms": "workspace:*",
