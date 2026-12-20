@@ -17,7 +17,7 @@
 ## Commands
 
 - **本地门槛与 CI 覆盖关系**：pre-commit hooks 已覆盖 CI lint job 的全部检查（lint、check、三包 typecheck、config、i18n、jsdoc、md、docs、icons、ui、colors），外加 format 与 test，提交时自动全量跑，不要绕过。
-  - 本地与 CI 存在环境差异，hooks 全绿不等于 CI 全绿。push 后仍要盯 CI 结果，扫描类检查以 CI 为最终闸。
+  - 本地与 CI 存在环境差异，hooks 全绿不等于 CI 全绿。push 后仍要盯 CI 结果，扫描类检查以 CI 为最终闸。#417 的 check:i18n 曾本地 hook 放行多行注释而 CI 拦截，根因未定论。
   - 扫描类检查脚本经 `scripts/_tracked.py` 自己调 `git ls-files` 取清单：受检范围写在各脚本头注下的 `PATHSPECS`，
     pathspec 作为独立参数直传 git、不经 shell，package.json 里只写 `python3 scripts/<脚本>`。新增同型检查照此办理。
     `scripts/check-md.sh` 是例外，它做 markdownlint 的 per-glob 分流。
