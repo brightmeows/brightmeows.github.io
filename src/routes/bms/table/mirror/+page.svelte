@@ -25,36 +25,30 @@
     btnInputClear,
     inputPanel,
   } from "#lib/constants/ui-classes.js";
+  import { mirrorAdminDeps } from "#lib/controllers/mirror-admin.deps.js";
   import {
-    collapseAdminEdit,
+    authorizeTable,
+    deleteMirrorTable,
+    disableTable,
     initialMirrorAdminState,
+    loadMirrorList,
     loadOverviewIfNeeded,
     openAdminEdit,
-    runAdminAction,
+    recheckMirrorTable,
+    runAdminMutation,
+    saveTableMeta,
     toggleAdminEdit,
-    type MirrorAdminDeps,
+    type AdminContext,
+    type AdminMutationResult,
     type MirrorAdminState,
   } from "#lib/controllers/mirror-admin.js";
-  import { toFailure } from "#lib/data/api/http.js";
-  import {
-    adminAuthorize,
-    adminDisable,
-    adminMeta,
-    adminRecheck,
-    adminReplace,
-    adminRestore,
-    fetchAdminOverview,
-    type TrashEntry,
-  } from "#lib/data/api/mirror-admin-api.js";
-  import { loadMirrorTables } from "#lib/data/api/mirror-table-loader.js";
-  import { submitDelete } from "#lib/data/api/mirror-user-api.js";
+  import type { TrashEntry } from "#lib/data/api/mirror-admin-api.js";
   import { auth } from "#lib/data/store/auth-store.svelte.js";
   import { searchConverters } from "#lib/data/store/search-converters.svelte.js";
   import { m } from "#lib/paraglide/messages.js";
   import type { MirrorAdminUi, MirrorMetaFields } from "#lib/types/bms-view.js";
   import type { AsyncState } from "#lib/types/common.js";
   import type { JsonPreviewHandle, TocItem } from "#lib/types/ui.js";
-  import { errorMessageOf } from "#lib/utils/infra/error.js";
   import { progressDetail, progressView } from "#lib/utils/infra/progress.js";
   /**
    * 镜像列表页规格：登录入口在顶栏（全局共享登录态 store），配额剩余在列表页
@@ -78,8 +72,6 @@
     findMetaOverride,
     groupByTags,
     nextTagOrder,
-    removeTableByUrl,
-    setTableProtected,
     sourceUrlOf,
     tableLabelOf,
   } from "#lib/utils/mirror-tables.js";
@@ -93,7 +85,6 @@
    */
   const tablesJsonPath = "/bms/table/mirror/tables.json";
   const pageTitle = m["mirror.page_title"]();
-  const baseRoute = "bms/table/mirror";
 
   // 清单三态与数据（数据另行持有：治理动作会做本地即时变更再重拉）
   let listState = $state<AsyncState<MirrorTableItem[]>>({ phase: "loading" });
@@ -206,28 +197,20 @@
     });
   });
 
-  function deps(): MirrorAdminDeps {
-    return {
-      fetchOverview: () =>
-        fetchAdminOverview((progress) => {
-          adminProgress = progress;
-        }),
-    };
-  }
+  const confirmDialog = createConfirmDialog();
 
   async function loadTables(cacheBust = false): Promise<void> {
     listProgress = { loaded: 0, total: 0 };
-    try {
-      tables = await loadMirrorTables(tablesJsonPath, baseRoute, {
-        cacheBust,
-        onProgress: (progress) => {
-          listProgress = progress;
-        },
-      });
-      listState = { phase: "ready", data: tables };
-    } catch (e) {
-      listState = toFailure(e);
-    }
+    const result = await loadMirrorList(
+      mirrorAdminDeps,
+      cacheBust,
+      (progress) => {
+        listProgress = progress;
+      },
+      tables
+    );
+    listState = result.listState;
+    tables = result.tables;
   }
 
   /** 用户操作（添加/删除/恢复）后刷新清单与登录态。 */
@@ -237,27 +220,23 @@
 
   async function loadOverview(force: boolean): Promise<void> {
     adminProgress = { loaded: 0, total: 0 };
-    admin = await loadOverviewIfNeeded(admin, deps(), force);
+    admin = await loadOverviewIfNeeded(admin, mirrorAdminDeps, force, (progress) => {
+      adminProgress = progress;
+    });
   }
 
   /**
-   * 管理写操作的统一入口：isAdmin 守卫、可选确认弹层、串行执行、清单重载
-   * 与成功提示（提示与错误分流在 controllers/mirror-admin 的 runAdminAction）。
-   * act 内做 api 调用与本地状态更新，执行后重拉清单；reloadOverview 时同步
-   * 重拉管理区总览。返回是否执行成功（守卫与取消按 false），replace 与回收站
-   * 动作的返回值供面板收起表单。
-   * busy 在页面侧守卫并即时写回（面板按钮据此禁用）；act 内对 admin 的局部
-   * 更新（收起编辑卡、刷新总览）在收尾时保留，只叠加 busy 复位与新提示。
-   * recheck（异步派发重抓，自带单飞守卫与行内反馈）反馈形态不同质，
-   * 刻意不走此入口，勿以统一为由收编。
+   * 管理写操作的页面入口：isAdmin 守卫与可选确认弹层，把当前状态、列表与
+   * 外泄回调打包成 AdminContext 交给 controller，返回的整份状态与列表写回。
+   * 端点调用、乐观更新、清单与总览重拉、提示与错误分流都在 controllers/
+   * mirror-admin。返回是否执行成功（守卫与取消按 false），replace 与回收站
+   * 动作的返回值供面板收起表单。recheck（异步派发重抓，自带单飞守卫与行内
+   * 反馈）反馈形态不同质，刻意不走此入口，勿以统一为由收编。
    */
-  async function adminRun(spec: {
-    confirmText?: string | undefined;
-    destructive?: boolean | undefined;
-    reloadOverview?: boolean | undefined;
-    act: () => Promise<void>;
-    okText: string;
-  }): Promise<boolean> {
+  async function confirmedRun(
+    spec: { confirmText?: string | undefined; destructive?: boolean | undefined },
+    run: (ctx: AdminContext) => Promise<AdminMutationResult>
+  ): Promise<boolean> {
     if (!isAdmin) return false;
     if (
       spec.confirmText !== undefined &&
@@ -265,23 +244,21 @@
     ) {
       return false;
     }
-    if (admin.busy) return false;
-    const idle = admin;
-    admin = { ...admin, busy: true, notice: null };
-    const result = await runAdminAction(
-      idle,
-      async () => {
-        await spec.act();
-        await loadTables(true);
-        if (spec.reloadOverview) await loadOverview(true);
+    const result = await run({
+      state: admin,
+      deps: mirrorAdminDeps,
+      tables,
+      onTables: (next) => {
+        tables = next;
       },
-      spec.okText
-    );
-    admin = { ...admin, busy: false, notice: result.state.notice };
+      onProgress: (progress) => {
+        listProgress = progress;
+      },
+    });
+    admin = result.state;
+    tables = result.tables;
     return result.ok;
   }
-
-  const confirmDialog = createConfirmDialog();
 
   async function handleDelete(item: MirrorTableItem): Promise<void> {
     const dirName = item.dir_name;
@@ -293,21 +270,17 @@
       return;
     }
     deletingDir = dirName;
-    admin = { ...admin, notice: null };
     try {
-      await submitDelete(dirName);
-      admin = { ...admin, notice: { kind: "ok", text: m["mirror.deleted"]({ name: label }) } };
-      await loadTables(true);
-      await userActions?.refresh();
-      if (userActions === undefined) await auth.refresh();
-    } catch (e) {
-      admin = {
-        ...admin,
-        notice: {
-          kind: "error",
-          text: errorMessageOf(e, m["mirror.delete_failed"]()),
-        },
-      };
+      const result = await deleteMirrorTable(admin, mirrorAdminDeps, dirName, {
+        ok: m["mirror.deleted"]({ name: label }),
+        fail: m["mirror.delete_failed"](),
+      });
+      admin = result.state;
+      if (result.ok) {
+        await loadTables(true);
+        await userActions?.refresh();
+        if (userActions === undefined) await auth.refresh();
+      }
     } finally {
       deletingDir = null;
     }
@@ -317,13 +290,17 @@
 
   function toggleEdit(item: MirrorTableItem): void {
     if (!isAdmin) return;
-    void toggleAdminEdit(admin, deps(), item.url).then((next) => (admin = next));
+    void toggleAdminEdit(admin, mirrorAdminDeps, item.url, (progress) => {
+      adminProgress = progress;
+    }).then((next) => (admin = next));
   }
 
   /** 打开编辑面板（幂等）：授权图标点击用，已展开时保持展开。 */
   function openEdit(item: MirrorTableItem): void {
     if (!isAdmin) return;
-    void openAdminEdit(admin, deps(), item.url).then((next) => (admin = next));
+    void openAdminEdit(admin, mirrorAdminDeps, item.url, (progress) => {
+      adminProgress = progress;
+    }).then((next) => (admin = next));
   }
 
   function toggleAdminPanel(): void {
@@ -334,124 +311,98 @@
   function handleAuthorize(item: MirrorTableItem): void {
     const action: "add" | "remove" = item.protected === true ? "remove" : "add";
     const label = tableLabelOf(item);
-    void adminRun({
-      confirmText:
-        action === "add"
-          ? m["mirror.auth_confirm_add"]({ name: label })
-          : m["mirror.auth_confirm_remove"]({ name: label }),
-      destructive: action === "remove",
-      act: async () => {
-        await adminAuthorize(sourceUrlOf(item), item.dir_name, action);
-        tables = setTableProtected(tables, item.url, action === "add");
+    void confirmedRun(
+      {
+        confirmText:
+          action === "add"
+            ? m["mirror.auth_confirm_add"]({ name: label })
+            : m["mirror.auth_confirm_remove"]({ name: label }),
+        destructive: action === "remove",
       },
-      okText:
-        action === "add"
-          ? m["admin.auth.added"]({ name: label })
-          : m["admin.auth.removed"]({ name: label }),
-    });
+      (ctx) =>
+        authorizeTable(
+          ctx,
+          item,
+          action,
+          action === "add"
+            ? m["admin.auth.added"]({ name: label })
+            : m["admin.auth.removed"]({ name: label })
+        )
+    );
   }
 
   function handleDisable(item: MirrorTableItem, note: string): void {
     const label = tableLabelOf(item);
-    void adminRun({
-      confirmText: m["mirror.disable_confirm"]({ name: label }),
-      destructive: true,
-      act: async () => {
-        await adminDisable(sourceUrlOf(item), item.dir_name, "add", note === "" ? undefined : note);
-        tables = removeTableByUrl(tables, item.url);
-        admin = collapseAdminEdit(admin, item.url);
-      },
-      reloadOverview: true,
-      okText: m["admin.disabled.disabled"]({ name: label }),
-    });
+    void confirmedRun(
+      { confirmText: m["mirror.disable_confirm"]({ name: label }), destructive: true },
+      (ctx) => disableTable(ctx, item, note, m["admin.disabled.disabled"]({ name: label }))
+    );
   }
 
   function handleMetaSave(item: MirrorTableItem, fields: MirrorMetaFields): void {
-    void adminRun({
-      act: async () => {
-        await adminMeta(sourceUrlOf(item), "set", fields);
-        admin = { ...admin, expandedUrl: null };
-      },
-      reloadOverview: true,
-      okText: m["admin.meta.saved"]({ name: tableLabelOf(item) }),
-    });
+    void confirmedRun({}, (ctx) =>
+      saveTableMeta(ctx, item, "set", fields, m["admin.meta.saved"]({ name: tableLabelOf(item) }))
+    );
   }
 
   function handleMetaClear(item: MirrorTableItem): void {
-    void adminRun({
-      act: async () => {
-        await adminMeta(sourceUrlOf(item), "clear", {});
-        admin = { ...admin, expandedUrl: null };
-      },
-      reloadOverview: true,
-      okText: m["admin.meta.cleared"]({ name: tableLabelOf(item) }),
-    });
+    void confirmedRun({}, (ctx) =>
+      saveTableMeta(ctx, item, "clear", {}, m["admin.meta.cleared"]({ name: tableLabelOf(item) }))
+    );
   }
 
   async function handleRecheck(item: MirrorTableItem): Promise<void> {
     if (!isAdmin || recheckingUrl !== null) return;
     recheckingUrl = item.url;
-    admin = { ...admin, notice: null };
     try {
-      const result = await adminRecheck(sourceUrlOf(item));
-      admin = {
-        ...admin,
-        notice:
-          result === null
-            ? { kind: "error", text: m["mirror.recheck_failed"]() }
-            : { kind: "ok", text: m["mirror.recheck_dispatched"]() },
-      };
-    } catch (e) {
-      admin = {
-        ...admin,
-        notice: {
-          kind: "error",
-          text: errorMessageOf(e, m["mirror.recheck_failed"]()),
-        },
-      };
+      admin = await recheckMirrorTable(admin, mirrorAdminDeps, sourceUrlOf(item), {
+        ok: m["mirror.recheck_dispatched"](),
+        fail: m["mirror.recheck_failed"](),
+      });
     } finally {
       recheckingUrl = null;
     }
   }
 
   function handleReplaceAdd(from: string, to: string): Promise<boolean> {
-    return adminRun({
-      act: async () => {
-        await adminReplace(from, to, "add");
-      },
-      reloadOverview: true,
-      okText: m["admin.replace.added"](),
-    });
+    return confirmedRun({}, (ctx) =>
+      runAdminMutation(ctx, {
+        call: (d) => d.replace(from, to, "add"),
+        okText: m["admin.replace.added"](),
+        reloadOverview: true,
+      })
+    );
   }
 
   function handleReplaceRemove(from: string): Promise<boolean> {
-    return adminRun({
-      act: async () => {
-        await adminReplace(from, undefined, "remove");
-      },
-      reloadOverview: true,
-      okText: m["admin.replace.removed"](),
-    });
+    return confirmedRun({}, (ctx) =>
+      runAdminMutation(ctx, {
+        call: (d) => d.replace(from, undefined, "remove"),
+        okText: m["admin.replace.removed"](),
+        reloadOverview: true,
+      })
+    );
   }
 
+  /** 启用走 disable 端点的 remove 模式。 */
   function handleEnable(entry: DisabledEntry): Promise<boolean> {
-    return adminRun({
-      act: async () => {
-        await adminDisable(entry.url, entry.dir_name, "remove");
-      },
-      reloadOverview: true,
-      okText: m["admin.disable.enabled"]({ name: entry.dir_name ?? entry.url }),
-    });
+    return confirmedRun({}, (ctx) =>
+      runAdminMutation(ctx, {
+        call: (d) => d.disable(entry.url, entry.dir_name, "remove"),
+        okText: m["admin.disable.enabled"]({ name: entry.dir_name ?? entry.url }),
+        reloadOverview: true,
+      })
+    );
   }
 
   function handleRestore(entry: TrashEntry): Promise<boolean> {
-    return adminRun({
-      act: async () => {
-        await adminRestore(entry.dir_name);
-      },
-      reloadOverview: true,
-      okText: m["admin.trash.restored"]({ dir: entry.dir_name }),
-    });
+    return confirmedRun({}, (ctx) =>
+      runAdminMutation(ctx, {
+        call: (d) => d.restore(entry.dir_name),
+        okText: m["admin.trash.restored"]({ dir: entry.dir_name }),
+        reloadOverview: true,
+      })
+    );
   }
 
   const adminUi = $derived<MirrorAdminUi>({

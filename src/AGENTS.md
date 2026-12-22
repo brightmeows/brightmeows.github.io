@@ -252,7 +252,7 @@ katex 选择器兼容性见 `src/lib/components/content/MarkdownContent.svelte` 
 
 - **`src/lib/controllers/`**：页面编排层：纯决策函数（状态转移表、回退链分支）加无 UI 依赖的异步编排（调用 data 层、返回下一状态），路由组件只持 `$state` 并在事件里调用。
   - 约束由 oxlint 机械守住（本仓唯一按目录限定导入源的规则）：禁导入组件、`.svelte` 与 Svelte 运行时，禁触碰 `#lib/loaders`：DOM effect（`scrollIntoView`、`tick`、hash 监听）留在组件。
-  - 异步编排以依赖注入收编 fetch 调用（页面传真实现、单测传假实现），保持“纯函数层可测”的既有口径；页面私有编排与跨页共享编排同层，靠文件名前缀区分域。
+  - 异步编排以依赖注入收编端点调用：每个 controller 域配一个相邻的 `*.deps.ts` 装配文件 import data 层传真实现（样板 `mirror-admin.deps.ts`），单测传假实现；路由组件只 import 装配好的 deps 与 controller 函数，不直接值导入 `#lib/data/api` 的取数端点（类型导入放行）。页面私有编排与跨页共享编排同层，靠文件名前缀区分域。
 - **`src/lib/utils/`**：纯函数。无副作用、无平台特定 API 依赖（轻量 DOM 工具除外）。任何环境可调用。按域分三个子目录。
   - `src/lib/utils/ui/`（`clipboard`、`style`、`toc` 与标题目录构建、`scroll-accumulator` 顶栏显隐与 dock 收起方向共用的滚动累积器、`topbar-scroll` 回到顶部阈值、`starfield` 粒子物理、`theme` 主题纯逻辑、`transitions` 过渡预设）；
   - `src/lib/utils/infra/`（`fetch-stream`、`download`、`md5`、`url`、`date`、`format`、`slugify`）；
