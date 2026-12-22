@@ -44,7 +44,7 @@
 - 命令、常量、配置值写指针或符号名；架构、理由、触发条件内联；历史交给 git。
 - **环境可查的内容不进 AGENTS.md**：常量值、尺寸时长、文件与组件清单、依赖版本、命令清单是环境能查到的缓存，写下的那一刻就在过期；文档只留环境查不到的约定、理由、坑与触发条件。
   复述数值用符号名指针（如 `HOVER_OPEN_DELAY`）；文档独有理由与坑的承载位是代码头注，收敛时下沉。
-  反引号引用的存在性由 `pnpm check:docs` 机械守住（路径、pnpm 命令、UPPER_SNAKE 符号三类，口径见 `scripts/check-docs.py` 头注）。
+  反引号引用的存在性由 `pnpm check:docs` 机械守住（路径、pnpm 命令、UPPER_SNAKE 符号三类，口径见 `scripts/check-docs.ts` 头注）。
 
 ## Commands
 

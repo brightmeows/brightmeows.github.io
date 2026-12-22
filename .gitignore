@@ -42,6 +42,3 @@ project.inlang/cache/
 /tables
 /warnings.log
 
-# Python
-__pycache__/
-*.py[cod]

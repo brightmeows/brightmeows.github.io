@@ -18,8 +18,8 @@
 
 - **本地门槛与 CI 覆盖关系**：pre-commit hooks 已覆盖 CI lint job 的全部检查（lint、check、三包 typecheck、config、i18n、jsdoc、md、docs、icons、ui、colors、css），外加 format 与 test，提交时自动全量跑，不要绕过。
   - 本地与 CI 存在环境差异，hooks 全绿不等于 CI 全绿。push 后仍要盯 CI 结果，扫描类检查以 CI 为最终闸。#417 的 check:i18n 曾本地 hook 放行多行注释而 CI 拦截，根因未定论。
-  - 扫描类检查脚本经 `scripts/_tracked.py` 自己调 `git ls-files` 取清单：受检范围写在各脚本头注下的 `PATHSPECS`，
-    pathspec 作为独立参数直传 git、不经 shell，package.json 里只写 `python3 scripts/<脚本>`。新增同型检查照此办理。
+  - 扫描类检查脚本经 `scripts/tracked.ts` 自己调 `git ls-files` 取清单：受检范围写在各脚本头注下的 `PATHSPECS`，
+    pathspec 作为独立参数直传 git、不经 shell，package.json 里只写 `node scripts/<脚本>.ts`。新增同型检查照此办理。
     `scripts/check-md.sh` 是例外，它做 markdownlint 的 per-glob 分流。
   - 行尾由 `.gitattributes` 统一 LF 检出（oxfmt 的 endOfLine 只认固定值、不支持 auto，默认 lf）：Windows 工作副本
     出现 CRLF 全仓格式假阳性时先重检出再排查，不要改 autocrlf 或配 endOfLine: crlf（会反过来打爆 CI 的 LF 检出）。
@@ -41,24 +41,24 @@
 
 ## 校验脚本
 
-- `scripts/check-cn-quotes.py`：中文文本引号规范（GB/T 15834-2011）。两档策略：
+- `scripts/check-cn-quotes.ts`：中文文本引号规范（GB/T 15834-2011）。两档策略：
   - Markdown（`.md`/`.svx`）扫直引号、全角无向引号与直角引号，跳过 frontmatter、代码块、行内代码与 HTML 标签（这些位置的引号是语法）。
   - 代码与配置类型只扫直角引号与全角无向引号（ASCII 直引号在代码里是字符串与语法，无法与注释引号机械区分，不扫）。
   - `static/` 为数据资产（含日文原文）不扫；行内含 `cn-quotes-ignore` 注释可豁免单行（字符映射表、测试断言等“引号即数据”场景，豁免与原因就近可见）。
   - `pnpm check:quotes` 调用它，pre-commit 与 CI 共用同一份扩展名清单。
   - 日语内容豁免（`messages/ja.json` 与 `*.ja.md`）：日语正式引号为 U+300C/U+300D，与简中排版规则不同，不适用本检查；其余门槛（易混淆字符、i18n 覆盖）照常约束这些文件。
-- `scripts/check-commit-msg.py`：Conventional Commits 格式校验（见根 `AGENTS.md` 的“提交格式”节），pre-commit commit-msg stage 与 CI 的 PR job 共用。
-- `scripts/check-ui-icons.py`：UI 模板图标纪律：`src/**/*.svelte` 禁用 emoji 主区（U+1F300 至 U+1FAFF）与历史图标符号（⏳⚠✓✕✗▶▼○），图标一律走 @lucide/svelte 组件。
+- `scripts/check-commit-msg.ts`：Conventional Commits 格式校验（见根 `AGENTS.md` 的“提交格式”节），pre-commit commit-msg stage 与 CI 的 PR job 共用。
+- `scripts/check-ui-icons.ts`：UI 模板图标纪律：`src/**/*.svelte` 禁用 emoji 主区（U+1F300 至 U+1FAFF）与历史图标符号（⏳⚠✓✕✗▶▼○），图标一律走 @lucide/svelte 组件。
   - 文案层排版箭头（→，U+2192）不在禁用集。
   - `pnpm check:icons` 调用它，pre-commit 与 CI 共用。
-- `scripts/check-ui-tokens.py`：按钮与链接令牌纪律：任意元素的 class 禁圆角默认档 rounded-sm/md/lg/xl/2xl（rounded-full 圆形豁免，玻璃阶梯 rounded-glass-* 兼作全站圆角尺）。
+- `scripts/check-ui-tokens.ts`：按钮与链接令牌纪律：任意元素的 class 禁圆角默认档 rounded-sm/md/lg/xl/2xl（rounded-full 圆形豁免，玻璃阶梯 rounded-glass-* 兼作全站圆角尺）。
   - button/label 元素的 class 禁 cursor-pointer 配圆角或“描边加底色”的 chip 皮肤指纹；a 元素禁裸用 text-accent（行内主链接走 linkInline、正文强调链走 link-accent）。
   - 皮肤指纹规则豁免玻璃与图标原语组件（`src/lib/components/ui/`，视觉形态定义本体）；圆角尺规则对 ui/ 同样生效。
   - `pnpm check:ui` 调用它，pre-commit 与 CI 共用。
-- `scripts/check-hex-colors.py`：语义色十六进制字面量守门：src 下 `.svelte`/`.ts` 禁 `#RRGGBB`/`#RRGGBBAA` 六与八位字面量（三、四位 shorthand 刻意不拦，全 hex 英文词会撞锚点串误报），一律走令牌工具类、var(--color-*) 或 @theme。
+- `scripts/check-hex-colors.ts`：语义色十六进制字面量守门：src 下 `.svelte`/`.ts` 禁 `#RRGGBB`/`#RRGGBBAA` 六与八位字面量（三、四位 shorthand 刻意不拦，全 hex 英文词会撞锚点串误报），一律走令牌工具类、var(--color-*) 或 @theme。
   - `src/routes/layout.css`（@theme 与主题块）是唯一豁免源，不在受检清单。packages 的画布段位色板（levelSegmentColor）属领域计算色，不在范围。
   - `pnpm check:colors` 调用它，pre-commit 与 CI 共用。
-- `scripts/check-css-colocation.py`：全局类归位纪律：`src/routes/layout.css` 的 @layer components 内每个类选择器，在 src 下的 `.svelte` 消费者文件数至少为 2（穿透 ui-classes 令牌统计，`*Class` 结尾的 prop 也算消费者）。
+- `scripts/check-css-colocation.ts`：全局类归位纪律：`src/routes/layout.css` 的 @layer components 内每个类选择器，在 src 下的 `.svelte` 消费者文件数至少为 2（穿透 ui-classes 令牌统计，`*Class` 结尾的 prop 也算消费者）。
   - 运行时由 JS 加到元素上的类（拖拽态、rehype 包装表格）不计；单消费者存量在脚本 `BASELINE` 按迁移批次登记，条目随迁移删除，过期条目同样拦截。
   - 恒全量扫描，不接 argv 文件清单。`pnpm check:css` 调用它，pre-commit 与 CI 共用。
 - `scripts/check-site-config.ts`：离线一致性校验（五条断言：wrangler routes 与 worker hosts 完全一致、工作流无硬编码域名、CORS 覆盖 `origin`、版本来源唯一（devEngines 范围加工作流不传 pnpm 版本）、wrangler vars 与 R2 配置一致）。

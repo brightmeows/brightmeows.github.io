@@ -1,6 +1,3 @@
-# Each hook in its own `- repo: local` block so pre-commit runs them
-# concurrently (same-repo hooks are serial).
-#
 # All pnpm hooks use pass_filenames: false because the command operates
 # on the project as a whole, not individual files.
 # All pnpm hooks specify types: [text] so pre-commit can skip early when
@@ -135,7 +132,7 @@ repos:
 
   # UI 模板图标纪律：src 下 .svelte 不得用 emoji 与文本符号当图标，
   # 一律走 @lucide/svelte（stroke 线性画法）；文案排版箭头不在禁用集。
-  # 禁用字符集见 scripts/check-ui-icons.py 头注；受检范围
+  # 禁用字符集见 scripts/check-ui-icons.ts 头注；受检范围
   # （仅 .svelte）在脚本的 PATHSPECS。
   - repo: local
     hooks:
@@ -164,7 +161,7 @@ repos:
   # 语义色十六进制字面量纪律：src 下 .svelte/.ts 禁裸写颜色 hex，一律走
   # 令牌工具类、var(--color-*) 或 @theme；layout.css 是唯一豁免源（不在
   # 受检清单）。packages 的画布段位色板属领域计算色，不在范围（见
-  # scripts/check-hex-colors.py 头注）。
+  # scripts/check-hex-colors.ts 头注）。
   - repo: local
     hooks:
       - id: color-tokens
@@ -225,6 +222,6 @@ repos:
     hooks:
       - id: conventional-commit
         name: commit message follows Conventional Commits
-        entry: python3 scripts/check-commit-msg.py
+        entry: node scripts/check-commit-msg.ts
         language: system
         stages: [commit-msg]
