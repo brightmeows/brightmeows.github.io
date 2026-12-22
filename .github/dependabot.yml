@@ -24,6 +24,17 @@ updates:
       # 击穿了当时无 ignore 兜底的挂起项），0.19+ 由本条机械挡住。
       - dependency-name: "katex"
         versions: [">=0.19"]
+      # oxlint 1.98+ 的 type-aware 后端要求 contentMappers 配置显式传
+      # --runExternalCode，但 Oxlint 尚无传参通道（oxc#30721）；与根 tsconfig
+      # 的 contentMappers 冲突，挂起项见 AGENTS.md。
+      - dependency-name: "oxlint"
+        versions: [">=1.98"]
+      - dependency-name: "oxlint-tsgolint"
+        versions: [">=7.1.0"]
+      # oxfmt 0.83+ 原生格式化 .svelte 会改动存量组件文件，需单开全量格式化批次；
+      # 挂起项见 AGENTS.md。
+      - dependency-name: "oxfmt"
+        versions: [">=0.83"]
 
   - package-ecosystem: "github-actions"
     directory: "/"

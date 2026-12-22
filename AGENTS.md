@@ -247,6 +247,11 @@ CI 的 lint/test/format 不依赖 build 产物（把构建产物目录移走后�
   - 0.18.2 已由 dependabot 升入，事后实测风险未发生：katex.min.css 与渲染输出同版本，0.18 的内部 class 前缀化（`.strut` 改 `.katex-strut`）两侧一致，站点也无硬编码旧内部 class，数学页正常。
   - 0.19 还被 `pnpm-workspace.yaml` 的 overrides `katex: ^0.18.2` 钉住（dependabot 告警清理遗留），升级时需与 dependabot.yml 的 ignore 一并解除。
   - 触发条件：SvelTeX 放开 peer range 后升 0.19 并目检内容数学页（dependabot.yml 的 ignore 挡 0.19+，届时解除）。
+- **oxlint 1.98+ 与 oxlint-tsgolint 7.1+**：TS 7 的根 `tsconfig.json` 注册了 `contentMappers`，新 type-aware 后端要求传 `--runExternalCode`，Oxlint 尚无向后端传该参数的通道（oxc#30721）。
+  - 升级后 `pnpm lint` 直接报 `tsconfig.json` 的 `contentMappers` 为 Invalid tsconfig，后续 unused-disable 警告是 type-aware 规则未运行导致的次生噪声。
+  - 触发条件：Oxlint 支持向 type-aware 后端传 `--runExternalCode` 后，解除 dependabot.yml 的 ignore 并升级。
+- **oxfmt 0.83+**：0.83 与 0.84 切到原生 `.svelte` 格式化，会分别改动约 12 个与 31 个存量组件文件，属于纯格式差异。
+  - 触发条件：安排独立的 `.svelte` 全量格式化批次时升级到最新版，并跑全量格式化与检查；不要混进其他依赖更新。
 
 ## 其他挂起项
 
