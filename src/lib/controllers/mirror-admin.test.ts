@@ -1,16 +1,24 @@
+import type { MirrorTableItem } from "@brightmeows/mirror/types";
 import { describe, expect, it } from "vitest";
 
 import {
+  authorizeTable,
   collapseAdminEdit,
+  deleteMirrorTable,
+  disableTable,
   initialMirrorAdminState,
+  loadMirrorList,
   loadOverviewIfNeeded,
   openAdminEdit,
-  runAdminAction,
+  recheckMirrorTable,
+  runAdminMutation,
   toggleAdminEdit,
+  type AdminContext,
   type MirrorAdminDeps,
 } from "./mirror-admin";
 
 import type { AdminOverview } from "#lib/data/api/mirror-admin-api.js";
+import { setTableProtected } from "#lib/utils/mirror-tables.js";
 
 /**
  * 管理区状态转移的行为锁定测试：每条路径对应页面内实现的一条分支
@@ -38,17 +46,47 @@ const overview: AdminOverview = {
   trash: [],
 };
 
-function makeDeps(error?: Error): MirrorAdminDeps & { getCalls: () => number } {
+const item: MirrorTableItem = { name: "表 A", url: "https://a.example/x.json", dir_name: "[a] A" };
+const reloaded: MirrorTableItem[] = [{ name: "表 B", url: "https://b.example/y.json" }];
+
+function makeDeps(
+  error?: Error
+): MirrorAdminDeps & { getCalls: () => number; called: () => string[] } {
   let calls = 0;
-  const deps: MirrorAdminDeps & { getCalls: () => number } = {
+  const called: string[] = [];
+  const record = (name: string) => (): Promise<null> => {
+    called.push(name);
+    return Promise.resolve(null);
+  };
+  const deps: MirrorAdminDeps & { getCalls: () => number; called: () => string[] } = {
     fetchOverview: () => {
       calls += 1;
       if (error) return Promise.reject(error);
       return Promise.resolve(overview);
     },
+    loadTables: () => {
+      called.push("loadTables");
+      return Promise.resolve(reloaded);
+    },
+    submitDelete: record("submitDelete"),
+    authorize: record("authorize"),
+    disable: record("disable"),
+    meta: record("meta"),
+    recheck: record("recheck"),
+    replace: record("replace"),
+    restore: record("restore"),
     getCalls: () => calls,
+    called: () => called,
   };
   return deps;
+}
+
+function makeCtx(
+  deps: MirrorAdminDeps,
+  state = initialMirrorAdminState(),
+  tables: MirrorTableItem[] = [item]
+): AdminContext {
+  return { state, deps, tables };
 }
 
 describe("loadOverviewIfNeeded 总览缓存决策", () => {
@@ -129,59 +167,121 @@ describe("编辑卡展开", () => {
   });
 });
 
-describe("runAdminAction 写操作串行外壳", () => {
-  it("成功：设 ok 提示并返回 true", async () => {
-    let ran = false;
-    const result = await runAdminAction(
-      initialMirrorAdminState(),
-      () => {
-        ran = true;
-        return Promise.resolve();
-      },
-      "已保存"
+describe("loadMirrorList 清单加载", () => {
+  it("成功进 ready；失败落失败态并保留传入的旧列表", async () => {
+    const ok = await loadMirrorList(makeDeps(), false);
+    expect(ok.listState.phase).toBe("ready");
+    expect(ok.tables).toBe(reloaded);
+    const deps = makeDeps();
+    deps.loadTables = () => Promise.reject(new Error("net"));
+    const failed = await loadMirrorList(deps, true, undefined, [item]);
+    expect(failed.listState.phase).toBe("error");
+    expect(failed.tables).toEqual([item]);
+  });
+});
+
+describe("runAdminMutation 写操作串行外壳", () => {
+  it("成功：乐观更新先外泄、重拉结果再外泄，写 ok 提示", async () => {
+    const deps = makeDeps();
+    const seen: MirrorTableItem[][] = [];
+    const result = await runAdminMutation(
+      { ...makeCtx(deps), onTables: (next) => seen.push(next) },
+      {
+        call: (d) => d.authorize("u", "d", "add"),
+        okText: "已授权",
+        patchTables: (list) => setTableProtected(list, item.url, true),
+      }
     );
-    expect(ran).toBe(true);
+    expect(deps.called()).toEqual(["authorize", "loadTables"]);
+    expect(seen[0]?.[0]?.protected).toBe(true);
+    expect(seen[1]).toBe(reloaded);
+    expect(result.state.busy).toBe(false);
+    expect(result.state.notice).toEqual({ kind: "ok", text: "已授权" });
+    expect(result.tables).toBe(reloaded);
     expect(result.ok).toBe(true);
-    expect(result.state.busy).toBe(false);
-    expect(result.state.notice).toEqual({ kind: "ok", text: "已保存" });
   });
 
-  it("失败：翻译错误消息并返回 false", async () => {
-    const result = await runAdminAction(
-      initialMirrorAdminState(),
-      () => Promise.reject(new Error("boom")),
-      "ok"
-    );
-    expect(result.ok).toBe(false);
-    expect(result.state.notice).toEqual({ kind: "error", text: "boom" });
-    expect(result.state.busy).toBe(false);
-  });
-
-  it("忙时拒绝：状态不变、动作不执行", async () => {
-    let ran = false;
+  it("失败：翻译错误、保留旧列表；忙时拒绝：不调端点、不重拉", async () => {
+    const deps = makeDeps();
+    const failed = await runAdminMutation(makeCtx(deps), {
+      call: () => Promise.reject(new Error("boom")),
+      okText: "ok",
+    });
+    expect(failed.ok).toBe(false);
+    expect(failed.state.notice).toEqual({ kind: "error", text: "boom" });
+    expect(failed.tables).toEqual([item]);
     const busy = { ...initialMirrorAdminState(), busy: true };
-    const result = await runAdminAction(
-      busy,
-      () => {
-        ran = true;
-        return Promise.resolve();
-      },
-      "ok"
-    );
-    expect(result.ok).toBe(false);
-    expect(ran).toBe(false);
-    expect(result.state).toBe(busy);
+    const rejected = await runAdminMutation(makeCtx(deps, busy), {
+      call: (d) => d.replace("a", "b", "add"),
+      okText: "ok",
+    });
+    expect(rejected.ok).toBe(false);
+    expect(rejected.state).toBe(busy);
+    expect(deps.called()).toEqual([]);
   });
 
-  it("动作前置空提示，非 Error 值回落通用文案", async () => {
-    const withNotice = {
+  it("局部状态更新在重拉总览之前应用且随整 state 返回，不被外壳覆盖", async () => {
+    const deps = makeDeps();
+    const expanded = {
       ...initialMirrorAdminState(),
+      expandedUrl: item.url,
       notice: { kind: "ok" as const, text: "旧" },
     };
-    const result = await runAdminAction(withNotice, () => Promise.resolve(), "ok");
-    expect(result.state.notice).toEqual({ kind: "ok", text: "ok" });
-    // 动作前置空提示：上面的 withNotice 带旧提示，成功后应为新 ok 文案
-    const failed = await runAdminAction(withNotice, () => Promise.reject(new Error("boom")), "ok");
-    expect(failed.state.notice).toEqual({ kind: "error", text: "boom" });
+    const result = await runAdminMutation(makeCtx(deps, expanded), {
+      call: (d) => d.disable("u", "d", "add"),
+      okText: "新",
+      patchState: (next) => collapseAdminEdit(next, item.url),
+      reloadOverview: true,
+    });
+    expect(result.state.expandedUrl).toBeNull();
+    expect(result.state.notice).toEqual({ kind: "ok", text: "新" });
+    expect(result.state.overviewState).toBe("ready");
+    expect(result.state.overview).toBe(overview);
+    expect(deps.getCalls()).toBe(1);
+  });
+});
+
+describe("专用动作的端点接线", () => {
+  it("authorize 走源 URL 并乐观置 protected；disable 移除列表、收起编辑卡、重拉总览", async () => {
+    const deps = makeDeps();
+    const withFrom: MirrorTableItem = { ...item, url_from: "https://src.example/x.json" };
+    const seen: MirrorTableItem[][] = [];
+    await authorizeTable(
+      {
+        ...makeCtx(deps, initialMirrorAdminState(), [withFrom]),
+        onTables: (next) => seen.push(next),
+      },
+      withFrom,
+      "add",
+      "已授权"
+    );
+    expect(seen[0]?.[0]?.protected).toBe(true);
+    const expanded = { ...initialMirrorAdminState(), expandedUrl: item.url };
+    const disabled = await disableTable(makeCtx(deps, expanded), item, "备注", "已禁用");
+    expect(disabled.state.expandedUrl).toBeNull();
+    expect(disabled.state.overviewState).toBe("ready");
+    expect(deps.called()).toEqual(["authorize", "loadTables", "disable", "loadTables"]);
+  });
+
+  it("delete 与 recheck 只写提示不重拉清单；recheck 的 null 落 fail", async () => {
+    const deps = makeDeps();
+    const deleted = await deleteMirrorTable(initialMirrorAdminState(), deps, "[a] A", {
+      ok: "已删除",
+      fail: "删除失败",
+    });
+    expect(deleted.ok).toBe(true);
+    expect(deleted.state.notice).toEqual({ kind: "ok", text: "已删除" });
+    const rechecked = await recheckMirrorTable(deleted.state, deps, item.url, {
+      ok: "已派发",
+      fail: "派发失败",
+    });
+    expect(rechecked.notice).toEqual({ kind: "error", text: "派发失败" });
+    deps.recheck = () => Promise.reject(new Error("boom"));
+    const thrown = await recheckMirrorTable(rechecked, deps, item.url, {
+      ok: "已派发",
+      fail: "派发失败",
+    });
+    expect(thrown.notice).toEqual({ kind: "error", text: "boom" });
+    expect(deps.called()).toEqual(["submitDelete", "recheck"]);
   });
 });
