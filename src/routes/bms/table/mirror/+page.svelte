@@ -246,6 +246,8 @@
    * act 内做 api 调用与本地状态更新，执行后重拉清单；reloadOverview 时同步
    * 重拉管理区总览。返回是否执行成功（守卫与取消按 false），replace 与回收站
    * 动作的返回值供面板收起表单。
+   * busy 在页面侧守卫并即时写回（面板按钮据此禁用）；act 内对 admin 的局部
+   * 更新（收起编辑卡、刷新总览）在收尾时保留，只叠加 busy 复位与新提示。
    * recheck（异步派发重抓，自带单飞守卫与行内反馈）反馈形态不同质，
    * 刻意不走此入口，勿以统一为由收编。
    */
@@ -263,8 +265,11 @@
     ) {
       return false;
     }
+    if (admin.busy) return false;
+    const idle = admin;
+    admin = { ...admin, busy: true, notice: null };
     const result = await runAdminAction(
-      admin,
+      idle,
       async () => {
         await spec.act();
         await loadTables(true);
@@ -272,7 +277,7 @@
       },
       spec.okText
     );
-    admin = result.state;
+    admin = { ...admin, busy: false, notice: result.state.notice };
     return result.ok;
   }
 
