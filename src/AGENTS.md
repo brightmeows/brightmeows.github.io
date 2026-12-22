@@ -293,6 +293,8 @@ katex 选择器兼容性见 `src/lib/components/content/MarkdownContent.svelte` 
 - 链接两族分工：行内主链接（表名等）用 linkInline 令牌（accent 无下划线悬停提亮），正文强调链用 link-accent 全局类；动作性链接（教程、格式参考、返回列表、查看全部、搜索互链）按钮化为 btnGhostXs：保留 a 元素只换视觉不换元素（href、target、中键行为不动），导航与内容链接（顶栏、TOC、时间线条目、表名行内链）保持链接形态。
 - 搜索域、徽章与行内加载指示（spinnerSm/Md/Lg）各用 ui-classes 的对应家族令牌，新变体先进 ui-classes 再使用。
 - 机械守门是 `pnpm check:ui`（指纹集与豁免口径见 `scripts/check-ui-tokens.py` 头注），图标纪律守门是 `pnpm check:icons`。
+- **全局类只收跨消费者**：layout.css 的 @layer components 只放至少两个 `.svelte` 消费者的类，单消费者的样式跟组件走：纯工具类组合内联到 class 或进 ui-classes 令牌，带伪元素、`:has()` 或 rgba 的进组件 `<style>` 或先升 @theme 变量。样式与组件物理分离时，改组件要跨两个文件找样式。
+  机械守门是 `pnpm check:css`（消费者统计口径、运行时类豁免与存量 `BASELINE` 见 `scripts/check-css-colocation.py` 头注）；存量逐批迁出，迁一条删一条。
 
 - **图标单源 lucide**：UI 图标一律 @lucide/svelte 组件（stroke 线性画法），emoji 与文本符号不当图标用；手绘 SVG 仅剩品牌资产（GIF logo、BMS-IR 文字徽标）与 innerHTML 场景（标题锚点，path 数据取自 lucide 并注明来源）。机械守门是 `pnpm check:icons`（禁用集与豁免口径见脚本头注）。
   - 品牌标识另经 `BrandIcon`（fill currentColor）承载 Simple Icons 的官方 path（数据单源 `social.ts`），fill 实色画法与 lucide stroke 分工，仅用于社交链接。
