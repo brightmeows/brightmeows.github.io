@@ -1,0 +1,266 @@
+# prek 本地提交门槛配置（prek 专属 TOML，不兼容其他 hook 工具）。
+# 调度用 [priorities] 分组：svelte-kit-sync 单独先跑，其余 hook 同组并发。
+# priority 与 [priorities] 是 prek 扩展。
+#
+# All pnpm hooks use pass_filenames = false because the command operates
+# on the project as a whole, not individual files.
+# All pnpm hooks specify types = ["text"] so prek can skip early when
+# no text files are staged (only binary changes).
+#
+# 首次 clone 后执行 prek install：default_install_hook_types 同时安装提交前
+# 与提交信息两类 Git hook 入口。
+#:schema https://www.schemastore.org/prek.json
+
+default_install_hook_types = ["pre-commit", "commit-msg"]
+
+[priorities]
+sync = 0
+checks = 10
+
+[[repos]]
+repo = "local"
+
+# svelte-kit sync 单独先跑：package.json 的 lint/check 也各带一次 sync，
+# 但两者并发写 .svelte-kit 有竞态；hook 层拆出 sync，并改用不带 sync 的
+# pnpm oxlint 与 pnpm svelte-check。
+[[repos.hooks]]
+id = "svelte-kit-sync"
+name = "svelte-kit sync"
+entry = "pnpm exec svelte-kit sync"
+language = "system"
+types = ["text"]
+pass_filenames = false
+stages = ["pre-commit"]
+priority = "sync"
+
+[[repos.hooks]]
+id = "format-check"
+name = "pnpm format:check"
+# exit non-zero if any file differs
+entry = "pnpm format:check"
+language = "system"
+types = ["text"]
+pass_filenames = false
+stages = ["pre-commit"]
+priority = "checks"
+
+[[repos.hooks]]
+id = "markdownlint"
+name = "pnpm check:md"
+entry = "pnpm check:md"
+language = "system"
+types = ["markdown"]
+pass_filenames = false
+stages = ["pre-commit"]
+priority = "checks"
+
+[[repos.hooks]]
+id = "docs-refs"
+name = "pnpm check:docs"
+entry = "pnpm check:docs"
+language = "system"
+types = ["markdown"]
+pass_filenames = false
+stages = ["pre-commit"]
+priority = "checks"
+
+[[repos.hooks]]
+id = "lint"
+name = "pnpm oxlint"
+entry = "pnpm oxlint"
+language = "system"
+types = ["text"]
+pass_filenames = false
+stages = ["pre-commit"]
+priority = "checks"
+
+[[repos.hooks]]
+id = "svelte-check"
+name = "pnpm svelte-check"
+entry = "pnpm svelte-check"
+language = "system"
+types = ["text"]
+pass_filenames = false
+stages = ["pre-commit"]
+priority = "checks"
+
+[[repos.hooks]]
+id = "mirror-typecheck"
+name = "pnpm check:mirror"
+entry = "pnpm check:mirror"
+language = "system"
+types = ["text"]
+pass_filenames = false
+stages = ["pre-commit"]
+priority = "checks"
+
+[[repos.hooks]]
+id = "bms-typecheck"
+name = "pnpm check:bms"
+entry = "pnpm check:bms"
+language = "system"
+types = ["text"]
+pass_filenames = false
+stages = ["pre-commit"]
+priority = "checks"
+
+[[repos.hooks]]
+id = "worker-typecheck"
+name = "pnpm check:worker"
+entry = "pnpm check:worker"
+language = "system"
+types = ["text"]
+pass_filenames = false
+stages = ["pre-commit"]
+priority = "checks"
+
+[[repos.hooks]]
+id = "vitest"
+name = "pnpm test"
+entry = "pnpm test"
+language = "system"
+types = ["text"]
+pass_filenames = false
+stages = ["pre-commit"]
+priority = "checks"
+
+# Detect invisible or confusable Unicode characters that look like
+# ASCII equivalents, which can hide in string literals, comments, or
+# documentation and cause subtle bugs or security issues.
+#
+# Codepoints checked (all UTF-8 encoded via printf \xNN):
+#   U+2010/2011/2012  HYPHEN / NB HYPHEN / FIGURE DASH  looks like -
+#   U+2212  MINUS SIGN                                   looks like -
+#   U+00A0  NO-BREAK SPACE                               looks like space
+#   U+202F  NARROW NB SPACE                              looks like space
+#   U+200B  ZERO WIDTH SPACE                             invisible
+#   U+FEFF  BOM                                          invisible
+[[repos.hooks]]
+id = "no-confusable-unicode"
+name = "no confusable Unicode dashes/spaces (use ASCII instead)"
+entry = '''
+bash -c '! rg -l -e "$(printf "\xe2\x80\x90")" -e "$(printf "\xe2\x80\x91")" -e "$(printf "\xe2\x80\x92")" -e "$(printf "\xe2\x88\x92")" -e "$(printf "\xc2\xa0")"    -e "$(printf "\xe2\x80\xaf")" -e "$(printf "\xe2\x80\x8b")" -e "$(printf "\xef\xbb\xbf")" "$@"' _
+'''
+language = "system"
+types = ["text"]
+stages = ["pre-commit"]
+priority = "checks"
+
+# 中文文本引号规范（GB/T 15834-2011）：中文表达必须用弯引号。
+# Markdown 扫直引号与直角/全角无向引号（跳过 frontmatter、代码块与
+# HTML 标签）；代码与配置只扫直角与全角无向引号（ASCII 直引号是语法）。
+# static/ 是数据资产（含日文原文）不扫；行内含 cn-quotes-ignore 可豁免。
+# 受检扩展名与 static 排除规则在脚本的 PATHSPECS。
+# 日语内容（messages/ja.json 与 *.ja.md）按路径跳过，见脚本头注。
+[[repos.hooks]]
+id = "cn-quotes"
+name = "Chinese quotes follow GB/T 15834-2011"
+entry = "pnpm check:quotes"
+language = "system"
+types = ["text"]
+pass_filenames = false
+stages = ["pre-commit"]
+priority = "checks"
+
+# UI 模板图标纪律：src 下 .svelte 不得用 emoji 与文本符号当图标，
+# 一律走 @lucide/svelte（stroke 线性画法）；文案排版箭头不在禁用集。
+# 禁用字符集见 scripts/check-ui-icons.ts 头注；受检范围
+# （仅 .svelte）在脚本的 PATHSPECS。
+[[repos.hooks]]
+id = "ui-icons"
+name = "UI templates use lucide icons (no emoji/symbol glyphs)"
+entry = "pnpm check:icons"
+language = "system"
+types = ["text"]
+pass_filenames = false
+stages = ["pre-commit"]
+priority = "checks"
+
+# 按钮与链接令牌纪律：src 下 .svelte 的按钮/筛选 chip 不得手写皮肤指纹
+# （cursor-pointer 配圆角或描边加底色），a 元素不得裸用 text-accent；
+# 一律走 ui-classes 令牌（按钮/chip 家族与 linkInline）或 link-accent。
+# 玻璃与图标原语组件（src/lib/components/ui）整体豁免，圆形
+# （rounded-full）形态豁免。指纹集与豁免口径见脚本头注；受检范围
+# （仅 .svelte）在脚本的 PATHSPECS。
+[[repos.hooks]]
+id = "ui-tokens"
+name = "UI buttons/chips/links use ui-classes tokens"
+entry = "pnpm check:ui"
+language = "system"
+types = ["text"]
+pass_filenames = false
+stages = ["pre-commit"]
+priority = "checks"
+
+# 语义色十六进制字面量纪律：src 下 .svelte/.ts 禁裸写颜色 hex，一律走
+# 令牌工具类、var(--color-*) 或 @theme；layout.css 是唯一豁免源（不在
+# 受检清单）。packages 的画布段位色板属领域计算色，不在范围（见
+# scripts/check-hex-colors.ts 头注）。
+[[repos.hooks]]
+id = "color-tokens"
+name = "no raw hex colors outside token sources"
+entry = "pnpm check:colors"
+language = "system"
+types = ["text"]
+pass_filenames = false
+stages = ["pre-commit"]
+priority = "checks"
+
+# 全局类归位纪律：layout.css 的 @layer components 只收跨消费者类（至少
+# 两个 .svelte 消费者，穿透 ui-classes 令牌统计），单消费者的样式跟组件
+# 走。新单消费者类直接拦；存量在脚本 BASELINE 逐批迁出，过期条目也拦。
+# 恒全量扫描（消费者统计需要全部 .svelte），不传文件清单。
+[[repos.hooks]]
+id = "css-colocation"
+name = "layout.css @layer components holds only multi-consumer classes"
+entry = "pnpm check:css"
+language = "system"
+types = ["text"]
+pass_filenames = false
+stages = ["pre-commit"]
+priority = "checks"
+
+# 同一事实在不能 import 配置的地方（wrangler.jsonc、工作流 YAML、版本文件）
+# 必须与 config/site.json 一致；纯离线、毫秒级。
+[[repos.hooks]]
+id = "site-config"
+name = "config/site.json consistency with workflows and wrangler"
+entry = "node scripts/check-site-config.ts"
+language = "system"
+files = '^(config/site\.json|wrangler\.jsonc|\.nvmrc|package\.json)$|^\.github/workflows/.*\.ya?ml$'
+pass_filenames = false
+stages = ["pre-commit"]
+priority = "checks"
+
+# i18n 覆盖：两语 key 对称与占位符一致、引用/死 key、残留中日韩字符
+# 与英文值漏翻；纯离线、毫秒级。
+[[repos.hooks]]
+id = "i18n-coverage"
+name = "i18n messages coverage and CJK residue"
+entry = "node scripts/check-i18n-coverage.ts"
+language = "system"
+types = ["text"]
+pass_filenames = false
+stages = ["pre-commit"]
+priority = "checks"
+
+# 导出函数 JSDoc 覆盖：导出契约必须有非空文档描述；纯离线、毫秒级。
+# oxlint 原生实现 jsdoc/require-jsdoc 后退役换规则（见 scripts/AGENTS.md）。
+[[repos.hooks]]
+id = "jsdoc-coverage"
+name = "exported functions have JSDoc"
+entry = "node scripts/check-jsdoc.ts"
+language = "system"
+types = ["text"]
+pass_filenames = false
+stages = ["pre-commit"]
+priority = "checks"
+
+# 提交信息遵循 Conventional Commits（见 AGENTS.md“提交格式”）
+[[repos.hooks]]
+id = "conventional-commit"
+name = "commit message follows Conventional Commits"
+entry = "node scripts/check-commit-msg.ts"
+language = "system"
+stages = ["commit-msg"]
+priority = "checks"

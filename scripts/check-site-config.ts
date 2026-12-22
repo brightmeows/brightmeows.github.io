@@ -11,7 +11,7 @@
  * 5. `wrangler.jsonc` 的 `vars` 与 `r2.base`/`r2.manifestObject` 一致，且不引入
  *    配置之外的键（Worker 从 env 读这两个值，这里是它们的守门）
  *
- * 纯读、不联网、毫秒级，进 pre-commit 与 CI。用法：`node scripts/check-site-config.ts`
+ * 纯读、不联网、毫秒级，进 prek hook 与 CI。用法：`node scripts/check-site-config.ts`
  */
 
 import { existsSync, readFileSync, readdirSync } from "node:fs";

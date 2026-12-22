@@ -16,7 +16,7 @@
 
 ## Commands
 
-- **本地门槛与 CI 覆盖关系**：pre-commit hooks 已覆盖 CI lint job 的全部检查（lint、check、三包 typecheck、config、i18n、jsdoc、md、docs、icons、ui、colors、css），外加 format 与 test，提交时自动全量跑，不要绕过。
+- **本地门槛与 CI 覆盖关系**：prek hooks 已覆盖 CI lint job 的全部检查（lint、check、三包 typecheck、config、i18n、jsdoc、md、docs、icons、ui、colors、css），外加 format 与 test，提交时自动全量跑，不要绕过。
   - 本地与 CI 存在环境差异，hooks 全绿不等于 CI 全绿。push 后仍要盯 CI 结果，扫描类检查以 CI 为最终闸。#417 的 check:i18n 曾本地 hook 放行多行注释而 CI 拦截，根因未定论。
   - 扫描类检查脚本经 `scripts/tracked.ts` 自己调 `git ls-files` 取清单：受检范围写在各脚本头注下的 `PATHSPECS`，
     pathspec 作为独立参数直传 git、不经 shell，package.json 里只写 `node scripts/<脚本>.ts`。新增同型检查照此办理。
@@ -30,11 +30,11 @@
 - `node scripts/fetch-table-once.ts --url=<表源> --request-id=<id> --out-dir=./out [--mode=add|recheck]`：单表抓取（复用管线抓取与命名逻辑）：数据目录供 `fetch-table` 工作流上传到 R2，抓取结果与状态经内部接口写进 D1
 - `pnpm test:parity`：手动新旧实现对拍（用公开 R2 基线与归档工具 v0.4.2 的二进制，逐对象比对表数据与 tables.json；`PARITY_LIMIT` 可只对拍前 N 张表）
   - v2 索引解码回目录集合，与旧实现的 v1 索引逐 term 比对，锁定紧凑格式不改变语义。
-- `pnpm check:quotes`：全量中文引号检查（扩展名与 `static/` 排除规则在脚本的 `PATHSPECS`，pre-commit 与 CI 共用）
-- `pnpm check:icons`：UI 模板图标纪律检查（src 下 `.svelte` 禁 emoji 与符号图标；范围与禁用集见脚本头注，pre-commit 与 CI 共用）
-- `pnpm check:ui`：按钮与链接令牌纪律检查（src 下 `.svelte` 的按钮/chip 禁手写皮肤指纹、a 元素禁裸用 text-accent、圆角默认档越出玻璃阶梯；范围与指纹集见脚本头注，pre-commit 与 CI 共用）
+- `pnpm check:quotes`：全量中文引号检查（扩展名与 `static/` 排除规则在脚本的 `PATHSPECS`，prek hook 与 CI 共用）
+- `pnpm check:icons`：UI 模板图标纪律检查（src 下 `.svelte` 禁 emoji 与符号图标；范围与禁用集见脚本头注，prek hook 与 CI 共用）
+- `pnpm check:ui`：按钮与链接令牌纪律检查（src 下 `.svelte` 的按钮/chip 禁手写皮肤指纹、a 元素禁裸用 text-accent、圆角默认档越出玻璃阶梯；范围与指纹集见脚本头注，prek hook 与 CI 共用）
 - `pnpm check:md`：markdownlint 全量检查（配置在 `.markdownlint.toml`，default 全规则、行宽 200；`content/` 文章因 CJK 软换行渲染约束关闭 MD013/MD025/MD033，
-  `src/routes/` 路由级 md 的 h1 由标题卡组件承担故关闭 MD041，分流写法在 `scripts/check-md.sh`；pre-commit 与 CI 共用）
+  `src/routes/` 路由级 md 的 h1 由标题卡组件承担故关闭 MD041，分流写法在 `scripts/check-md.sh`；prek hook 与 CI 共用）
 - `R2_BUCKET=<桶名> node scripts/check-r2-cors.ts`：与线上桶 CORS policy 比对（需 Cloudflare 凭据；只读）
 - `node scripts/check-redirect-rules.ts`：与线上三个 zone 的旧主机 301 规则比对（需 `CLOUDFLARE_RULES_TOKEN`；只读）
 - `pnpm check:cache`：与线上 zone 的 `http_request_cache_settings` entrypoint 比对（需 `RULES_TOKEN`；只读）
@@ -45,24 +45,24 @@
   - Markdown（`.md`/`.svx`）扫直引号、全角无向引号与直角引号，跳过 frontmatter、代码块、行内代码与 HTML 标签（这些位置的引号是语法）。
   - 代码与配置类型只扫直角引号与全角无向引号（ASCII 直引号在代码里是字符串与语法，无法与注释引号机械区分，不扫）。
   - `static/` 为数据资产（含日文原文）不扫；行内含 `cn-quotes-ignore` 注释可豁免单行（字符映射表、测试断言等“引号即数据”场景，豁免与原因就近可见）。
-  - `pnpm check:quotes` 调用它，pre-commit 与 CI 共用同一份扩展名清单。
+  - `pnpm check:quotes` 调用它，prek hook 与 CI 共用同一份扩展名清单。
   - 日语内容豁免（`messages/ja.json` 与 `*.ja.md`）：日语正式引号为 U+300C/U+300D，与简中排版规则不同，不适用本检查；其余门槛（易混淆字符、i18n 覆盖）照常约束这些文件。
-- `scripts/check-commit-msg.ts`：Conventional Commits 格式校验（见根 `AGENTS.md` 的“提交格式”节），pre-commit commit-msg stage 与 CI 的 PR job 共用。
+- `scripts/check-commit-msg.ts`：Conventional Commits 格式校验（见根 `AGENTS.md` 的“提交格式”节），prek commit-msg stage 与 CI 的 PR job 共用。
 - `scripts/check-ui-icons.ts`：UI 模板图标纪律：`src/**/*.svelte` 禁用 emoji 主区（U+1F300 至 U+1FAFF）与历史图标符号（⏳⚠✓✕✗▶▼○），图标一律走 @lucide/svelte 组件。
   - 文案层排版箭头（→，U+2192）不在禁用集。
-  - `pnpm check:icons` 调用它，pre-commit 与 CI 共用。
+  - `pnpm check:icons` 调用它，prek hook 与 CI 共用。
 - `scripts/check-ui-tokens.ts`：按钮与链接令牌纪律：任意元素的 class 禁圆角默认档 rounded-sm/md/lg/xl/2xl（rounded-full 圆形豁免，玻璃阶梯 rounded-glass-* 兼作全站圆角尺）。
   - button/label 元素的 class 禁 cursor-pointer 配圆角或“描边加底色”的 chip 皮肤指纹；a 元素禁裸用 text-accent（行内主链接走 linkInline、正文强调链走 link-accent）。
   - 皮肤指纹规则豁免玻璃与图标原语组件（`src/lib/components/ui/`，视觉形态定义本体）；圆角尺规则对 ui/ 同样生效。
-  - `pnpm check:ui` 调用它，pre-commit 与 CI 共用。
+  - `pnpm check:ui` 调用它，prek hook 与 CI 共用。
 - `scripts/check-hex-colors.ts`：语义色十六进制字面量守门：src 下 `.svelte`/`.ts` 禁 `#RRGGBB`/`#RRGGBBAA` 六与八位字面量（三、四位 shorthand 刻意不拦，全 hex 英文词会撞锚点串误报），一律走令牌工具类、var(--color-*) 或 @theme。
   - `src/routes/layout.css`（@theme 与主题块）是唯一豁免源，不在受检清单。packages 的画布段位色板（levelSegmentColor）属领域计算色，不在范围。
-  - `pnpm check:colors` 调用它，pre-commit 与 CI 共用。
+  - `pnpm check:colors` 调用它，prek hook 与 CI 共用。
 - `scripts/check-css-colocation.ts`：全局类归位纪律：`src/routes/layout.css` 的 @layer components 内每个类选择器，在 src 下的 `.svelte` 消费者文件数至少为 2（穿透 ui-classes 令牌统计，`*Class` 结尾的 prop 也算消费者）。
   - 运行时由 JS 加到元素上的类（拖拽态、rehype 包装表格）不计；单消费者存量在脚本 `BASELINE` 按迁移批次登记，条目随迁移删除，过期条目同样拦截。
-  - 恒全量扫描，不接 argv 文件清单。`pnpm check:css` 调用它，pre-commit 与 CI 共用。
+  - 恒全量扫描，不接 argv 文件清单。`pnpm check:css` 调用它，prek hook 与 CI 共用。
 - `scripts/check-site-config.ts`：离线一致性校验（五条断言：wrangler routes 与 worker hosts 完全一致、工作流无硬编码域名、CORS 覆盖 `origin`、版本来源唯一（devEngines 范围加工作流不传 pnpm 版本）、wrangler vars 与 R2 配置一致）。
-  - `pnpm check:config` 调用它，pre-commit 与 CI 都跑。
+  - `pnpm check:config` 调用它，prek hook 与 CI 都跑。
 - `scripts/check-i18n-coverage.ts`：i18n 覆盖校验，七条断言：
   - 三语 key 对称、占位符一致；
   - 源码引用与 Worker 错误码常量表（`@brightmeows/mirror/api` 的 `API_ERROR_CODES` 全部值）与共享表强验证消息键表（`@brightmeows/mirror/shared-strict` 的 `STRICT_EDITOR_MESSAGE_KEYS`，动态键的单一来源）存在于 messages；
@@ -71,19 +71,19 @@
   - src 残留中日韩字符（注释/console/测试/AGENTS/领域术语按豁免清单）；
   - en 值漏翻（语言自称键豁免）。
   - 参与域两层命名：editor/shared/admin/bmsdata/topbar/table 的 key 必须 `<域>.<组>.<名>`（`TWO_LEVEL_DOMAINS` 清单；api 协议域与 mirror/common/search/batch 散装域豁免）。
-  - `pnpm check:i18n` 调用它，pre-commit 与 CI 都跑；豁免口径见脚本头注。
+  - `pnpm check:i18n` 调用它，prek hook 与 CI 都跑；豁免口径见脚本头注。
 - `scripts/check-jsdoc.ts`：导出函数 JSDoc 覆盖校验：`export function` 与 `export const` 箭头/函数表达式必须有 `/** */` 且去掉 tag 行后有非空描述。
   - 范围 `src/`、`packages/`、`scripts/` 的非测试 `.ts`（`.svelte` 组件脚本与 `*.test.ts` 豁免，`.d.ts` 与 paraglide 生成物不参与）。
-  - `pnpm check:jsdoc` 调用它，pre-commit 与 CI 都跑；判定逻辑拆纯函数由相邻单测锁定。
+  - `pnpm check:jsdoc` 调用它，prek hook 与 CI 都跑；判定逻辑拆纯函数由相邻单测锁定。
   - TS 7 根导出不再提供编译器 API，脚本经 `typescript/sync` 调原生编译器创建 SourceFile，AST 判定用 `typescript/ast` 的类型与守卫。
   - oxlint 原生未实现 `jsdoc/require-jsdoc`，JS 插件机制承载 eslint-plugin-jsdoc 仍为 alpha，故自造；原生实现该规则后退役换规则。
 - `scripts/check-r2-cors.ts`：只读比对桶 CORS policy 与配置（需 `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID`/`R2_BUCKET`）；不在日常 CI 跑，由 `config-drift.yml` 在配置变更的 PR 与手动触发时调用。
 - `scripts/check-redirect-rules.ts`：只读比对三个 zone 的 `http_request_dynamic_redirect` entrypoint 与 `config/redirects.json`。
   - 凭据：需 `CLOUDFLARE_RULES_TOKEN`，权限 `Zone / Dynamic URL Redirects / Read` 加 `Zone / Zone / Read`，scoped 到三个 zone。
-  - 由 `config-drift.yml` 在配置变更的 PR、每周 schedule 与手动触发时调用，不在 pre-commit 跑。
+  - 由 `config-drift.yml` 在配置变更的 PR、每周 schedule 与手动触发时调用，不在 prek hook 跑。
 - `scripts/check-cache-rules.ts`：只读比对 zone 的 `http_request_cache_settings` entrypoint 与 `config/cache-rules.json`。
   - 凭据：复用 `RULES_TOKEN`；它已有 `Zone / Zone / Read`，补 `Cache Settings Read`（或 `Cache Rules Read`），scoped 到三个 zone。
-  - 由 `config-drift.yml` 在配置变更的 PR、每周 schedule 与手动触发时调用，不在 pre-commit 跑。
+  - 由 `config-drift.yml` 在配置变更的 PR、每周 schedule 与手动触发时调用，不在 prek hook 跑。
 - `scripts/redirect-rules.ts`：旧主机 301 的配置解析、表达式与规则构造、线上规则归一化与比对纯函数；`scripts/redirect-rules.test.ts` 锁定这些逻辑。
 - `scripts/cache-rules.ts`：R2 缓存规则的配置解析、表达式与规则构造、线上规则归一化与比对纯函数；`scripts/cache-rules.test.ts` 锁定这些逻辑。
   - R2 主机取 `config/site.json` 的 `r2.base`，zone 取 `origin`；`config/cache-rules.json` 只存文件名、ref、描述与 TTL。
