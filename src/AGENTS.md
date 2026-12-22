@@ -294,7 +294,8 @@ katex 选择器兼容性见 `src/lib/components/content/MarkdownContent.svelte` 
 - 搜索域、徽章与行内加载指示（spinnerSm/Md/Lg）各用 ui-classes 的对应家族令牌，新变体先进 ui-classes 再使用。
 - 机械守门是 `pnpm check:ui`（指纹集与豁免口径见 `scripts/check-ui-tokens.ts` 头注），图标纪律守门是 `pnpm check:icons`。
 - **全局类只收跨消费者**：layout.css 的 @layer components 只放至少两个 `.svelte` 消费者的类，单消费者的样式跟组件走：纯工具类组合内联到 class 或进 ui-classes 令牌，带伪元素、`:has()` 或 rgba 的进组件 `<style>` 或先升 @theme 变量。样式与组件物理分离时，改组件要跨两个文件找样式。
-  机械守门是 `pnpm check:css`（消费者统计口径、运行时类豁免与存量 `BASELINE` 见 `scripts/check-css-colocation.ts` 头注）；存量逐批迁出，迁一条删一条。
+  组件 `<style>` 里用 `@apply` 先 `@reference` layout.css（路径相对组件文件），运行时 JS 加到元素上的类走 `:global()`；样板见 `src/lib/components/ui/ConfirmDialog.svelte` 与 `src/lib/components/content/MarkdownContent.svelte`。
+  机械守门是 `pnpm check:css`（消费者统计口径与运行时类豁免见 `scripts/check-css-colocation.ts` 头注）。
 
 - **图标单源 lucide**：UI 图标一律 @lucide/svelte 组件（stroke 线性画法），emoji 与文本符号不当图标用；手绘 SVG 仅剩品牌资产（GIF logo、BMS-IR 文字徽标）与 innerHTML 场景（标题锚点，path 数据取自 lucide 并注明来源）。机械守门是 `pnpm check:icons`（禁用集与豁免口径见脚本头注）。
   - 品牌标识另经 `BrandIcon`（fill currentColor）承载 Simple Icons 的官方 path（数据单源 `social.ts`），fill 实色画法与 lucide stroke 分工，仅用于社交链接。

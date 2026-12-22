@@ -59,6 +59,13 @@
   const showHealth = $derived(adminUi.isAdmin);
   const columnCount = $derived(6 + (showHealth ? 1 : 0) + (showActions ? 1 : 0));
 
+  // 粘性表头：合并为单表后滚动时保持列名可见，贴着视口顶部，顶栏下滑时隐藏；
+  // 行头列与列头的交叉格双向粘附，z 压过两个单向粘附
+  const thSticky = "sticky top-0 z-10 bg-(--color-th-sticky)";
+  const thCornerSticky = "sticky top-0 left-0 z-20 bg-(--color-th-sticky)";
+  const tagAccentSm =
+    "rounded-glass-xl bg-accent/30 px-5 py-1.5 text-[1rem] font-bold text-white shadow-[0_2px_8px_rgba(0,0,0,0.2)]";
+
   function scrollToTag1(tag1: string): void {
     const id = `tag1-group-${slugifyTag(tag1)}`;
     const el = document.getElementById(id);
@@ -184,31 +191,31 @@
             </colgroup>
             <thead class="max-sm:hidden">
               <tr>
-                <th class="table-th-compact table-th-sticky" scope="col">
+                <th class="table-th-compact {thSticky}" scope="col">
                   {m["common.th_select"]()}
                 </th>
-                <th class="table-th-compact table-th-corner-sticky" scope="col">
+                <th class="table-th-compact {thCornerSticky}" scope="col">
                   {m["common.th_symbol"]()}
                 </th>
-                <th class="table-th-compact table-th-sticky" scope="col">
+                <th class="table-th-compact {thSticky}" scope="col">
                   {m["common.th_name"]()}
                 </th>
-                <th class="table-th-compact table-th-sticky px-2 whitespace-nowrap" scope="col">
+                <th class="table-th-compact {thSticky} px-2 whitespace-nowrap" scope="col">
                   {m["mirror.th_auth"]()}
                 </th>
                 {#if showHealth}
-                  <th class="table-th-compact table-th-sticky px-2 whitespace-nowrap" scope="col">
+                  <th class="table-th-compact {thSticky} px-2 whitespace-nowrap" scope="col">
                     {m["mirror.th_health"]()}
                   </th>
                 {/if}
-                <th class="table-th-compact table-th-sticky" scope="col">
+                <th class="table-th-compact {thSticky}" scope="col">
                   {m["common.th_mirror"]()}
                 </th>
-                <th class="table-th-compact table-th-sticky" scope="col">
+                <th class="table-th-compact {thSticky}" scope="col">
                   {m["common.th_origin"]()}
                 </th>
                 {#if showActions}
-                  <th class="table-th-compact table-th-sticky px-2 whitespace-nowrap" scope="col">
+                  <th class="table-th-compact {thSticky} px-2 whitespace-nowrap" scope="col">
                     {m["mirror.th_actions"]()}
                   </th>
                 {/if}
@@ -229,7 +236,7 @@
                         indeterminate={tag1 === CheckboxState.Indeterminate}
                         onchange={(v: boolean) => onTag1Change(v, g)}
                       />
-                      <span class="tag-accent-sm">{g.tag1}</span>
+                      <span class={tagAccentSm}>{g.tag1}</span>
                     </div>
                   </td>
                 </tr>
@@ -250,7 +257,7 @@
                           indeterminate={tag2 === CheckboxState.Indeterminate}
                           onchange={(v: boolean) => onTag2Change(v, sg)}
                         />
-                        <h3 class="tag-accent-sm">{sg.tag2}</h3>
+                        <h3 class={tagAccentSm}>{sg.tag2}</h3>
                         <span class="text-[0.85rem] text-white-50">
                           ({sg.items.length})
                         </span>

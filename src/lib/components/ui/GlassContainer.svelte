@@ -48,9 +48,9 @@
 
 <div
   {id}
-  class="glass-base glass-shadow-md block bg-glass {paddingConfig[padding]} {roundedConfig[
-    rounded
-  ]} {className}"
+  class="glass-base block bg-glass shadow-[var(--glass-lighting),0_8px_32px_rgba(0,0,0,0.3)] {paddingConfig[
+    padding
+  ]} {roundedConfig[rounded]} {className}"
   class:animate-fadeIn={animate}
   style={styleToString(style)}
 >

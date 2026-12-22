@@ -5,15 +5,13 @@
  *
  * - @layer components 内选择器位置出现的每个类，在 src 下的消费者文件数
  *   不足 MIN_CONSUMERS：单消费者的样式迁回消费者。纯 @apply 组合直接内联
- *   到 class 或进 ui-classes 令牌；含 rgba 字面量的先升 @theme 变量再迁。
- * - BASELINE 条目过期：类已迁出 layout.css 或消费者已达线时仍留在表里。
- *   条目随迁移删除，表清零后删表。
+ *   到 class 或进 ui-classes 令牌；带伪元素、:has() 或 color-mix 的进组件
+ *   <style>（@reference layout.css 后 @apply）或先升 @theme 变量。
  *
  * 消费者统计穿透 ui-classes 令牌：令牌串含该类时，令牌的导入方也是该类
  * 的消费者；class 属性与 *Class 结尾的 prop（如 PageShell 的 mainClass）
- * 都算。不计 RUNTIME_CLASSES：由 JS 在运行时加到元素上的类（拖拽态、
- * rehype 产物），没有组件的 scoped 样式能承载。@apply 行与属性选择器不在
- * 选择器位置，无类名。
+ * 都算。不计 RUNTIME_CLASSES：由 JS 在运行时加到元素上的拖拽态类，没有
+ * 组件的 scoped 样式能承载。@apply 行与属性选择器不在选择器位置，无类名。
  *
  * 恒全量扫描（消费者统计需要全部 .svelte），不接 argv 文件清单；prek 的
  * hook 配 pass_filenames = false。
@@ -30,27 +28,9 @@ const PATHSPECS = [LAYOUT_CSS, "src/**/*.svelte", UI_CLASSES];
 
 const MIN_CONSUMERS = 2;
 
-// 运行时由 JS 加到元素上的类：拖拽态挂根元素与行、rehype 包装表格，
+// 运行时由 JS 加到元素上的类：拖拽态挂根元素与行，
 // 不在任何组件模板的 class 属性里，scoped 样式够不着
-const RUNTIME_CLASSES = new Set(["dnd-grabbing", "dnd-lift", "md-table-wrapper"]);
-
-// 单消费者存量：值是迁移批次。条目随迁移删除，表清零后删表。
-// A1 内联：纯 @apply 组合或纯变量设置，工具类串搬到消费者 class。
-// A2 scoped：带伪元素、:has()、rgba 或 color-mix，进消费者 <style> 或先升 @theme 变量。
-const BASELINE: Record<string, string> = {
-  "confirm-dialog": "A2 scoped",
-  "dnd-handle": "A2 scoped",
-  "dnd-handle-wrap": "A2 scoped",
-  "dnd-keyhint": "A2 scoped",
-  "entries-large-table": "A2 scoped",
-  "glass-shadow-md": "A2 scoped",
-  "glass-shadow-sm": "A2 scoped",
-  "markdown-content": "A2 scoped",
-  "table-th-corner-sticky": "A2 scoped",
-  "table-th-sticky": "A2 scoped",
-  "tag-accent": "A2 scoped",
-  "tag-accent-sm": "A2 scoped",
-};
+const RUNTIME_CLASSES = new Set(["dnd-grabbing", "dnd-lift"]);
 
 const LAYER_HEAD = /@layer components\s*\{/u;
 const APPLY_STMT = /@apply[^;]*;/gu;
@@ -196,7 +176,7 @@ function main(): number {
 
   const failed: string[] = [];
   for (const cls of [...classes].sort()) {
-    if (RUNTIME_CLASSES.has(cls) || Object.hasOwn(BASELINE, cls)) continue;
+    if (RUNTIME_CLASSES.has(cls)) continue;
     const files = consumers.get(cls) ?? new Set<string>();
     if (files.size < MIN_CONSUMERS) {
       const names = [...files].sort().join(", ") || "无";
@@ -204,16 +184,8 @@ function main(): number {
     }
   }
 
-  for (const cls of Object.keys(BASELINE).sort()) {
-    if (!classes.has(cls)) {
-      failed.push(`BASELINE: .${cls} 已不在 @layer components，删除条目`);
-    } else if ((consumers.get(cls)?.size ?? 0) >= MIN_CONSUMERS) {
-      failed.push(`BASELINE: .${cls} 消费者已达 ${MIN_CONSUMERS}，删除条目`);
-    }
-  }
-
   if (failed.length > 0) {
-    console.error("@layer components 存在单消费者类或过期 baseline 条目：");
+    console.error("@layer components 存在单消费者类：");
     for (const item of failed) console.error(`  ${item}`);
     return 1;
   }

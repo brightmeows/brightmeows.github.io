@@ -142,6 +142,16 @@
   });
 </script>
 
+<style lang="postcss">
+  @reference "../../../routes/layout.css";
+
+  /* markdown 表格滚动容器：语义表格保持 display:table，横向溢出由容器承载；
+   * 包装 div 由脚本在渲染后插入，不进 Svelte 作用域 */
+  .markdown-content :global(.md-table-wrapper) {
+    @apply mb-4 overflow-x-auto rounded-glass-sm focus-visible:ring-2 focus-visible:ring-accent/60;
+  }
+</style>
+
 <div
   bind:this={container}
   class={[

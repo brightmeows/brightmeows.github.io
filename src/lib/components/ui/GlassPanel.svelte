@@ -49,9 +49,9 @@
 
 <div
   {id}
-  class="glass-base glass-shadow-sm bg-glass {paddingConfig[padding]} {roundedConfig[
-    rounded
-  ]} {className}"
+  class="glass-base bg-glass shadow-[var(--glass-lighting),0_4px_30px_rgba(0,0,0,0.1)] {paddingConfig[
+    padding
+  ]} {roundedConfig[rounded]} {className}"
   class:overflow-hidden={overflow}
   style={styleToString(style)}
 >

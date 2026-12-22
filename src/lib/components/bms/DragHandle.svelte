@@ -21,6 +21,25 @@
   const grabbed = $derived(dnd.draggingIndex === index);
 </script>
 
+<style lang="postcss">
+  @reference "../../../routes/layout.css";
+
+  /* 把手键盘提示：聚焦行显示键位（抓起前后文案由组件切换），朝右弹出避开
+   * 表格滚动容器的左缘裁剪 */
+  .dnd-handle-wrap {
+    @apply relative inline-flex;
+  }
+
+  .dnd-keyhint {
+    display: none;
+  }
+
+  .dnd-handle-wrap:has(.dnd-handle:focus-visible) .dnd-keyhint {
+    @apply absolute top-1/2 left-full z-40 ml-2 block -translate-y-1/2 rounded-glass-sm bg-black-30 px-2 py-1 text-[0.75rem] whitespace-nowrap text-white-90 shadow-(--glass-lighting);
+    pointer-events: none;
+  }
+</style>
+
 <span class="dnd-handle-wrap">
   <button
     class="btnIcon dnd-handle opacity-60 hover:opacity-100 focus-visible:opacity-100 aria-pressed:opacity-100"

@@ -64,6 +64,11 @@
   --gradient-brand: linear-gradient(90deg, #a78bfa, #f472b6, #60a5fa);
   --color-unassigned: #607d8b;
 
+  /* 粘性表头底色：列头与行头列用 accent 混入页面背景的不透明色，盖过滚过的
+     内容（响应式表格指南要求 sticky 单元格不透明）；大表分块表头浅一档 */
+  --color-th-sticky: color-mix(in srgb, var(--color-accent) 22%, var(--color-background));
+  --color-entries-th: color-mix(in srgb, var(--color-accent) 20%, var(--color-background));
+
   /* 玻璃面板底色体系（单一来源：bg-glass / bg-glass-light / bg-glass-hover） */
   --color-glass: rgb(255 255 255 / 0.07);
   --color-glass-light: rgb(255 255 255 / 0.12);
@@ -272,18 +277,6 @@
       transform 0.3s ease;
   }
 
-  .glass-shadow-sm {
-    box-shadow:
-      var(--glass-lighting),
-      0 4px 30px rgba(0, 0, 0, 0.1);
-  }
-
-  .glass-shadow-md {
-    box-shadow:
-      var(--glass-lighting),
-      0 8px 32px rgba(0, 0, 0, 0.3);
-  }
-
   /* 浮动面板档（dock 面板与胶囊、选中栏等悬浮操作件） */
   .glass-shadow-float {
     box-shadow:
@@ -296,21 +289,6 @@
   .cv-defer {
     content-visibility: auto;
     contain-intrinsic-size: auto 480px;
-  }
-
-  /* ===== 原生确认弹层（ConfirmDialog）：样式壳，开关行为在组件 ===== */
-  .confirm-dialog {
-    @apply m-auto w-[min(24rem,calc(100vw-2rem))] rounded-glass-lg bg-glass p-4 backdrop-blur;
-  }
-
-  .confirm-dialog::backdrop {
-    backdrop-filter: blur(4px);
-    overflow: hidden;
-    overscroll-behavior: contain;
-  }
-
-  .confirm-dialog:modal {
-    overscroll-behavior: contain;
   }
 
   /* ===== 编辑器内嵌面板（BMS 编辑器的 section 容器） ===== */
@@ -335,11 +313,6 @@
     @apply border-b border-white-5 px-4 py-3 text-white-90;
   }
 
-  /* markdown 表格滚动容器：语义表格保持 display:table，横向溢出由容器承载 */
-  .markdown-content .md-table-wrapper {
-    @apply mb-4 overflow-x-auto rounded-glass-sm focus-visible:ring-2 focus-visible:ring-accent/60;
-  }
-
   /* 紧凑表格密度：镜像列表等紧凑表头与单元格 */
   .table-th-compact {
     @apply border-b-2 border-white-10 bg-accent/20 text-left font-semibold text-white;
@@ -351,12 +324,6 @@
     @apply px-4 py-1.5;
   }
 
-  /* 粘性表头：合并为单表后滚动时保持列名可见；贴着视口顶部，顶栏下滑时隐藏 */
-  .table-th-sticky {
-    @apply sticky top-0 z-10;
-    background-color: color-mix(in srgb, var(--color-accent) 22%, var(--color-background));
-  }
-
   /* 行头粘左：横向滚动时保持行身份可见。底色取列头浅版不透明色，盖过
      滚过的列（响应式表格指南要求 sticky 单元格不透明）。非横滚表挂用
      无行为差异（sticky 在无溢出容器内不生效），全站表格统一挂用。 */
@@ -364,12 +331,6 @@
     @apply sticky left-0;
     z-index: 5;
     background-color: color-mix(in srgb, var(--color-accent) 12%, var(--color-background));
-  }
-
-  /* 行头列与列头 sticky 的交叉格：双向粘附，z 压过两个单向粘附。 */
-  .table-th-corner-sticky {
-    @apply sticky top-0 left-0 z-20;
-    background-color: color-mix(in srgb, var(--color-accent) 22%, var(--color-background));
   }
 
   /* ===== 弹出框 ===== */
@@ -395,37 +356,6 @@
   /* ===== 表格外层容器 ===== */
   .table-wrapper {
     @apply overflow-x-auto rounded-glass-sm border border-white-10 bg-black-20;
-  }
-
-  /* 大表分块：宽屏去掉横向滚动容器，让 sticky 表头相对视口生效；
-     窄屏仍保留横向滚动，sticky 表头不做硬保证。表头的 top 读
-     --entries-sticky-top，由编辑态页面在 main 上设置，让到 sticky 卡片行下方。 */
-  .entries-large-table {
-    overflow-x: visible;
-  }
-
-  .entries-large-table thead th {
-    position: sticky;
-    top: var(--entries-sticky-top, 0);
-    z-index: 10;
-    background-color: color-mix(in srgb, var(--color-accent) 20%, var(--color-background));
-  }
-
-  @media (max-width: 799px) {
-    .entries-large-table {
-      overflow-x: auto;
-    }
-  }
-
-  /* ===== 蓝色强调徽章 ===== */
-  .tag-accent {
-    @apply rounded-glass-xl bg-accent/30 px-6 py-2 text-[1.2rem] font-bold text-white;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-  }
-
-  .tag-accent-sm {
-    @apply rounded-glass-xl bg-accent/30 px-5 py-1.5 text-[1rem] font-bold text-white;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
   }
 
   /* ===== 错误信息块 ===== */
@@ -455,21 +385,6 @@
   }
 
   /* ===== 拖拽排序 ===== */
-  /* 把手键盘提示：聚焦行显示键位（抓起前后文案由组件切换），朝右弹出避开
-     表格滚动容器的左缘裁剪 */
-  .dnd-handle-wrap {
-    @apply relative inline-flex;
-  }
-
-  .dnd-keyhint {
-    display: none;
-  }
-
-  .dnd-handle-wrap:has(.dnd-handle:focus-visible) .dnd-keyhint {
-    @apply absolute top-1/2 left-full z-40 ml-2 block -translate-y-1/2 rounded-glass-sm bg-black-30 px-2 py-1 text-[0.75rem] whitespace-nowrap text-white-90 shadow-(--glass-lighting);
-    pointer-events: none;
-  }
-
   /* 落点标记线：位置由引擎按落点行写 data-drop，颜色留定制钩子（指南口径） */
   [data-drop] {
     position: relative;
