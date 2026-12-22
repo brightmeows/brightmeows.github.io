@@ -98,8 +98,9 @@
         >
           {chapters.bookTitle}
         </a>
-        <span class="ml-auto shrink-0 pl-1 text-[0.75rem] text-white-50">{chapterItems.length}</span
-        >
+        <span class="ml-auto shrink-0 pl-1 text-[0.75rem] text-white-50">
+          {chapterItems.length}
+        </span>
       </div>
       {#if chaptersOpen}
         <TocPanel

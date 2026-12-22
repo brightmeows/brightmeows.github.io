@@ -114,8 +114,10 @@
         fill="currentColor"
         font-size="9"
         font-family="sans-serif"
-        font-weight="700">BMS</text
+        font-weight="700"
       >
+        BMS
+      </text>
       <text
         x="12"
         y="19.5"
@@ -123,8 +125,10 @@
         fill="currentColor"
         font-size="9"
         font-family="sans-serif"
-        font-weight="700">-IR</text
+        font-weight="700"
       >
+        -IR
+      </text>
     </svg>
   {:else if link.id === "mocha"}
     <img src="/assets/logo/mocha_logo.gif" alt="" class="size-6 object-contain" />

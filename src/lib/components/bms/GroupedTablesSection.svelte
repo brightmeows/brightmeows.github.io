@@ -184,32 +184,33 @@
             </colgroup>
             <thead class="max-sm:hidden">
               <tr>
-                <th class="table-th-compact table-th-sticky" scope="col"
-                  >{m["common.th_select"]()}</th
-                >
-                <th class="table-th-compact table-th-corner-sticky" scope="col"
-                  >{m["common.th_symbol"]()}</th
-                >
-                <th class="table-th-compact table-th-sticky" scope="col">{m["common.th_name"]()}</th
-                >
-                <th class="table-th-compact table-th-sticky px-2 whitespace-nowrap" scope="col"
-                  >{m["mirror.th_auth"]()}</th
-                >
+                <th class="table-th-compact table-th-sticky" scope="col">
+                  {m["common.th_select"]()}
+                </th>
+                <th class="table-th-compact table-th-corner-sticky" scope="col">
+                  {m["common.th_symbol"]()}
+                </th>
+                <th class="table-th-compact table-th-sticky" scope="col">
+                  {m["common.th_name"]()}
+                </th>
+                <th class="table-th-compact table-th-sticky px-2 whitespace-nowrap" scope="col">
+                  {m["mirror.th_auth"]()}
+                </th>
                 {#if showHealth}
-                  <th class="table-th-compact table-th-sticky px-2 whitespace-nowrap" scope="col"
-                    >{m["mirror.th_health"]()}</th
-                  >
+                  <th class="table-th-compact table-th-sticky px-2 whitespace-nowrap" scope="col">
+                    {m["mirror.th_health"]()}
+                  </th>
                 {/if}
-                <th class="table-th-compact table-th-sticky" scope="col"
-                  >{m["common.th_mirror"]()}</th
-                >
-                <th class="table-th-compact table-th-sticky" scope="col"
-                  >{m["common.th_origin"]()}</th
-                >
+                <th class="table-th-compact table-th-sticky" scope="col">
+                  {m["common.th_mirror"]()}
+                </th>
+                <th class="table-th-compact table-th-sticky" scope="col">
+                  {m["common.th_origin"]()}
+                </th>
                 {#if showActions}
-                  <th class="table-th-compact table-th-sticky px-2 whitespace-nowrap" scope="col"
-                    >{m["mirror.th_actions"]()}</th
-                  >
+                  <th class="table-th-compact table-th-sticky px-2 whitespace-nowrap" scope="col">
+                    {m["mirror.th_actions"]()}
+                  </th>
                 {/if}
               </tr>
             </thead>

@@ -56,7 +56,7 @@
     "katex": "^0.18.2",
     "markdownlint-cli": "^0.50.1",
     "opencc-js": "^1.4.2",
-    "oxfmt": "^0.82.0",
+    "oxfmt": "^0.83.0",
     "oxlint": "^1.97.0",
     "oxlint-tailwindcss": "^1.17.4",
     "oxlint-tsgolint": "^7.0.2009",

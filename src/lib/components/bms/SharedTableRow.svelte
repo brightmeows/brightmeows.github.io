@@ -36,8 +36,9 @@
   <th
     scope="row"
     class="table-th-row-sticky table-td-glass text-left font-normal wrap-break-word text-white-80"
-    >{item.symbol ?? ""}</th
   >
+    {item.symbol ?? ""}
+  </th>
   <td class="table-td-glass min-w-50 wrap-break-word">
     <a href={item.url} class={linkInline}>
       {label}

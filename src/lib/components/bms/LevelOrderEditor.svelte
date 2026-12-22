@@ -115,8 +115,9 @@
           class="flex items-center gap-2 rounded-glass-sm border border-white-10 bg-black-20 px-2 py-1.5"
         >
           <DragHandle {dnd} {index} name={level} {disabled} />
-          <span class="min-w-0 flex-1 truncate font-mono text-[0.95rem] text-white-90">{level}</span
-          >
+          <span class="min-w-0 flex-1 truncate font-mono text-[0.95rem] text-white-90">
+            {level}
+          </span>
           <button
             class={btnIcon}
             type="button"

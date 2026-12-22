@@ -173,9 +173,9 @@
       <div class="mb-2 flex flex-wrap items-center gap-2">
         <span class="text-[0.9rem] text-white-80">
           {m["editor.entry.import.source_label"]()}
-          <span class="text-white-60"
-            >{browser.sourceName === "" ? (browser.selected?.id ?? "") : browser.sourceName}</span
-          >
+          <span class="text-white-60">
+            {browser.sourceName === "" ? (browser.selected?.id ?? "") : browser.sourceName}
+          </span>
         </span>
         <span class="text-[0.85rem] text-white-50">
           {m["editor.entry.import.source_count"]({ count: browser.sourceEntries.length })}

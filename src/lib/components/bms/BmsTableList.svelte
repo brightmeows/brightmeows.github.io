@@ -40,8 +40,9 @@
             <th
               scope="row"
               class="table-th-row-sticky table-td-glass text-left font-normal wrap-break-word text-white-80"
-              >{table.symbol ?? ""}</th
             >
+              {table.symbol ?? ""}
+            </th>
             <td class="table-td-glass wrap-break-word">
               <a href={`/bms/table/${table.id}`} class={linkInline}>
                 {table.name}

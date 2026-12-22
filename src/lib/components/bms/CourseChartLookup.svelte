@@ -273,11 +273,11 @@
           bind:value={sharedValue}
           disabled={!browser.sourcesLoaded || sharedSources.length === 0}
         >
-          <option value=""
-            >{browser.sourcesLoaded
+          <option value="">
+            {browser.sourcesLoaded
               ? m["editor.course.lookup.shared_select"]()
-              : m["editor.course.lookup.loading"]()}</option
-          >
+              : m["editor.course.lookup.loading"]()}
+          </option>
           {#each sharedSources as source (source.id)}
             <option value={source.id}>{source.label}</option>
           {/each}
