@@ -174,6 +174,19 @@ repos:
         types: [text]
         pass_filenames: false
 
+  # 全局类归位纪律：layout.css 的 @layer components 只收跨消费者类（至少
+  # 两个 .svelte 消费者，穿透 ui-classes 令牌统计），单消费者的样式跟组件
+  # 走。新单消费者类直接拦；存量在脚本 BASELINE 逐批迁出，过期条目也拦。
+  # 恒全量扫描（消费者统计需要全部 .svelte），不传文件清单。
+  - repo: local
+    hooks:
+      - id: css-colocation
+        name: "layout.css @layer components holds only multi-consumer classes"
+        entry: pnpm check:css
+        language: system
+        types: [text]
+        pass_filenames: false
+
   # 同一事实在不能 import 配置的地方（wrangler.jsonc、工作流 YAML、版本文件）
   # 必须与 config/site.json 一致；纯离线、毫秒级。
   - repo: local
