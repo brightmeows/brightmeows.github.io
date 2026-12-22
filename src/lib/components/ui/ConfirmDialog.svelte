@@ -65,6 +65,25 @@
   }
 </script>
 
+<style lang="postcss">
+  @reference "../../../routes/layout.css";
+
+  /* 样式壳，开关行为在组件：top layer、背景 inert、焦点圈闭由原生 dialog 承担 */
+  .confirm-dialog {
+    @apply m-auto w-[min(24rem,calc(100vw-2rem))] rounded-glass-lg bg-glass p-4 backdrop-blur;
+  }
+
+  .confirm-dialog::backdrop {
+    backdrop-filter: blur(4px);
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+
+  .confirm-dialog:modal {
+    overscroll-behavior: contain;
+  }
+</style>
+
 <svelte:window onpointerdown={handleWindowPointerDown} />
 
 <dialog

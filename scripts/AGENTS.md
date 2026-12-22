@@ -59,7 +59,7 @@
   - `src/routes/layout.css`（@theme 与主题块）是唯一豁免源，不在受检清单。packages 的画布段位色板（levelSegmentColor）属领域计算色，不在范围。
   - `pnpm check:colors` 调用它，prek hook 与 CI 共用。
 - `scripts/check-css-colocation.ts`：全局类归位纪律：`src/routes/layout.css` 的 @layer components 内每个类选择器，在 src 下的 `.svelte` 消费者文件数至少为 2（穿透 ui-classes 令牌统计，`*Class` 结尾的 prop 也算消费者）。
-  - 运行时由 JS 加到元素上的类（拖拽态、rehype 包装表格）不计；单消费者存量在脚本 `BASELINE` 按迁移批次登记，条目随迁移删除，过期条目同样拦截。
+  - 运行时由 JS 加到元素上的拖拽态类不计。
   - 恒全量扫描，不接 argv 文件清单。`pnpm check:css` 调用它，prek hook 与 CI 共用。
 - `scripts/check-site-config.ts`：离线一致性校验（五条断言：wrangler routes 与 worker hosts 完全一致、工作流无硬编码域名、CORS 覆盖 `origin`、版本来源唯一（devEngines 范围加工作流不传 pnpm 版本）、wrangler vars 与 R2 配置一致）。
   - `pnpm check:config` 调用它，prek hook 与 CI 都跑。

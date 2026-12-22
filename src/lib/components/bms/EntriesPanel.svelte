@@ -777,6 +777,30 @@
   }
 </script>
 
+<style lang="postcss">
+  @reference "../../../routes/layout.css";
+
+  /* 大表分块：宽屏去掉横向滚动容器，让 sticky 表头相对视口生效；窄屏仍保留
+   * 横向滚动，sticky 表头不做硬保证。表头的 top 读 --entries-sticky-top，由
+   * 编辑态页面在 main 上设置，让到 sticky 卡片行下方。 */
+  .entries-large-table {
+    overflow-x: visible;
+  }
+
+  .entries-large-table thead th {
+    position: sticky;
+    top: var(--entries-sticky-top, 0);
+    z-index: 10;
+    background-color: var(--color-entries-th);
+  }
+
+  @media (max-width: 799px) {
+    .entries-large-table {
+      overflow-x: auto;
+    }
+  }
+</style>
+
 <svelte:window bind:innerWidth />
 
 <div class="flex flex-col gap-3">

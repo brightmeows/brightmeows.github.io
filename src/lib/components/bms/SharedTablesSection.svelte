@@ -49,7 +49,11 @@
       <div id={`shared-author-${slugifyTag(group.author)}`} class="mb-12 scroll-mt-5">
         <div class="mb-6 border-b-2 border-white-10 pb-4">
           <div class="flex items-center gap-3">
-            <span class="tag-accent">{group.author}</span>
+            <span
+              class="rounded-glass-xl bg-accent/30 px-6 py-2 text-[1.2rem] font-bold text-white shadow-[0_2px_8px_rgba(0,0,0,0.2)]"
+            >
+              {group.author}
+            </span>
             {#if group.isSelf}
               <span class={badgeAccentXs}>
                 {m["shared.mine.badge"]()}
