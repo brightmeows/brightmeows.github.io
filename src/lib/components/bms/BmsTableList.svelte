@@ -20,7 +20,7 @@
     tabindex="0"
     aria-labelledby="bms-table-list-heading"
   >
-    <table class="table-glass">
+    <table class="w-full table-fixed border-collapse overflow-hidden rounded-glass-sm bg-white-5">
       <caption class="sr-only">{m["table.caption.selfhosted"]()}</caption>
       <colgroup>
         <col class="w-40" />

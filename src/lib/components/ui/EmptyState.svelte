@@ -14,7 +14,7 @@
   let { title, description, icon: Icon = Inbox, headingLevel = 2 }: Props = $props();
 </script>
 
-<div class="empty-state">
+<div class="p-12 text-center">
   <div class="mb-4 flex justify-center">
     <Icon class="size-14 text-white-30" strokeWidth={1.5} aria-hidden="true" />
   </div>

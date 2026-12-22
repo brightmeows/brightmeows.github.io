@@ -262,13 +262,6 @@
 }
 
 @layer components {
-  /* ===== 跳转主内容链接（skip link）=====
-     页面首个可聚焦元素：默认上移移出视口，键盘聚焦时滑入视口顶部居中。
-     z 取 2000 档与 popover-glass 同级，盖过顶栏胶囊（z-1000）。 */
-  .skip-link {
-    @apply fixed top-2 left-1/2 z-2000 -translate-x-1/2 -translate-y-16 rounded-glass-sm bg-glass px-4 py-2 text-sm text-white shadow-(--glass-lighting) transition-transform focus-visible:translate-y-0 focus-visible:outline-none;
-  }
-
   /* ===== 玻璃效果基础类 ===== */
   .glass-base {
     @apply relative text-white backdrop-blur;
@@ -320,11 +313,6 @@
     overscroll-behavior: contain;
   }
 
-  /* ===== 加载状态容器 ===== */
-  .glass-loading-container {
-    @apply rounded-glass-md border-white-10 bg-black-20 p-8;
-  }
-
   /* ===== 编辑器内嵌面板（BMS 编辑器的 section 容器） ===== */
   .panel-inset {
     @apply rounded-glass-sm border border-white-15 bg-black-20 p-3;
@@ -339,10 +327,6 @@
   }
 
   /* ===== 表格样式 ===== */
-  .table-glass {
-    @apply w-full table-fixed border-collapse overflow-hidden rounded-glass-sm bg-white-5;
-  }
-
   .table-th-glass {
     @apply border-b-2 border-white-10 bg-accent/20 px-4 py-3 text-left font-semibold text-white;
   }
@@ -356,32 +340,15 @@
     @apply mb-4 overflow-x-auto rounded-glass-sm focus-visible:ring-2 focus-visible:ring-accent/60;
   }
 
-  /* 详情页表格密度：表头/单元格共享底色与边框，紧凑与宽松只差内边距。
-     紧凑 token 仍供镜像列表使用，值保持不变。 */
-  .table-th-compact,
-  .table-th-roomy {
-    @apply border-b-2 border-white-10 bg-accent/20 text-left font-semibold text-white;
-  }
-
+  /* 紧凑表格密度：镜像列表等紧凑表头与单元格 */
   .table-th-compact {
+    @apply border-b-2 border-white-10 bg-accent/20 text-left font-semibold text-white;
     @apply px-4 py-2;
   }
 
-  .table-th-roomy {
-    @apply px-4 py-3;
-  }
-
-  .table-td-compact,
-  .table-td-roomy {
-    @apply border-b border-white-5 text-white-90;
-  }
-
   .table-td-compact {
+    @apply border-b border-white-5 text-white-90;
     @apply px-4 py-1.5;
-  }
-
-  .table-td-roomy {
-    @apply px-4 py-3;
   }
 
   /* 粘性表头：合并为单表后滚动时保持列名可见；贴着视口顶部，顶栏下滑时隐藏 */
@@ -425,18 +392,14 @@
     }
   }
 
-  /* ===== 分段标题下边框 ===== */
-  .section-divider {
-    @apply mb-6 border-b-2 border-white-10 pb-4;
-  }
-
   /* ===== 表格外层容器 ===== */
   .table-wrapper {
     @apply overflow-x-auto rounded-glass-sm border border-white-10 bg-black-20;
   }
 
   /* 大表分块：宽屏去掉横向滚动容器，让 sticky 表头相对视口生效；
-     窄屏仍保留横向滚动，sticky 表头不做硬保证。 */
+     窄屏仍保留横向滚动，sticky 表头不做硬保证。表头的 top 读
+     --entries-sticky-top，由编辑态页面在 main 上设置，让到 sticky 卡片行下方。 */
   .entries-large-table {
     overflow-x: visible;
   }
@@ -448,25 +411,10 @@
     background-color: color-mix(in srgb, var(--color-accent) 20%, var(--color-background));
   }
 
-  /* 编辑态卡片行 sticky 在顶栏下方，总高 8rem；大表表头让到卡片行下面。 */
-  .editor-cardbar-sticky {
-    --entries-sticky-top: 8rem;
-  }
-
   @media (max-width: 799px) {
     .entries-large-table {
       overflow-x: auto;
     }
-  }
-
-  /* ===== 蓝色强调链接 ===== */
-  .link-accent {
-    @apply m-0 cursor-pointer border-0 bg-transparent p-0 font-medium text-accent underline hover:text-accent-hover;
-  }
-
-  /* ===== 蓝色强调标题 ===== */
-  .accent-title {
-    @apply text-[1.2rem] font-bold text-accent;
   }
 
   /* ===== 蓝色强调徽章 ===== */
@@ -504,16 +452,6 @@
   /* ===== 已复制状态徽章 ===== */
   .badge-copied {
     @apply flex-none rounded-glass-sm border border-success/30 bg-success/10 px-2 py-[0.35rem] text-[0.85rem] whitespace-nowrap text-green-300;
-  }
-
-  /* ===== 标题组合行（flex 换行 + 间距） ===== */
-  .header-row {
-    @apply mb-6 flex flex-wrap items-baseline justify-between gap-3;
-  }
-
-  /* ===== 空状态容器 ===== */
-  .empty-state {
-    @apply p-12 text-center;
   }
 
   /* ===== 拖拽排序 ===== */

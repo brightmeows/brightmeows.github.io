@@ -97,7 +97,7 @@
             href={prev.href}
           >
             <div class="text-[0.85rem] text-white-60">{prev.label}</div>
-            <div class="accent-title mt-1">{prev.title}</div>
+            <div class="mt-1 text-[1.2rem] font-bold text-accent">{prev.title}</div>
           </a>
         {:else}
           <div></div>
@@ -108,7 +108,7 @@
             href={next.href}
           >
             <div class="text-[0.85rem] text-white-60">{next.label}</div>
-            <div class="accent-title mt-1">{next.title}</div>
+            <div class="mt-1 text-[1.2rem] font-bold text-accent">{next.title}</div>
           </a>
         {/if}
       </div>

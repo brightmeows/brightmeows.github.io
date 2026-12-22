@@ -3,7 +3,7 @@
  * 圆角不得越出玻璃圆角尺。
  *
  * 按钮、筛选 chip 一律用 ui-classes 令牌（src/lib/constants/ui-classes.ts），
- * 行内主链接用 linkInline、正文强调链用 layout.css 的 link-accent；全站圆角
+ * 行内主链接用 linkInline、正文强调链用 linkAccent；全站圆角
  * 尺是玻璃阶梯 rounded-glass-*（10/14/18/20px，2026-11 全站映射完成后
  * Tailwind 默认圆角档退役）。本扫描拦：
  *
@@ -16,7 +16,7 @@
  *   玻璃档或任意值形态；rounded-full 圆形豁免），或同时出现 border-white-*
  *   与 bg-white-* 及 bg-black-*（chip 皮）。
  * - a 元素：class 串裸用 text-accent（含 hover: 前缀）——accent 链接只有
- *   linkInline 令牌与 link-accent 全局类两个入口。
+ *   linkInline 与 linkAccent 两个令牌入口。
  *
  * 豁免：皮肤指纹规则不检 src/lib/components/ui/ 下的原语组件（视觉形态
  * 定义本体），圆角尺规则对 ui/ 同样生效。文件列表来自 argv，无参数时按
@@ -76,7 +76,7 @@ function skinIssue(file: string, lineNumber: number, element: string, cls: strin
   if (element === "a" && cls.includes("text-accent")) {
     return (
       `${file}:${lineNumber}: a 元素裸用 text-accent，` +
-      "行内主链接用 linkInline、正文强调链用 link-accent"
+      "行内主链接用 linkInline、正文强调链用 linkAccent"
     );
   }
   if (!(element === "button" || element === "label") || !cls.includes("cursor-pointer")) {

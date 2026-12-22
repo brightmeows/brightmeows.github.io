@@ -49,9 +49,14 @@
   // 上下文并成为定位元素，一次覆盖所有页面裸内容；子元素都有局部定位父级，
   // 不会被 main 抢走绝对定位包含块。
   const mainStack = "relative isolate";
+
+  // 页面首个可聚焦元素：默认上移移出视口，键盘聚焦时滑入视口顶部居中。
+  // z 取 2000 档与 popover-glass 同级，盖过顶栏胶囊（z-1000）。
+  const skipLinkClass =
+    "fixed top-2 left-1/2 z-2000 -translate-x-1/2 -translate-y-16 rounded-glass-sm bg-glass px-4 py-2 text-sm text-white shadow-(--glass-lighting) transition-transform focus-visible:translate-y-0 focus-visible:outline-none";
 </script>
 
-<a href="#main" class="skip-link">{m["common.skip_to_content"]()}</a>
+<a href="#main" class={skipLinkClass}>{m["common.skip_to_content"]()}</a>
 <StarryBackground />
 <DustTrailCanvas />
 <TopBar {tocItems} />

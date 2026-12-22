@@ -63,10 +63,13 @@ export const btnChipOnSuccess =
   "cursor-pointer inline-flex items-center gap-1.5 rounded-glass-sm border border-success/60 bg-success/20 px-2 py-[0.35rem] text-[0.85rem] transition-colors duration-200 select-none text-success focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none";
 
 // ---- 行内链接（2026-11 自表名等主链接的两种复制串与四种 hover 变体收敛；
-// 正文强调链继续用 layout.css 的 link-accent 全局类，两族分工见 src/AGENTS.md） ----
+// 正文强调链 linkAccent 与之同源，两族分工见 src/AGENTS.md） ----
 
 /** 行内主链接（表名等，accent 无下划线悬停提亮）。 */
 export const linkInline = "text-accent no-underline transition-colors hover:text-accent-light";
+/** 正文强调链（accent 带下划线，重置按钮默认外观，可挂在 button 上）。 */
+export const linkAccent =
+  "m-0 cursor-pointer border-0 bg-transparent p-0 font-medium text-accent underline hover:text-accent-hover";
 
 // ---- 折叠开关（2026-11 自 btnGhost 混用中分离：与次操作同玻璃底，文字降一档
 // 色阶表达“非动作”；chevron 结构与 aria-expanded 由 ToggleButton 组件统一承担） ----

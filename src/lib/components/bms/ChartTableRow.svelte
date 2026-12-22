@@ -7,6 +7,7 @@
 
   import Checkbox from "#lib/components/ui/Checkbox.svelte";
   import { jsonPreview } from "#lib/components/ui/JsonPreview.svelte";
+  import { linkAccent } from "#lib/constants/ui-classes.js";
   import { m } from "#lib/paraglide/messages.js";
   import type { JsonPreviewHandle } from "#lib/types/ui.js";
   import { inertDragItem, type DragList } from "#lib/utils/ui/dnd-list.svelte.js";
@@ -154,7 +155,7 @@
     </strong>
     {#if onEdit}
       <button
-        class="link-accent ml-2 text-[0.8rem] whitespace-nowrap"
+        class="{linkAccent} ml-2 text-[0.8rem] whitespace-nowrap"
         type="button"
         title={m["editor.entry.edit"]()}
         aria-label={m["editor.entry.edit_title"]()}
