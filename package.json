@@ -68,7 +68,7 @@
     "remark-retext": "^6.0.1",
     "shiki": "^4.6.1",
     "smol-toml": "^1.9.1",
-    "svelte": "^5.60.2",
+    "svelte": "^5.61.1",
     "svelte-check": "^4.8.2",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2",
