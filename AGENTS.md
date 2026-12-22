@@ -276,4 +276,4 @@ CI 的 lint/test/format 不依赖 build 产物（把构建产物目录移走后�
 
 ## 提交格式
 
-Conventional Commits。title 英文，body 中文（可选）。
+Conventional Commits。body 中文（可选）。
