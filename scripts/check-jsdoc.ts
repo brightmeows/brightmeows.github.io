@@ -14,7 +14,7 @@
  * 真的写了一句话。
  *
  * 核心为纯函数（输入为源码文本），便于单测。纯读、不联网、毫秒级，
- * 进 pre-commit 与 CI。用法：`node scripts/check-jsdoc.ts`
+ * 进 prek hook 与 CI。用法：`node scripts/check-jsdoc.ts`
  * oxlint 原生实现 `jsdoc/require-jsdoc` 后退役换规则
  * （触发条件见根 `AGENTS.md` 的“依赖升级挂起项”）。
  */

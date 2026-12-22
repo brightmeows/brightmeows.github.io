@@ -22,7 +22,7 @@
  * - `src/lib/loaders/post-metadata.ts`、`post-scanner.ts`、`src/lib/utils/content/categories.ts`：
  *   构建期内容诊断（仅开发者可见）
  * - `src/routes/bms/index.md`：单份中文内容源（markdown 类内容不做三语适配）
- * 纯读、不联网、毫秒级，进 pre-commit 与 CI。用法：`node scripts/check-i18n-coverage.ts`
+ * 纯读、不联网、毫秒级，进 prek hook 与 CI。用法：`node scripts/check-i18n-coverage.ts`
  */
 
 import { readFileSync, readdirSync, statSync } from "node:fs";

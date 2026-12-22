@@ -4,7 +4,7 @@
  * rounded-glass-sm（10px，全站圆角尺最小档；主按钮 25px 胶囊与圆形、
  * 搜索提交钮跟随输入框成对豁免），文字按钮家族带 focus-visible ring。
  * 值仍是源码字符串，Tailwind 扫描不受影响；变体之间不组合（每个视觉
- * 形态一个令牌），不要再本地复制类串。机械守门见 scripts/check-ui-tokens.py
+ * 形态一个令牌），不要再本地复制类串。机械守门见 scripts/check-ui-tokens.ts
  * （pnpm check:ui）。
  */
 

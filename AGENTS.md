@@ -44,19 +44,19 @@
 - 命令、常量、配置值写指针或符号名；架构、理由、触发条件内联；历史交给 git。
 - **环境可查的内容不进 AGENTS.md**：常量值、尺寸时长、文件与组件清单、依赖版本、命令清单是环境能查到的缓存，写下的那一刻就在过期；文档只留环境查不到的约定、理由、坑与触发条件。
   复述数值用符号名指针（如 `HOVER_OPEN_DELAY`）；文档独有理由与坑的承载位是代码头注，收敛时下沉。
-  反引号引用的存在性由 `pnpm check:docs` 机械守住（路径、pnpm 命令、UPPER_SNAKE 符号三类，口径见 `scripts/check-docs.py` 头注）。
+  反引号引用的存在性由 `pnpm check:docs` 机械守住（路径、pnpm 命令、UPPER_SNAKE 符号三类，口径见 `scripts/check-docs.ts` 头注）。
 
 ## Commands
 
-### Pre-commit（提交时自动执行）
+### prek（提交时自动执行）
 
-首次 clone 后执行一次 `pre-commit install`（配置了 `default_install_hook_types: [pre-commit, commit-msg]`，会同时安装提交信息检查）。
+首次 clone 后执行一次 `prek install`（`prek.toml` 的 `default_install_hook_types` 声明了提交前与提交信息两类 Git hook，会同时安装提交信息检查）。
 
 ```bash
-pre-commit run --all-files    # 手动触发全部 hooks
+prek run --all-files    # 手动触发全部 hooks
 ```
 
-hooks 清单见 `.pre-commit-config.yaml`。
+hooks 清单见 `prek.toml`。
 
 ### 手动命令
 
@@ -74,7 +74,7 @@ vitest 覆盖 `src/lib/utils/`、`src/lib/data/` 的纯逻辑、`src/lib/control
 - `include` 含 `packages/**/*.test.ts`；`packages/worker/tsconfig.json` 把 `*.test.ts` 排除在 Worker 类型上下文外，那里没有 vitest 与 Node 的类型；`packages/mirror/tsconfig.json` 则连同测试一起检查，vitest 经根 `node_modules` 解析。
 - 测试文件为相邻 `*.test.ts`。
 - 组件（需 browser mode）与数据层的 fetch 编排（需 fs/fetch fixture）刻意不覆盖，避免依赖与 CI 复杂度膨胀。
-- `pnpm test` 与 format/lint/check 同为门槛，pre-commit 与 CI 都会跑，失败阻断提交与部署。
+- `pnpm test` 与 format/lint/check 同为门槛，本地 `prek` hook 与 CI 都会跑，失败阻断提交与部署。
 - 给非纯函数层加测试依赖或测试文件前先确认范围。
 
 ### auto-merge

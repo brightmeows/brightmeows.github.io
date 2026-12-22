@@ -6,7 +6,7 @@
   /**
    * 文字按钮家族的唯一入口（纯语义轴分类）：primary 主操作胶囊、ghost
    * 玻璃次操作、danger 危险动作、gradient 三色渐变。视觉形态定义本体，
-   * 皮肤指纹规则豁免（check-ui-tokens.py 对 ui/ 目录不检 button 皮肤）。
+   * 皮肤指纹规则豁免（check-ui-tokens.ts 对 ui/ 目录不检 button 皮肤）。
    * 档位语义全站唯一：xs=行内密集、sm=面板行、md=页面级；物理值按行
    * 归组（胶囊、玻璃文字、渐变三行各有三档），与 IconButton、MenuItem
    * 共用同一套档位语义。动效：玻璃系与 primary 纯变色，渐变上浮；
