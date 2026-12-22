@@ -6,7 +6,8 @@
   import BmsTablePage from "#lib/components/pages/BmsTablePage.svelte";
   import EmptyState from "#lib/components/ui/EmptyState.svelte";
   import { r2TableDataUrl, r2TableHeaderUrl } from "#lib/constants/r2.js";
-  import { loadMirrorTables } from "#lib/data/api/mirror-table-loader.js";
+  import { mirrorAdminDeps } from "#lib/controllers/mirror-admin.deps.js";
+  import { resolveMirrorHealth } from "#lib/controllers/mirror-admin.js";
   import { m } from "#lib/paraglide/messages.js";
   import { readMirrorTableMeta, staleNoticeText } from "#lib/utils/mirror-tables.js";
   import { page } from "$app/state";
@@ -26,20 +27,9 @@
       health = injected;
       return;
     }
-    void loadMirrorTables("/bms/table/mirror/tables.json", "bms/table/mirror")
-      .then((tables) => {
-        const item = tables.find((entry) => entry.dir_name === tableId);
-        if (item?.status === "stale") {
-          health = {
-            status: item.status,
-            ...(item.last_success === undefined ? {} : { last_success: item.last_success }),
-            ...(item.reason === undefined ? {} : { reason: item.reason }),
-          };
-        }
-      })
-      .catch(() => {
-        // 清单不可用时静默：stale 提示是增量信息，不阻塞表页
-      });
+    void resolveMirrorHealth(mirrorAdminDeps, tableId).then((resolved) => {
+      if (resolved !== null) health = resolved;
+    });
   });
 </script>
 
