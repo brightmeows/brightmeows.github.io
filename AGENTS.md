@@ -250,8 +250,8 @@ CI 的 lint/test/format 不依赖 build 产物（把构建产物目录移走后�
 - **oxlint 1.98+ 与 oxlint-tsgolint 7.1+**：TS 7 的根 `tsconfig.json` 注册了 `contentMappers`，新 type-aware 后端要求传 `--runExternalCode`，Oxlint 尚无向后端传该参数的通道（oxc#30721）。
   - 升级后 `pnpm lint` 直接报 `tsconfig.json` 的 `contentMappers` 为 Invalid tsconfig，后续 unused-disable 警告是 type-aware 规则未运行导致的次生噪声。
   - 触发条件：Oxlint 支持向 type-aware 后端传 `--runExternalCode` 后，解除 dependabot.yml 的 ignore 并升级。
-- **oxfmt 0.83+**：0.83 与 0.84 切到原生 `.svelte` 格式化，会分别改动约 12 个与 31 个存量组件文件，属于纯格式差异。
-  - 触发条件：安排独立的 `.svelte` 全量格式化批次时升级到最新版，并跑全量格式化与检查；不要混进其他依赖更新。
+- **oxfmt 0.84+**：0.84 切到原生 `.svelte` 格式化，相对 0.83 还会额外改动约 19 个存量组件文件，属于纯格式差异。
+  - 触发条件：安排独立的 `.svelte` 原生格式化批次时升到 0.84 并跑全量格式化与检查；不要混进其他依赖更新。
 
 ## 其他挂起项
 

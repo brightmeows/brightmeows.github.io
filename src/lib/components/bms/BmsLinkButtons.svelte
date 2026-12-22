@@ -41,8 +41,10 @@
         fill="white"
         font-size="10"
         font-family="sans-serif"
-        font-weight="700">BMS</text
+        font-weight="700"
       >
+        BMS
+      </text>
       <text
         x="12"
         y="20.5"
@@ -50,8 +52,10 @@
         fill="white"
         font-size="10"
         font-family="sans-serif"
-        font-weight="700">-IR</text
+        font-weight="700"
       >
+        -IR
+      </text>
     </svg>
   </IconButton>
 {/if}

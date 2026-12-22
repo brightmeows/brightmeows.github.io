@@ -31,10 +31,10 @@ updates:
         versions: [">=1.98"]
       - dependency-name: "oxlint-tsgolint"
         versions: [">=7.1.0"]
-      # oxfmt 0.83+ 原生格式化 .svelte 会改动存量组件文件，需单开全量格式化批次；
+      # oxfmt 0.84+ 原生格式化 .svelte 会额外改动约 19 个存量组件文件，需单开格式化批次；
       # 挂起项见 AGENTS.md。
       - dependency-name: "oxfmt"
-        versions: [">=0.83"]
+        versions: [">=0.84"]
 
   - package-ecosystem: "github-actions"
     directory: "/"

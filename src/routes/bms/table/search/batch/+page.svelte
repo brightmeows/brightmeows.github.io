@@ -326,9 +326,9 @@
       {/if}
       <div class="mt-2 flex items-center gap-4">
         {#if queryCount > 0}
-          <span class="text-[0.95rem] text-white-50"
-            >{m["batch.query_count"]({ count: queryCount })}</span
-          >
+          <span class="text-[0.95rem] text-white-50">
+            {m["batch.query_count"]({ count: queryCount })}
+          </span>
         {/if}
       </div>
       <p class="mt-3 text-[0.95rem] text-white-40">

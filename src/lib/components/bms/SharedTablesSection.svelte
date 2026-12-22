@@ -80,16 +80,16 @@
             </colgroup>
             <thead>
               <tr>
-                <th class="table-th-row-sticky table-th-glass" scope="col"
-                  >{m["common.th_symbol"]()}</th
-                >
+                <th class="table-th-row-sticky table-th-glass" scope="col">
+                  {m["common.th_symbol"]()}
+                </th>
                 <th class="table-th-glass" scope="col">{m["common.th_name"]()}</th>
                 <th class="table-th-glass" scope="col">{m["shared.th.entries"]()}</th>
                 <th class="table-th-glass" scope="col">{m["shared.th.updated"]()}</th>
                 {#if showActions}
-                  <th class="table-th-glass px-2 whitespace-nowrap" scope="col"
-                    >{m["shared.th.actions"]()}</th
-                  >
+                  <th class="table-th-glass px-2 whitespace-nowrap" scope="col">
+                    {m["shared.th.actions"]()}
+                  </th>
                 {/if}
               </tr>
             </thead>
