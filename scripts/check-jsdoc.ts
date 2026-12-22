@@ -20,8 +20,18 @@
  */
 
 import { readFileSync, readdirSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 
-import ts from "typescript";
+import {
+  isArrowFunction,
+  isFunctionDeclaration,
+  isFunctionExpression,
+  isVariableStatement,
+  SyntaxKind,
+  type Node,
+  type SourceFile,
+} from "typescript/ast";
+import { API } from "typescript/sync";
 
 const ROOTS = ["src", "packages", "scripts"];
 /** 生成物与依赖目录，不参与扫描。 */
@@ -46,17 +56,23 @@ export function docSummary(fullText: string): string | null {
   return lines[0] ?? null;
 }
 
-function hasExportModifier(node: ts.Node): boolean {
-  if (!ts.canHaveModifiers(node)) return false;
-  return (ts.getModifiers(node) ?? []).some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
+let api: API | undefined;
+
+function compilerApi(): API {
+  api ??= new API();
+  return api;
+}
+
+function hasExportModifier(node: Node): boolean {
+  return (node.getModifiers() ?? []).some((m) => m.kind === SyntaxKind.ExportKeyword);
 }
 
 /** 声明节点的纯前导文本（JSDoc 与其他 trivia；getFullText 含节点自身，需按 getStart 切）。 */
-function leadingText(node: ts.Node, sf: ts.SourceFile): string {
+function leadingText(node: Node, sf: SourceFile): string {
   return node.getFullText(sf).slice(0, node.getStart(sf) - node.getFullStart());
 }
 
-function missingDoc(file: string, sf: ts.SourceFile, name: string, node: ts.Node): MissingDoc {
+function missingDoc(file: string, sf: SourceFile, name: string, node: Node): MissingDoc {
   return {
     file,
     name,
@@ -64,31 +80,39 @@ function missingDoc(file: string, sf: ts.SourceFile, name: string, node: ts.Node
   };
 }
 
-/** 单文件缺失清单。文件名仅用于诊断输出，解析不触盘。 */
-export function findMissingDocs(file: string, source: string): MissingDoc[] {
-  const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+function missingInSourceFile(file: string, sf: SourceFile): MissingDoc[] {
   const missing: MissingDoc[] = [];
   for (const statement of sf.statements) {
-    if (ts.isFunctionDeclaration(statement)) {
+    if (isFunctionDeclaration(statement)) {
       if (!hasExportModifier(statement) || !statement.name) continue;
       if (docSummary(leadingText(statement, sf)) === null) {
         missing.push(missingDoc(file, sf, statement.name.text, statement));
       }
       continue;
     }
-    if (ts.isVariableStatement(statement) && hasExportModifier(statement)) {
+    if (isVariableStatement(statement) && hasExportModifier(statement)) {
       // JSDoc 附着在语句级，多个声明共享同一份文档；decl 自身的前导不含它
       const documented = docSummary(leadingText(statement, sf)) !== null;
       if (documented) continue;
       for (const decl of statement.declarationList.declarations) {
         const init = decl.initializer;
         if (!init) continue;
-        if (!ts.isArrowFunction(init) && !ts.isFunctionExpression(init)) continue;
+        if (!isArrowFunction(init) && !isFunctionExpression(init)) continue;
         missing.push(missingDoc(file, sf, decl.name.getText(), decl));
       }
     }
   }
   return missing;
+}
+
+/** 单文件缺失清单。文件名仅用于诊断输出，解析不触盘。 */
+export function findMissingDocs(file: string, source: string): MissingDoc[] {
+  const retained = compilerApi().createSourceFile(file, source);
+  try {
+    return missingInSourceFile(file, retained.sourceFile);
+  } finally {
+    retained.dispose();
+  }
 }
 
 function* walkFiles(dir: string): Generator<string> {
@@ -116,6 +140,6 @@ function main(): void {
   console.log(`导出函数 JSDoc 覆盖校验通过（扫描 ${files.length} 个文件）`);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main();
 }

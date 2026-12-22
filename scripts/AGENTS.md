@@ -72,6 +72,7 @@
 - `scripts/check-jsdoc.ts`：导出函数 JSDoc 覆盖校验：`export function` 与 `export const` 箭头/函数表达式必须有 `/** */` 且去掉 tag 行后有非空描述。
   - 范围 `src/`、`packages/`、`scripts/` 的非测试 `.ts`（`.svelte` 组件脚本与 `*.test.ts` 豁免，`.d.ts` 与 paraglide 生成物不参与）。
   - `pnpm check:jsdoc` 调用它，pre-commit 与 CI 都跑；判定逻辑拆纯函数由相邻单测锁定。
+  - TS 7 根导出不再提供编译器 API，脚本经 `typescript/sync` 调原生编译器创建 SourceFile，AST 判定用 `typescript/ast` 的类型与守卫。
   - oxlint 原生未实现 `jsdoc/require-jsdoc`，JS 插件机制承载 eslint-plugin-jsdoc 仍为 alpha，故自造；原生实现该规则后退役换规则。
 - `scripts/check-r2-cors.ts`：只读比对桶 CORS policy 与配置（需 `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID`/`R2_BUCKET`）；不在日常 CI 跑，由 `config-drift.yml` 在配置变更的 PR 与手动触发时调用。
 - `scripts/check-redirect-rules.ts`：只读比对三个 zone 的 `http_request_dynamic_redirect` entrypoint 与 `config/redirects.json`。

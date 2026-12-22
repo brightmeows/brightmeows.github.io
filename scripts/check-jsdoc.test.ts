@@ -67,4 +67,18 @@ describe("findMissingDocs", () => {
     const source = "export const add = (a: number) => a, sub = (a: number) => -a;\n";
     expect(check(source).map((i) => i.name)).toEqual(["add", "sub"]);
   });
+
+  it("模板插值与正则里的花括号不干扰后续导出判定", () => {
+    const source =
+      "const t = `a${foo({ x: 1 })}b`;\nconst r = /[{}]+/;\nexport function f(): void {}\n";
+    expect(check(source).map((i) => i.name)).toEqual(["f"]);
+  });
+
+  it("嵌套块内的 export 不算顶层导出", () => {
+    expect(check("namespace N { export function f(): void {} }\n")).toEqual([]);
+  });
+
+  it("条件表达式里的箭头函数不按导出箭头函数判定", () => {
+    expect(check("export const pick = ok ? () => 1 : () => 2;\n")).toEqual([]);
+  });
 });
