@@ -52,7 +52,7 @@
   - 文案层排版箭头（→，U+2192）不在禁用集。
   - `pnpm check:icons` 调用它，prek hook 与 CI 共用。
 - `scripts/check-ui-tokens.ts`：按钮与链接令牌纪律：任意元素的 class 禁圆角默认档 rounded-sm/md/lg/xl/2xl（rounded-full 圆形豁免，玻璃阶梯 rounded-glass-* 兼作全站圆角尺）。
-  - button/label 元素的 class 禁 cursor-pointer 配圆角或“描边加底色”的 chip 皮肤指纹；a 元素禁裸用 text-accent（行内主链接走 linkInline、正文强调链走 link-accent）。
+  - button/label 元素的 class 禁 cursor-pointer 配圆角或“描边加底色”的 chip 皮肤指纹；a 元素禁裸用 text-accent（行内主链接走 linkInline、正文强调链走 linkAccent）。
   - 皮肤指纹规则豁免玻璃与图标原语组件（`src/lib/components/ui/`，视觉形态定义本体）；圆角尺规则对 ui/ 同样生效。
   - `pnpm check:ui` 调用它，prek hook 与 CI 共用。
 - `scripts/check-hex-colors.ts`：语义色十六进制字面量守门：src 下 `.svelte`/`.ts` 禁 `#RRGGBB`/`#RRGGBBAA` 六与八位字面量（三、四位 shorthand 刻意不拦，全 hex 英文词会撞锚点串误报），一律走令牌工具类、var(--color-*) 或 @theme。

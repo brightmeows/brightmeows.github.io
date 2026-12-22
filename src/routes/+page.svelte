@@ -28,7 +28,7 @@
 {/snippet}
 
 {#snippet contentPane()}
-  <div class="header-row">
+  <div class="mb-6 flex flex-wrap items-baseline justify-between gap-3">
     <h2 class="section-title m-0">{data.sectionTitle}</h2>
     <a class={btnGhostXs} href={resolve("/posts")}>
       {m["home.view_all"]()}

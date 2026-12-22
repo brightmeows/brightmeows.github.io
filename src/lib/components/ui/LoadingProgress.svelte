@@ -81,7 +81,7 @@
     {/if}
   </div>
 {:else}
-  <div class="glass-loading-container {className}">
+  <div class="rounded-glass-md border-white-10 bg-black-20 p-8 {className}">
     <div class="mb-6 flex items-center justify-between">
       <h3 class="m-0 text-[1.5rem] text-white">{title}</h3>
       {#if showPercentage && !isIndeterminate}

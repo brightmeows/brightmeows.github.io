@@ -47,7 +47,7 @@
   <div class="mt-8">
     {#each groups as group, gi (group.author)}
       <div id={`shared-author-${slugifyTag(group.author)}`} class="mb-12 scroll-mt-5">
-        <div class="section-divider">
+        <div class="mb-6 border-b-2 border-white-10 pb-4">
           <div class="flex items-center gap-3">
             <span class="tag-accent">{group.author}</span>
             {#if group.isSelf}

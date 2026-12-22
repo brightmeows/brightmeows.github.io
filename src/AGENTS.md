@@ -290,7 +290,7 @@ katex 选择器兼容性见 `src/lib/components/content/MarkdownContent.svelte` 
 - 三套图标按钮分工：btnIcon 族方形透明（含 size-6 的 btnIconSm）、chartLinkIcon 表内方形描边、IconButton 圆形渐变。
 - 筛选 chip 家族是完整状态令牌：btnChip（灰态）加 btnChipOnAccent/btnChipOnWarning（按语义分激活色）加 btnChipOnSuccess（复制反馈态）；chip 是状态控件，不做部分类组合。
 - 文字按钮家族（primary、ghost、danger、toggle、chip）统一带 focus-visible ring；btnBar 已并入 btnGhostMd，标准尺寸的危险动作用 btnDangerMd。
-- 链接两族分工：行内主链接（表名等）用 linkInline 令牌（accent 无下划线悬停提亮），正文强调链用 link-accent 全局类；动作性链接（教程、格式参考、返回列表、查看全部、搜索互链）按钮化为 btnGhostXs：保留 a 元素只换视觉不换元素（href、target、中键行为不动），导航与内容链接（顶栏、TOC、时间线条目、表名行内链）保持链接形态。
+- 链接两族分工：行内主链接（表名等）用 linkInline 令牌（accent 无下划线悬停提亮），正文强调链用 linkAccent 令牌（accent 带下划线，重置按钮默认外观，可挂在 button 上）；动作性链接（教程、格式参考、返回列表、查看全部、搜索互链）按钮化为 btnGhostXs：保留 a 元素只换视觉不换元素（href、target、中键行为不动），导航与内容链接（顶栏、TOC、时间线条目、表名行内链）保持链接形态。
 - 搜索域、徽章与行内加载指示（spinnerSm/Md/Lg）各用 ui-classes 的对应家族令牌，新变体先进 ui-classes 再使用。
 - 机械守门是 `pnpm check:ui`（指纹集与豁免口径见 `scripts/check-ui-tokens.ts` 头注），图标纪律守门是 `pnpm check:icons`。
 - **全局类只收跨消费者**：layout.css 的 @layer components 只放至少两个 `.svelte` 消费者的类，单消费者的样式跟组件走：纯工具类组合内联到 class 或进 ui-classes 令牌，带伪元素、`:has()` 或 rgba 的进组件 `<style>` 或先升 @theme 变量。样式与组件物理分离时，改组件要跨两个文件找样式。

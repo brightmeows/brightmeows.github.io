@@ -810,10 +810,10 @@
   <title>{formatTitle(model.pageTitle)}</title>
 </svelte:head>
 
-<!-- mainClass 覆盖默认 pb-8：底部为操作 dock 的右下角面板留出空间 -->
+<!-- mainClass 覆盖默认 pb-8 为 dock 留位；编辑态设 --entries-sticky-top 让大表表头让到 sticky 卡片行下方 -->
 <PageShell
   mainClass="m-0 mx-auto box-border w-full max-w-350 px-8 pt-24 pb-40 {isEdit
-    ? 'editor-cardbar-sticky'
+    ? '[--entries-sticky-top:8rem]'
     : ''}"
   {tocItems}
   hero={heroPane}

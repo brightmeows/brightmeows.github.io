@@ -27,6 +27,11 @@
 
   let requestToken = 0;
 
+  // 宽松表格密度：表头与单元格共享底色与边框，内边距比紧凑档宽一级
+  const thRoomy =
+    "border-b-2 border-white-10 bg-accent/20 px-4 py-3 text-left font-semibold text-white";
+  const tdRoomy = "border-b border-white-5 px-4 py-3 text-white-90";
+
   let hasContent = $derived(levelRefData.length > 0);
   let loadProgressView = $derived(progressView(loadProgress.loaded, loadProgress.total));
 
@@ -153,7 +158,7 @@
             <thead>
               <tr>
                 {#each [m["levelref.col_level"](), m["levelref.col_ref"]()] as label (label)}
-                  <th class="table-th-roomy text-center" scope="col">
+                  <th class="{thRoomy} text-center" scope="col">
                     {label}
                   </th>
                 {/each}
@@ -162,13 +167,10 @@
             <tbody>
               {#each half.items as item (item.level)}
                 <tr class="hover:bg-white-5 last:[&>td]:border-b-0">
-                  <th
-                    scope="row"
-                    class="table-th-row-sticky table-td-roomy text-center font-normal"
-                  >
+                  <th scope="row" class="table-th-row-sticky {tdRoomy} text-center font-normal">
                     {item.level}
                   </th>
-                  <td class="table-td-roomy text-center">
+                  <td class="{tdRoomy} text-center">
                     {item.ref}
                   </td>
                 </tr>
