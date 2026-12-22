@@ -180,6 +180,9 @@ CI 的 lint/test/format 不依赖 build 产物（把构建产物目录移走后�
   - 主链 svelte-check 不受影响，类型正确性以主链为准。
 - **`lint` 带 `--deny-warnings` 与 `--report-unused-disable-directives`**：warn 同样导致失败；失效的 disable 指令会被检出。
 - **`check` 带 `--fail-on-warnings`**：Svelte 编译器与 a11y 警告按错误处理。
+- **SvelteKit 路由 `.ts` 导出必须显式标注类型**：TS 7 下 svelte-check 走 content mapper，只转换 `.svelte` 文件。
+  - 根 `tsconfig.json` 的 `contentMappers` 只覆盖 `src/**/*`，依赖包走发布的声明文件。
+  - 路由导出的 `load`、`actions`、`entries` 与 `hooks.ts` 的 `transport` 等不再有自动类型注解，新增或改动时一律显式标注 `./$types` 或 `@sveltejs/kit/hooks` 类型。
 - **架构边界由 `no-restricted-imports` 强制**：`$lib/loaders`（构建期 Node 层）只能从 `*.server.ts` 导入，客户端代码引用会在 lint 阶段失败。
   - `src/lib/controllers/**`（页面编排层）禁导入组件、`.svelte` 与 Svelte 运行时（overrides 按目录限定，探针实测生效）。
   - 新增构建时数据入口或编排模块时走这两条边界。
@@ -240,15 +243,9 @@ CI 的 lint/test/format 不依赖 build 产物（把构建产物目录移走后�
 
 以下升级经评估后刻意挂起，勿随批升级，各等触发条件；有 dependabot 击穿风险的条目在 `.github/dependabot.yml` 用 ignore 机械挡住。
 
-- **typescript 6 到 7**：TS 7 是 Go 端口，根导出只剩一个 version 占位文件，编译器 API 挪到 unstable 子路径，7.1 之前没有稳定 API；Kit 的 tsconfig 读取（`ts.sys.readFile`）与 svelte-check 都还在用旧 API。
-  - 直接升 TS7 会让 `pnpm prepare` 的 `svelte-kit sync` 崩溃，全部必过检查一并失败（PR #365 实测）；`.github/dependabot.yml` 用 ignore 挡住 `>=7`。
-  - 双装（`typescript@~6` 主 + `@typescript/native@npm:typescript@7` 别名，svelte-check 给出的官方方案）本身可装，但 svelte-check 4.7.6 的 `--tsgo` 模式
-    对本仓的 `.svelte` module script 具名导出（`JsonPreview` 的 `jsonPreview`、`TableImportSectionProps` 等）与组件句柄类型解析不工作
-    （13 个 tsgo 特有类型错误，TS6 下为零）。
-  - 触发条件：Kit 与 svelte-check 都原生支持 TS 7 后解除 ignore 并重做双装。
-  - oxlint-tsgolint 7 自带 TS 7 语义的类型检查引擎，与项目 typescript 版本解耦，互不阻塞：lint 侧已在 TS7 语义下运行。
 - **katex 0.18.2 到 0.19**：0.19 已发布，SvelTeX 0.5.1 的 peer range 仍为 `^0.16 || ^0.17`。
   - 0.18.2 已由 dependabot 升入，事后实测风险未发生：katex.min.css 与渲染输出同版本，0.18 的内部 class 前缀化（`.strut` 改 `.katex-strut`）两侧一致，站点也无硬编码旧内部 class，数学页正常。
+  - 0.19 还被 `pnpm-workspace.yaml` 的 overrides `katex: ^0.18.2` 钉住（dependabot 告警清理遗留），升级时需与 dependabot.yml 的 ignore 一并解除。
   - 触发条件：SvelTeX 放开 peer range 后升 0.19 并目检内容数学页（dependabot.yml 的 ignore 挡 0.19+，届时解除）。
 
 ## 其他挂起项
