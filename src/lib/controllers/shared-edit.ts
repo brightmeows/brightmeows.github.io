@@ -18,12 +18,14 @@ import { validateSharedId } from "@brightmeows/mirror/shared";
 import { sharedTablePath } from "@brightmeows/mirror/urls";
 
 import type {
+  SharedCheckIdResult,
   SharedCreateResult,
   SharedPayloadBody,
   SharedSaveResult,
 } from "#lib/data/api/shared-api.js";
 import { m } from "#lib/paraglide/messages.js";
 import { errorMessageOf } from "#lib/utils/infra/error.js";
+import type { StreamProgress } from "#lib/utils/infra/fetch-stream.js";
 
 /** 页面阶段：域状态机（login/notfound 是域结果，不并入 AsyncState）。 */
 type SharedEditPhase = "loading" | "login" | "notfound" | "error" | "ready";
@@ -54,20 +56,27 @@ export function initialSharedEditState(): SharedEditState {
   };
 }
 
-/** 取数依赖：页面传真实现（auth store 与 shared-api），单测传假实现。 */
+/** 取数依赖：页面经 shared-edit.deps 拿真实现，单测传假实现。 */
 export interface SharedEditDeps {
   auth: {
     ensureLoaded(): Promise<void>;
     login(): string | null;
   };
-  /** 在共享清单里找表；cacheBust 穿透 60 秒边缘缓存。 */
-  findInList(cacheBust: boolean): Promise<SharedTableItem | null>;
+  /** 共享清单加载；cacheBust 穿透 60 秒边缘缓存。 */
+  loadTables(
+    cacheBust: boolean,
+    onProgress?: (progress: StreamProgress) => void
+  ): Promise<SharedTableItem[]>;
+  /** 在共享清单里按 id 找表。 */
+  findInList(id: string, cacheBust: boolean): Promise<SharedTableItem | null>;
   /** 查询 id 是否可创建。 */
-  checkId(id: string): Promise<{ available: boolean }>;
+  checkId(id: string): Promise<SharedCheckIdResult>;
   /** 取走新表种子（sessionStorage 一次性认领与导入内容随行）。 */
   takeSeed(): SharedNewTableSeed | undefined;
   create(payload: SharedPayloadBody): Promise<SharedCreateResult>;
   save(payload: SharedPayloadBody): Promise<SharedSaveResult>;
+  rename(from: string, to: string): Promise<unknown>;
+  remove(id: string): Promise<unknown>;
 }
 
 /** 单步“清单命中即就绪”的公共收尾。 */
@@ -98,7 +107,7 @@ export async function loadSharedEdit(
     const login = deps.auth.login();
     // 1. 未登录：清单命中即本地编辑；未命中可能是待创建的新表，引导登录
     if (login === null) {
-      const found = await deps.findInList(false);
+      const found = await deps.findInList(tableId, false);
       if (found === null) {
         return { ...state, phase: "login" };
       }
@@ -109,7 +118,7 @@ export async function loadSharedEdit(
     if (check.available) {
       return { ...state, isNew: true, seed: deps.takeSeed(), phase: "ready" };
     }
-    return readyFromList(state, await deps.findInList(false));
+    return readyFromList(state, await deps.findInList(tableId, false));
   } catch (error) {
     return errorState(state, error);
   }
@@ -132,7 +141,7 @@ export async function saveSharedEdit(
   if (state.isNew) {
     const created = await deps.create(payload);
     // 创建接口不返回 updated_at，拉一次清单作并发基线（穿透缓存）
-    const found = await deps.findInList(true);
+    const found = await deps.findInList(payload.id, true);
     const baseline = found?.updated_at;
     const next: SharedEditState = {
       ...state,
@@ -156,11 +165,12 @@ export async function saveSharedEdit(
   return { state: { ...state, baseline }, newBaseline: baseline };
 }
 
-/** 保存前取当前线上基线（并发提示用）；表 id 经 deps.findInList 闭包携带。 */
+/** 保存前取当前线上基线（并发提示用）。 */
 export async function sharedEditConflictBaseline(
-  deps: SharedEditDeps
+  deps: SharedEditDeps,
+  tableId: string
 ): Promise<string | undefined> {
-  return (await deps.findInList(true))?.updated_at;
+  return (await deps.findInList(tableId, true))?.updated_at;
 }
 
 /** 改名校验：与新建页共用同一套 id 规则；同 id 与非法 id 返回 null。 */
@@ -193,21 +203,17 @@ export type SharedMutateOutcome =
   | { ok: false; text: string };
 
 /** 改名提交：确认弹窗（from 到 to）后调接口；取消静默，失败翻译消息。 */
-export async function renameSharedTable(deps: {
-  tableId: string;
-  newId: string;
-  confirm: (message: string) => boolean | Promise<boolean>;
-  rename: (from: string, to: string) => Promise<unknown>;
-}): Promise<
-  { ok: true; id: string } | { ok: false; canceled: true } | { ok: false; text: string }
-> {
-  const confirmed = await deps.confirm(
-    m["shared.rename.confirm"]({ from: deps.tableId, to: deps.newId })
-  );
+export async function renameSharedTable(
+  deps: SharedEditDeps,
+  tableId: string,
+  newId: string,
+  confirm: (message: string) => boolean | Promise<boolean>
+): Promise<{ ok: true; id: string } | { ok: false; canceled: true } | { ok: false; text: string }> {
+  const confirmed = await confirm(m["shared.rename.confirm"]({ from: tableId, to: newId }));
   if (!confirmed) return { ok: false, canceled: true };
   try {
-    await deps.rename(deps.tableId, deps.newId);
-    return { ok: true, id: deps.newId };
+    await deps.rename(tableId, newId);
+    return { ok: true, id: newId };
   } catch (error) {
     return {
       ok: false,
@@ -217,16 +223,16 @@ export async function renameSharedTable(deps: {
 }
 
 /** 删除提交：确认弹窗（带表名标签）后调接口；取消静默，失败翻译消息。 */
-export async function deleteSharedTable(deps: {
-  tableId: string;
-  label: string;
-  confirm: (message: string) => boolean | Promise<boolean>;
-  remove: (id: string) => Promise<unknown>;
-}): Promise<{ ok: true } | { ok: false; canceled: true } | { ok: false; text: string }> {
-  const confirmed = await deps.confirm(m["shared.delete.confirm"]({ name: deps.label }));
+export async function deleteSharedTable(
+  deps: SharedEditDeps,
+  tableId: string,
+  label: string,
+  confirm: (message: string) => boolean | Promise<boolean>
+): Promise<{ ok: true } | { ok: false; canceled: true } | { ok: false; text: string }> {
+  const confirmed = await confirm(m["shared.delete.confirm"]({ name: label }));
   if (!confirmed) return { ok: false, canceled: true };
   try {
-    await deps.remove(deps.tableId);
+    await deps.remove(tableId);
     return { ok: true };
   } catch (error) {
     return {

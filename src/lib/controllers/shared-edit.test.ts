@@ -50,13 +50,18 @@ function makeDeps(overrides: DepsOverrides = {}): SharedEditDeps {
       ensureLoaded: () => Promise.resolve(),
       login: () => (overrides.login === undefined ? null : overrides.login),
     },
+    loadTables: () => Promise.resolve([]),
     findInList: () => {
       if (overrides.listError) return Promise.reject(overrides.listError);
       return Promise.resolve(overrides.found ?? null);
     },
     checkId: () => {
       if (overrides.checkError) return Promise.reject(overrides.checkError);
-      return Promise.resolve({ available: overrides.checkAvailable !== false });
+      return Promise.resolve({
+        id: "t",
+        available: overrides.checkAvailable !== false,
+        wasAliased: false,
+      });
     },
     takeSeed: () => overrides.seed,
     create: () =>
@@ -71,6 +76,8 @@ function makeDeps(overrides: DepsOverrides = {}): SharedEditDeps {
         entries: 7,
         updated_at: overrides.saveUpdatedAt ?? "2026-03-01T00:00:00Z",
       }),
+    rename: () => Promise.resolve(),
+    remove: () => Promise.resolve(),
   };
 }
 
@@ -179,10 +186,10 @@ describe("saveSharedEdit 保存流", () => {
 
 describe("辅助决策", () => {
   it("并发基线穿透缓存拉清单", async () => {
-    expect(await sharedEditConflictBaseline(makeDeps({ found: item("t") }))).toBe(
+    expect(await sharedEditConflictBaseline(makeDeps({ found: item("t") }), "t")).toBe(
       "2026-02-01T00:00:00Z"
     );
-    expect(await sharedEditConflictBaseline(makeDeps({ found: null }))).toBeUndefined();
+    expect(await sharedEditConflictBaseline(makeDeps({ found: null }), "t")).toBeUndefined();
   });
 
   it("改名校验：同 id 与非法 id 拒绝", () => {
@@ -208,27 +215,25 @@ describe("辅助决策", () => {
 const nonErrorReason = "weird" as unknown as Error;
 
 describe("renameSharedTable", () => {
-  const base = {
-    tableId: "old-id",
-    newId: "new-id",
-    confirm: () => true,
-    rename: () => Promise.resolve(),
-  };
+  function deps(rename: SharedEditDeps["rename"] = () => Promise.resolve()): SharedEditDeps {
+    return { ...makeDeps(), rename };
+  }
 
   it("确认弹窗携带 from 与 to；确认后以新旧 id 调接口", async () => {
     let message = "";
     let called: [string, string] | null = null;
-    const outcome = await renameSharedTable({
-      ...base,
-      confirm: (mText) => {
-        message = mText;
-        return true;
-      },
-      rename: (from, to) => {
+    const outcome = await renameSharedTable(
+      deps((from, to) => {
         called = [from, to];
         return Promise.resolve();
-      },
-    });
+      }),
+      "old-id",
+      "new-id",
+      (mText) => {
+        message = mText;
+        return true;
+      }
+    );
     expect(message).toBe(m["shared.rename.confirm"]({ from: "old-id", to: "new-id" }));
     expect(called).toEqual(["old-id", "new-id"]);
     expect(outcome).toEqual({ ok: true, id: "new-id" });
@@ -236,55 +241,57 @@ describe("renameSharedTable", () => {
 
   it("取消确认静默返回，不调接口", async () => {
     let called = 0;
-    const outcome = await renameSharedTable({
-      ...base,
-      confirm: () => false,
-      rename: () => {
+    const outcome = await renameSharedTable(
+      deps(() => {
         called += 1;
         return Promise.resolve();
-      },
-    });
+      }),
+      "old-id",
+      "new-id",
+      () => false
+    );
     expect(outcome).toEqual({ ok: false, canceled: true });
     expect(called).toBe(0);
   });
 
   it("接口失败翻译：Error 取 message，非 Error 落改名失败文案", async () => {
-    const failed = await renameSharedTable({
-      ...base,
-      rename: () => Promise.reject(new Error("conflict")),
-    });
+    const failed = await renameSharedTable(
+      deps(() => Promise.reject(new Error("conflict"))),
+      "old-id",
+      "new-id",
+      () => true
+    );
     expect(failed).toEqual({ ok: false, text: "conflict" });
-
-    const opaque = await renameSharedTable({
-      ...base,
-      rename: () => Promise.reject(nonErrorReason),
-    });
+    const opaque = await renameSharedTable(
+      deps(() => Promise.reject(nonErrorReason)),
+      "old-id",
+      "new-id",
+      () => true
+    );
     expect(opaque).toEqual({ ok: false, text: m["shared.rename.failed"]() });
   });
 });
 
 describe("deleteSharedTable", () => {
-  const base = {
-    tableId: "t",
-    label: "我的表",
-    confirm: () => true,
-    remove: () => Promise.resolve(),
-  };
+  function deps(remove: SharedEditDeps["remove"] = () => Promise.resolve()): SharedEditDeps {
+    return { ...makeDeps(), remove };
+  }
 
   it("确认弹窗携带表名标签；确认后按 id 删除", async () => {
     let message = "";
     let called: string | null = null;
-    const outcome = await deleteSharedTable({
-      ...base,
-      confirm: (mText) => {
-        message = mText;
-        return true;
-      },
-      remove: (id) => {
+    const outcome = await deleteSharedTable(
+      deps((id) => {
         called = id;
         return Promise.resolve();
-      },
-    });
+      }),
+      "t",
+      "我的表",
+      (mText) => {
+        message = mText;
+        return true;
+      }
+    );
     expect(message).toBe(m["shared.delete.confirm"]({ name: "我的表" }));
     expect(called).toBe("t");
     expect(outcome).toEqual({ ok: true });
@@ -292,29 +299,33 @@ describe("deleteSharedTable", () => {
 
   it("取消确认静默返回，不调接口", async () => {
     let called = 0;
-    const outcome = await deleteSharedTable({
-      ...base,
-      confirm: () => false,
-      remove: () => {
+    const outcome = await deleteSharedTable(
+      deps(() => {
         called += 1;
         return Promise.resolve();
-      },
-    });
+      }),
+      "t",
+      "我的表",
+      () => false
+    );
     expect(outcome).toEqual({ ok: false, canceled: true });
     expect(called).toBe(0);
   });
 
   it("接口失败翻译：Error 取 message，非 Error 落删除失败文案", async () => {
-    const failed = await deleteSharedTable({
-      ...base,
-      remove: () => Promise.reject(new Error("denied")),
-    });
+    const failed = await deleteSharedTable(
+      deps(() => Promise.reject(new Error("denied"))),
+      "t",
+      "我的表",
+      () => true
+    );
     expect(failed).toEqual({ ok: false, text: "denied" });
-
-    const opaque = await deleteSharedTable({
-      ...base,
-      remove: () => Promise.reject(nonErrorReason),
-    });
+    const opaque = await deleteSharedTable(
+      deps(() => Promise.reject(nonErrorReason)),
+      "t",
+      "我的表",
+      () => true
+    );
     expect(opaque).toEqual({ ok: false, text: m["shared.delete.failed"]() });
   });
 });

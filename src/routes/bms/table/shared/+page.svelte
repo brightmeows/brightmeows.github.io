@@ -26,7 +26,8 @@
     btnInputClear,
     btnPrimaryLink,
   } from "#lib/constants/ui-classes.js";
-  import { loadSharedTables, submitSharedDelete } from "#lib/data/api/shared-api.js";
+  import { sharedEditDeps } from "#lib/controllers/shared-edit.deps.js";
+  import { deleteSharedTable } from "#lib/controllers/shared-edit.js";
   import { auth } from "#lib/data/store/auth-store.svelte.js";
   import { searchConverters } from "#lib/data/store/search-converters.svelte.js";
   import { m } from "#lib/paraglide/messages.js";
@@ -73,11 +74,8 @@
   async function loadTables(cacheBust = false): Promise<void> {
     loadProgress = { loaded: 0, total: 0 };
     try {
-      tables = await loadSharedTables(undefined, {
-        cacheBust,
-        onProgress: (progress) => {
-          loadProgress = progress;
-        },
+      tables = await sharedEditDeps.loadTables(cacheBust, (progress) => {
+        loadProgress = progress;
       });
       error = null;
     } catch (e) {
@@ -91,24 +89,20 @@
 
   async function handleDelete(item: SharedTableItem): Promise<void> {
     const label = item.name === "" ? item.id : item.name;
-    if (
-      !(await confirmDialog.ask(m["shared.delete.confirm"]({ name: label }), { destructive: true }))
-    ) {
-      return;
-    }
     deletingId = item.id;
     actionNotice = null;
     try {
-      await submitSharedDelete(item.id);
-      actionNotice = { kind: "ok", text: m["shared.delete.done"]({ name: label }) };
-      await loadTables(true);
-      await trashPanel?.refresh();
-      await auth.refresh();
-    } catch (e) {
-      actionNotice = {
-        kind: "error",
-        text: errorMessageOf(e, m["shared.delete.failed"]()),
-      };
+      const outcome = await deleteSharedTable(sharedEditDeps, item.id, label, (message) =>
+        confirmDialog.ask(message, { destructive: true })
+      );
+      if (outcome.ok) {
+        actionNotice = { kind: "ok", text: m["shared.delete.done"]({ name: label }) };
+        await loadTables(true);
+        await trashPanel?.refresh();
+        await auth.refresh();
+      } else if (!("canceled" in outcome)) {
+        actionNotice = { kind: "error", text: outcome.text };
+      }
     } finally {
       deletingId = null;
     }

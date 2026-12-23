@@ -23,12 +23,9 @@
     inputSearchMono,
     spinnerLg,
   } from "#lib/constants/ui-classes.js";
+  import { loadFullCharts } from "#lib/controllers/search.deps.js";
   import type { CandidateEntry, QueryType } from "#lib/data/api/bms-search.js";
-  import {
-    detectQueryType,
-    filterChartsByKeys,
-    loadFullTableData,
-  } from "#lib/data/api/bms-search.js";
+  import { detectQueryType, filterChartsByKeys } from "#lib/data/api/bms-search.js";
   import { IncrementalAggregator } from "#lib/data/api/search-aggregator.js";
   import type { SearchResult } from "#lib/data/api/search-aggregator.js";
   import { createSearchSession, type SessionTableRef } from "#lib/data/search-session.svelte.js";
@@ -54,8 +51,7 @@
   );
   let indexSearchProgress = $state({ done: 0, total: 0 });
   const session = createSearchSession({
-    loadCharts: (tableId, _keySet, _queryType, signal, onProgress) =>
-      loadFullTableData(tableId, signal, onProgress),
+    loadCharts: loadFullCharts,
     onParsed: (tableId, name, symbol, charts) => {
       tableData.set(tableId, { name, symbol, charts });
     },
