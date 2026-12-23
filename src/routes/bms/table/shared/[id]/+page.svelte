@@ -1,6 +1,5 @@
 <script lang="ts">
   import { draftStorageKey, type TableEditPayload } from "@brightmeows/bms/editor";
-  import type { SharedTableItem } from "@brightmeows/mirror/shared";
   import { sharedTablePath } from "@brightmeows/mirror/urls";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import { onMount } from "svelte";
@@ -20,6 +19,7 @@
     btnPrimary,
     inputEditorBase,
   } from "#lib/constants/ui-classes.js";
+  import { sharedEditDeps } from "#lib/controllers/shared-edit.deps.js";
   import {
     deleteSharedTable,
     initialSharedEditState,
@@ -29,19 +29,9 @@
     sharedEditCanWrite,
     sharedEditConflictBaseline,
     validateNewTableId,
-    type SharedEditDeps,
     type SharedEditState,
   } from "#lib/controllers/shared-edit.js";
-  import {
-    fetchSharedCheckId,
-    loadSharedTables,
-    submitSharedCreate,
-    submitSharedDelete,
-    submitSharedRename,
-    submitSharedSave,
-  } from "#lib/data/api/shared-api.js";
   import { auth } from "#lib/data/store/auth-store.svelte.js";
-  import { sharedNewSeed } from "#lib/data/store/shared-new.svelte.js";
   import { m } from "#lib/paraglide/messages.js";
   import { page } from "$app/state";
 
@@ -73,40 +63,27 @@
   const canDelete = $derived(s !== null && !s.isNew && (canWrite || (s.item !== null && isAdmin)));
   const isNew = $derived(s?.isNew === true);
 
-  /** 控制器依赖：页面传真实现（auth store 与 shared-api）。 */
-  function deps(): SharedEditDeps {
-    return {
-      auth: {
-        ensureLoaded: () => auth.ensureLoaded(),
-        login: () => auth.user?.login ?? null,
-      },
-      findInList: async (cacheBust: boolean): Promise<SharedTableItem | null> => {
-        const items = await loadSharedTables(undefined, { cacheBust });
-        return items.find((entry) => entry.id === tableId) ?? null;
-      },
-      checkId: (id: string) => fetchSharedCheckId(id),
-      takeSeed: () => sharedNewSeed.take(),
-      create: (payload) => submitSharedCreate(payload),
-      save: (payload) => submitSharedSave(payload),
-    };
-  }
-
   async function load(): Promise<void> {
-    s = await loadSharedEdit(deps(), tableId);
+    s = await loadSharedEdit(sharedEditDeps, tableId);
   }
 
   async function handleSave(payload: TableEditPayload): Promise<string | undefined> {
-    const result = await saveSharedEdit(s ?? initialSharedEditState(), deps(), login ?? "", {
-      id: tableId,
-      header: payload.header,
-      data: payload.data,
-    });
+    const result = await saveSharedEdit(
+      s ?? initialSharedEditState(),
+      sharedEditDeps,
+      login ?? "",
+      {
+        id: tableId,
+        header: payload.header,
+        data: payload.data,
+      }
+    );
     s = result.state;
     return result.newBaseline;
   }
 
   async function conflictCheck(): Promise<string | undefined> {
-    return sharedEditConflictBaseline(deps());
+    return sharedEditConflictBaseline(sharedEditDeps, tableId);
   }
 
   async function doRename(): Promise<void> {
@@ -121,12 +98,7 @@
     }
     busy = true;
     notice = null;
-    const outcome = await renameSharedTable({
-      tableId,
-      newId: result.id,
-      confirm: confirmDialog.ask,
-      rename: submitSharedRename,
-    });
+    const outcome = await renameSharedTable(sharedEditDeps, tableId, result.id, confirmDialog.ask);
     if (outcome.ok) {
       window.location.assign(`${sharedTablePath(outcome.id)}?edit=1`);
       return;
@@ -142,12 +114,9 @@
     const label = s.item?.name === undefined || s.item.name === "" ? tableId : s.item.name;
     busy = true;
     notice = null;
-    const outcome = await deleteSharedTable({
-      tableId,
-      label,
-      confirm: (message) => confirmDialog.ask(message, { destructive: true }),
-      remove: submitSharedDelete,
-    });
+    const outcome = await deleteSharedTable(sharedEditDeps, tableId, label, (message) =>
+      confirmDialog.ask(message, { destructive: true })
+    );
     if (outcome.ok) {
       window.location.assign("/bms/table/shared/");
       return;

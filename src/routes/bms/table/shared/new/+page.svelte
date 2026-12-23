@@ -24,7 +24,7 @@
     inputPanel,
   } from "#lib/constants/ui-classes.js";
   import { strictErrorsNotice, strictWarningsNotice } from "#lib/controllers/editor.js";
-  import { fetchSharedCheckId } from "#lib/data/api/shared-api.js";
+  import { sharedEditDeps } from "#lib/controllers/shared-edit.deps.js";
   import { auth } from "#lib/data/store/auth-store.svelte.js";
   import { sharedNewSeed } from "#lib/data/store/shared-new.svelte.js";
   import { m } from "#lib/paraglide/messages.js";
@@ -102,7 +102,8 @@
     let cancelled = false;
     const timer = window.setTimeout(() => {
       checkState = "checking";
-      fetchSharedCheckId(candidate)
+      sharedEditDeps
+        .checkId(candidate)
         .then((result) => {
           if (cancelled) return;
           checkState = !result.available ? "taken" : result.wasAliased ? "aliased" : "available";
