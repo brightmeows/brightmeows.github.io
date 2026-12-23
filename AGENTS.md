@@ -185,6 +185,7 @@ CI 的 lint/test/format 不依赖 build 产物（把构建产物目录移走后�
   - 路由导出的 `load`、`actions`、`entries` 与 `hooks.ts` 的 `transport` 等不再有自动类型注解，新增或改动时一律显式标注 `./$types` 或 `@sveltejs/kit/hooks` 类型。
 - **架构边界由 `no-restricted-imports` 强制**：`$lib/loaders`（构建期 Node 层）只能从 `*.server.ts` 导入，客户端代码引用会在 lint 阶段失败。
   - `src/lib/controllers/**`（页面编排层）禁导入组件、`.svelte` 与 Svelte 运行时（overrides 按目录限定，探针实测生效）。
+  - `src/routes/**/*.svelte` 禁值导入 `#lib/data/api/*`：取数编排走 controllers，端点经相邻的 `*.deps.ts` 装配注入（见 `src/AGENTS.md` 的 controllers 条）。类型导入与三个纯逻辑名放行。
   - 新增构建时数据入口或编排模块时走这两条边界。
 - **内容 frontmatter 在构建期校验**：`validateFrontmatter` 的字段集以实现为准，非法值直接让 `pnpm build` 失败。不要降级为警告或静默回退，坏数据会在页面上悄悄变形。
 

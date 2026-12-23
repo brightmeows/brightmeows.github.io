@@ -253,7 +253,8 @@ katex 选择器兼容性见 `src/lib/components/content/MarkdownContent.svelte` 
 - **`src/lib/controllers/`**：页面编排层：纯决策函数（状态转移表、回退链分支）加无 UI 依赖的异步编排（调用 data 层、返回下一状态），路由组件只持 `$state` 并在事件里调用。
   - 约束由 oxlint 机械守住（本仓唯一按目录限定导入源的规则）：禁导入组件、`.svelte` 与 Svelte 运行时，禁触碰 `#lib/loaders`：DOM effect（`scrollIntoView`、`tick`、hash 监听）留在组件。
   - 异步编排以依赖注入收编端点调用：每个 controller 域配一个相邻的 `*.deps.ts` 装配文件 import data 层传真实现（`mirror-admin.deps.ts`、`shared-edit.deps.ts`、`search.deps.ts`），单测传假实现。
-  - 路由组件只 import 装配好的 deps 与 controller 函数，不直接值导入 `#lib/data/api` 的取数端点。类型导入放行；`detectQueryType`、`filterChartsByKeys`、`IncrementalAggregator` 是纯逻辑不是取数，页面可直接用。
+  - 路由组件只 import 装配好的 deps 与 controller 函数，不直接值导入 `#lib/data/api` 的取数端点。机械守门是 `.oxlintrc.json` 对 `src/routes/**/*.svelte` 的 `no-restricted-imports` override。
+  - override 放行类型导入；`detectQueryType`、`filterChartsByKeys`、`IncrementalAggregator` 是纯逻辑不是取数，按名放行，新加纯逻辑进 data/api 时同步补名单。
   - 搜索两页的代际、取消与并发在 `search-session.svelte.ts`，页面只是把它和 `SearchIndexClient` 接起来的胶水，`search.deps.ts` 只装配 `loadCharts` 一个注入口。
   - 页面私有编排与跨页共享编排同层，靠文件名前缀区分域。
 - **`src/lib/utils/`**：纯函数。无副作用、无平台特定 API 依赖（轻量 DOM 工具除外）。任何环境可调用。按域分三个子目录。
