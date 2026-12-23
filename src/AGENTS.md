@@ -142,7 +142,7 @@
 
 列表页规格（操作区、行尾操作列、授权图标列、无卡片行、缓存穿透注意）见 `src/routes/bms/table/mirror/+page.svelte` 头注。
 
-- hero 并排复制镜像清单与原链接清单（`/bms/table/mirror/tables.json` 与 `/bms/table/mirror/tables_ori.json`）；卡顶默认展开的用法说明写整份清单的导入步骤、两份清单的区别与单表导入方式，菜单名对照 BeMusicSeeker 原版与 Unofficial Fork 的实际界面标签。
+- hero 并排复制镜像清单与原链接清单（`/bms/table/mirror/tables.json` 与 `/bms/table/mirror/tables_ori.json`），按钮内带帮助图标；导入步骤与两份清单的区别写在按钮的原生 title 里（菜单名对照 BeMusicSeeker 原版与 Unofficial Fork 的实际界面标签），页面不另设说明区。
 - stale 展示：列表行按 `status` 显示 badge，单表页 hero 下显示 notice。Worker 注入 `mirror-table-meta`；站内导航没有注入时，详情页回退拉清单。
 
 #### 管理功能
