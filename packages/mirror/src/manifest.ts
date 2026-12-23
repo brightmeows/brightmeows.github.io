@@ -40,6 +40,18 @@ export function transformTableList(
   });
 }
 
+/**
+ * 原链接变体：与站点清单同形同序，仅把 `url` 换回原始来源链接（`url_from`），
+ * 供 BeMusicSeeker 以原站地址导入或按原站地址去重；校验与字段保留口径同
+ * `transformTableList`。
+ */
+export function transformOriginalTableList(
+  list: MirrorTableItem[],
+  origin: string
+): TransformedTableItem[] {
+  return transformTableList(list, origin).map((item) => ({ ...item, url: item.url_from }));
+}
+
 /** 站点清单的稳定序列化：Worker 动态响应使用。 */
 export function serializeSiteTableList(list: MirrorTableItem[]): string {
   return `${JSON.stringify(list, null, 2)}\n`;

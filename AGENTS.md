@@ -208,8 +208,8 @@ CI 的 lint/test/format 不依赖 build 产物（把构建产物目录移走后�
 
 运行时（浏览器挂载后，src/lib/data）
   R2（客户端直连，依赖桶 CORS）：表内容 header.json + data.json、搜索索引
-  同站路由：/bms/table/mirror/tables.json（Worker 把 R2 管线清单
-            叠加 D1 用户层合成）
+  同站路由：/bms/table/mirror/tables.json 与 /bms/table/mirror/tables_ori.json
+            （Worker 把 R2 管线清单叠加 D1 用户层合成；后者仅把 url 换回原链接）
             /bms/table/shared/tables.json（纯 D1 合成）
   主站 /api/*（同源）：登录、增删、治理、共享写操作
   远端原始源：data_url 指向的谱面文件（JSONP / 跨域 fetch）

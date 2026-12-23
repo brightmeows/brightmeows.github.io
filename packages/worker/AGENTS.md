@@ -126,7 +126,7 @@ CI 的 `CLOUDFLARE_API_TOKEN` 必须在 **Manage Account → Account API Tokens*
 
 - **旧链 `brightmeows.github.io` 仍断在 https 到 http**：它 301 到 `http://github-pages.brightmeows.com/`，后者再由 Cloudflare 301 到主站；旧客户端不跟跨协议 301。
   `github-pages.brightmeows.com` 现在由 Cloudflare 重定向，不再由 GitHub Pages 服务，Enforce HTTPS 条目已不适用。
-- **镜像表单表页由 Worker 动态生成**：Worker 接管 `/bms/table/mirror/*`：单表页取站点 SPA 外壳并注入 `bmstable` meta；`tables.json` 由 R2 清单叠加 D1 用户层合成；共享表路由同构。静态宿主不再生成镜像页。
+- **镜像表单表页由 Worker 动态生成**：Worker 接管 `/bms/table/mirror/*`：单表页取站点 SPA 外壳并注入 `bmstable` meta；`tables.json` 与 `tables_ori.json` 由 R2 清单叠加 D1 用户层合成；共享表路由同构。静态宿主不再生成镜像页。
 - **清单兜底快照写在独立 Cache API 命名空间**：快照必须走 `caches.open("mirror-manifest-snapshot")`，只在真正回源时刷新；写入失败静默忽略，不应反向影响主路径。
 - **清单合成的 CPU 成本已实测，不为它单独缓存**：本地实测（Node，与 workerd 同为 V8；清单与用户层等规模）parse、merge 与完整响应构造都在毫秒级；线上 Worker CPU P99 在免费计划上限附近，合成只占一部分。
   监控触发条件：GraphQL Analytics 的 `workersInvocationsAdaptive`（cpuTime P50/P99 分位与 errors，近 7 天窗口）出现 1102 错误或 P99 持续越过 8ms 时再处理。
@@ -134,7 +134,7 @@ CI 的 `CLOUDFLARE_API_TOKEN` 必须在 **Manage Account → Account API Tokens*
   - 合并时并行读取 R2 `health.json`，按源 URL 附加 `status`/`last_success`/`reason`；health 不可用时只回退到无健康字段的清单，不阻塞主路径。
 - **难度表导入链接与查看页是同一条 URL**：`/bms/table/mirror/<dir_name>/` 既是 beatoraja / BeMusicSeeker 的导入地址（beatoraja 对不以 `.json` 结尾的 URL 会当 HTML 页解析 `bmstable` meta，对 `.json` 结尾的 URL 直读 header），也是浏览器里的查看页。
   - 页面直接展示当前地址作为可导入链接（`BmsTablePage` 从地址栏取，带复制按钮）。
-  - `tables.json` 兼作 BeMusicSeeker 的难度表清单（超集字段）。
+  - `tables.json` 兼作 BeMusicSeeker 的难度表清单（超集字段）；`tables_ori.json` 同形同序，仅把每项 `url` 换回原链接（`url_from`），供按原站地址导入或去重。两份清单共用用户层合成结果，各走最后一步变换，见 `packages/mirror/AGENTS.md`。
   - 旧的 `/bms/table/mirror/view/?t=…` 形态已移除：仓库中无对应路由，Worker 与静态产物都不提供，访问该路径得到 404。
   - 旧主机 301 只保证同协议 https 链：beatoraja 的 JRE 17 与 BeMusicSeeker 公开 fork 的 .NET HttpClient 都不跟跨协议 301。
   - 除 `https://brightmeows.github.io` 外的 https 旧自定义域可用，`https://brightmeows.github.io` 仍断在 https 到 http，所有 `http://` 旧链在 beatoraja 下不可用（BeMusicSeeker fork 的 http 到 https 可以走通）。

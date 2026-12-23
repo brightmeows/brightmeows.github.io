@@ -8,6 +8,7 @@ import {
   parseTableHealthManifest,
   renderBmstableMetaTag,
   tableHealthOf,
+  transformOriginalTableList,
   transformTableList,
 } from "./manifest.ts";
 import type { MirrorTableHealth, MirrorTableItem } from "./types.ts";
@@ -41,6 +42,45 @@ describe("transformTableList", () => {
     expect(() =>
       transformTableList([{ name: "坏条目", url: "http://e.com/" }], "https://s.site")
     ).toThrow(/dir_name/);
+  });
+});
+
+describe("transformOriginalTableList", () => {
+  it("保留全部字段与站点清单顺序，仅把 url 换回原链接", () => {
+    const list: MirrorTableItem[] = [
+      {
+        name: "表一",
+        symbol: "☆",
+        url: "http://example.com/table.html",
+        dir_name: "[example.com] 表一",
+        tag1: "通常",
+        tag2: "普通",
+        tag_order: "1",
+        status: "ok",
+        protected: true,
+      },
+      {
+        name: "表二",
+        symbol: "★",
+        url: "https://other.example/table2",
+        dir_name: "[other.example] 表二",
+      },
+    ];
+    const result = transformOriginalTableList(list, "https://brightmeows.com");
+    expect(result.map((item) => item.url)).toEqual([
+      "http://example.com/table.html",
+      "https://other.example/table2",
+    ]);
+    expect(result[0]).toEqual({
+      ...list[0],
+      url: "http://example.com/table.html",
+      url_from: "http://example.com/table.html",
+    });
+    expect(result[1]).toEqual({
+      ...list[1],
+      url: "https://other.example/table2",
+      url_from: "https://other.example/table2",
+    });
   });
 });
 
