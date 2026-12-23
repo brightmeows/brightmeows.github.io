@@ -1,9 +1,11 @@
 <script lang="ts">
   import type { MirrorTableItem } from "@brightmeows/mirror/types";
   import type { DisabledEntry } from "@brightmeows/mirror/user-layer";
+  import Check from "@lucide/svelte/icons/check";
   import Copy from "@lucide/svelte/icons/copy";
   import ExternalLink from "@lucide/svelte/icons/external-link";
   import Plus from "@lucide/svelte/icons/plus";
+  import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import { onMount, tick } from "svelte";
 
   import GroupedTablesSection from "#lib/components/bms/GroupedTablesSection.svelte";
@@ -15,6 +17,7 @@
   import Checkbox from "#lib/components/ui/Checkbox.svelte";
   import { createConfirmDialog } from "#lib/components/ui/confirm-dialog.svelte.js";
   import ConfirmDialog from "#lib/components/ui/ConfirmDialog.svelte";
+  import DetailsPanel from "#lib/components/ui/DetailsPanel.svelte";
   import JsonPreview from "#lib/components/ui/JsonPreview.svelte";
   import LoadingProgress from "#lib/components/ui/LoadingProgress.svelte";
   import {
@@ -56,8 +59,9 @@
    * 教程与添加表入口：添加表是页面级动作，点击后表单在列表区顶部展开并滚动
    * 到位，未登录点击给登录提示；hero meta 槽放收录声明（默认未经原作者同意、
    * 移除联系站长；三语一份 key，单表页经 BmsTablePage 的 disclaimer prop
-   * 共用）。列表区搜索框第一行独占，匹配计数贴其下，筛选行（已授权、操作
-   * 模式、管理区）排再下一行。登录后每行出现行尾操作列（管理员铅笔、贡献者
+   * 共用）。列表卡顶部是默认展开的用法说明（可折叠），其下搜索框独占一行，
+   * 匹配计数贴其下，筛选行（已授权、操作模式、管理区）排再下一行。
+   * 登录后每行出现行尾操作列（管理员铅笔、贡献者
    * 删除图标，受保护行不显删除）；表状态由授权图标列承担，管理员点图标开编辑
    * 卡片、非管理员只读。无卡片行，全部难度表始终显示，标签浏览是 plain 子折叠，
    * API 故障呈错误态。页面内写操作经带 `?t=` 的拉取穿透 60 秒边缘缓存
@@ -75,15 +79,19 @@
     sourceUrlOf,
     tableLabelOf,
   } from "#lib/utils/mirror-tables.js";
-  import { clipboardFeedback } from "#lib/utils/ui/clipboard.svelte.js";
+  import { clipboardFieldFeedback } from "#lib/utils/ui/clipboard.svelte.js";
   import { buildGroupTocItems } from "#lib/utils/ui/toc.js";
 
   /**
    * 镜像列表页：清单加载与筛选分组、用户操作区与管理区。清单状态走
    * AsyncState；管理区状态转移（总览缓存、写操作串行、编辑卡展开）在
    * controllers/mirror-admin（可单测），本页只持状态、弹确认与拼 i18n 文案。
+   * hero 并排复制两份清单：tables.json 指向镜像页、tables_ori.json 仅把 url
+   * 换回原链接（供 BeMusicSeeker 按原站地址导入或去重）；列表卡顶部用法说明
+   * 写整份清单的导入步骤、两份清单的区别与单表导入方式。
    */
   const tablesJsonPath = "/bms/table/mirror/tables.json";
+  const tablesOriJsonPath = "/bms/table/mirror/tables_ori.json";
   const pageTitle = m["mirror.page_title"]();
 
   // 清单三态与数据（数据另行持有：治理动作会做本地即时变更再重拉）
@@ -96,7 +104,7 @@
   let operationsMode = $state(false);
   let tocItems = $state<TocItem[]>([]);
 
-  let cb = clipboardFeedback();
+  const cb = clipboardFieldFeedback();
 
   // 登录态在共享 store（与顶栏同源）：非空时列表行显示删除按钮
   /** MirrorUserActions 实例：删除后刷新其配额与回收站列表。 */
@@ -142,9 +150,9 @@
 
   // opencc-js 约 1.1MB：转换器在搜索框首次聚焦时才懒加载（共享 store，见 search-converters.svelte）
 
-  function copyTables(): void {
-    const url = new URL(tablesJsonPath, window.location.origin).toString();
-    void cb.copy(url);
+  function copyTables(field: "mirror" | "original", path: string): void {
+    const url = new URL(path, window.location.origin).toString();
+    void cb.copy(field, url);
   }
 
   let searchNeedles = $derived(buildSearchNeedles(searchQuery, searchConverters.list));
@@ -445,9 +453,33 @@
   >
     {#snippet title()}{pageTitle}{/snippet}
     {#snippet actions()}
-      <button type="button" class={btnGhostMd} onclick={copyTables}>
-        <Copy class="size-4 shrink-0" aria-hidden="true" />
-        {m["common.click_copy"]()}
+      <button type="button" class={btnGhostMd} onclick={() => copyTables("mirror", tablesJsonPath)}>
+        {#if cb.copiedField === "mirror"}
+          <Check class="size-4 shrink-0 text-success" aria-hidden="true" />
+          {m["common.copied"]()}
+        {:else if cb.failedField === "mirror"}
+          <TriangleAlert class="size-4 shrink-0 text-error" aria-hidden="true" />
+          {m["common.copy_failed"]()}
+        {:else}
+          <Copy class="size-4 shrink-0" aria-hidden="true" />
+          {m["mirror.copy_tables"]()}
+        {/if}
+      </button>
+      <button
+        type="button"
+        class={btnGhostMd}
+        onclick={() => copyTables("original", tablesOriJsonPath)}
+      >
+        {#if cb.copiedField === "original"}
+          <Check class="size-4 shrink-0 text-success" aria-hidden="true" />
+          {m["common.copied"]()}
+        {:else if cb.failedField === "original"}
+          <TriangleAlert class="size-4 shrink-0 text-error" aria-hidden="true" />
+          {m["common.copy_failed"]()}
+        {:else}
+          <Copy class="size-4 shrink-0" aria-hidden="true" />
+          {m["mirror.copy_tables_ori"]()}
+        {/if}
       </button>
       <a
         class={btnGhostMd}
@@ -469,11 +501,6 @@
         <Plus class="size-4 shrink-0" aria-hidden="true" />
         {m["mirror.add_table"]()}
       </button>
-      {#if cb.copied}
-        <span class="text-success">{m["common.copied"]()}</span>
-      {:else if cb.failed}
-        <span class="text-error">{m["common.copy_failed"]()}</span>
-      {/if}
     {/snippet}
   </PageHero>
 {/snippet}
@@ -490,6 +517,19 @@
           {admin.notice.text}
         </div>
       {/if}
+
+      <DetailsPanel summary={m["mirror.usage_heading"]()} variant="plain" defaultOpen={true}>
+        <dl
+          class="m-0 grid gap-x-6 gap-y-2.5 text-[0.9rem] leading-relaxed sm:grid-cols-[14rem_minmax(0,1fr)]"
+        >
+          <dt class="font-semibold text-white-85">{m["mirror.usage_full_label"]()}</dt>
+          <dd class="m-0 text-white-70">{m["mirror.usage_full_body"]()}</dd>
+          <dt class="font-semibold text-white-85">{m["mirror.usage_lists_label"]()}</dt>
+          <dd class="m-0 text-white-70">{m["mirror.usage_lists_body"]()}</dd>
+          <dt class="font-semibold text-white-85">{m["mirror.usage_single_label"]()}</dt>
+          <dd class="m-0 text-white-70">{m["mirror.usage_single_body"]()}</dd>
+        </dl>
+      </DetailsPanel>
 
       <div class="relative w-full">
         <input
