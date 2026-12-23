@@ -338,6 +338,32 @@
     { "files": ["**/*.d.ts"], "rules": { "unicorn/require-module-specifiers": "off" } },
     { "files": ["**/*.server.ts"], "rules": { "no-restricted-imports": "off" } },
     {
+      // 路由组件不直接调取数端点：取数编排走 controllers，端点经相邻的
+      // *.deps.ts 装配注入（src/AGENTS.md 的 controllers 条）。类型导入放行；
+      // 三个纯逻辑（查询类型判定、按键集过滤、增量聚合）住在 data/api 下
+      // 但不是取数，按名放行。
+      "files": ["src/routes/**/*.svelte"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["#lib/data/api", "#lib/data/api/*"],
+                "allowTypeImports": true,
+                "allowImportNames": [
+                  "detectQueryType",
+                  "filterChartsByKeys",
+                  "IncrementalAggregator"
+                ],
+                "message": "路由组件不直接调取数端点；取数编排走 controllers，端点经相邻的 *.deps.ts 装配注入。"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["src/lib/controllers/**/*.ts"],
       "rules": {
         "no-restricted-imports": [
