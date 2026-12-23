@@ -9,8 +9,10 @@
  *    404.html）并把该表的 bmstable meta 注入 `<head>`。beatoraja / BeMusicSeeker
  *    不执行 JS，直接读 meta 取 header.json；浏览器则由同一页的 SvelteKit 客户端
  *    路由渲染查看器（src/routes/bms/table/mirror/[name]/）。
- * 2. `/bms/table/mirror/tables.json`：由 R2 清单叠加用户层后生成站点清单，url
- *    字段指向请求 origin（新旧域名都自洽），受保护条目携带 `protected` 标记。
+ * 2. `/bms/table/mirror/tables.json` 与 `/bms/table/mirror/tables_ori.json`：
+ *    由 R2 清单叠加用户层后生成站点清单，url 字段指向请求 origin（新旧域名都
+ *    自洽），受保护条目携带 `protected` 标记；原链接清单同形，仅把 url 换回
+ *    原始来源链接（`url_from`）。
  * 3. `/api/*`：登录、预览、添加、删除、恢复与状态轮询（见 worker/api.ts）；
  *    `/api/internal/*` 是给 GitHub Actions 的内部端点（见 worker/internal.ts）。
  *
@@ -27,9 +29,12 @@ import {
   injectMirrorTableMeta,
   serializeSiteTableList,
   tableHealthOf,
+  type TransformedTableItem,
+  transformOriginalTableList,
   transformTableList,
 } from "@brightmeows/mirror/manifest";
 import { serializeSharedTableList, transformSharedTableList } from "@brightmeows/mirror/shared";
+import type { MirrorTableItem } from "@brightmeows/mirror/types";
 import { r2SharedHeaderUrl, r2TableHeaderUrl, sharedTablePath } from "@brightmeows/mirror/urls";
 
 import { handleApi } from "./api.ts";
@@ -167,12 +172,16 @@ async function serveLocalizedAsset(
   return localized;
 }
 
-/** 清单路由：从 R2 清单叠加用户层后生成站点清单。 */
+/**
+ * 清单路由：从 R2 清单叠加用户层后生成站点清单。两份清单只差最后一步变换
+ * （`transform`）：站点清单的 url 指向镜像页，原链接清单换回原始来源。
+ */
 async function handleTablesJson(
   env: Env,
   ctx: ExecutionContext,
   url: URL,
-  locale: Locale
+  locale: Locale,
+  transform: (list: MirrorTableItem[], origin: string) => TransformedTableItem[]
 ): Promise<Response> {
   const manifest = await loadMergedManifest(env, ctx);
   if (manifest === null) {
@@ -183,7 +192,7 @@ async function handleTablesJson(
   }
   let body: string;
   try {
-    body = serializeSiteTableList(transformTableList(manifest, url.origin));
+    body = serializeSiteTableList(transform(manifest, url.origin));
   } catch (error) {
     return textResponse(
       pageText(locale, "manifest_incomplete", {
@@ -343,7 +352,10 @@ export default {
     }
 
     if (path === `${MIRROR_ROOT}tables.json`) {
-      return handleTablesJson(env, ctx, url, locale);
+      return handleTablesJson(env, ctx, url, locale, transformTableList);
+    }
+    if (path === `${MIRROR_ROOT}tables_ori.json`) {
+      return handleTablesJson(env, ctx, url, locale, transformOriginalTableList);
     }
 
     const withSlash = /^\/bms\/table\/mirror\/(.+)\/$/.exec(path);

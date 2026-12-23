@@ -19,7 +19,8 @@
 - **站点清单的健康字段由 Worker 从 R2 `health.json` 合并**：`health.json` 按源 URL 记录 `status`、`last_success`、`reason`；`tables.json` 合成时只加这三个可选字段，R2 原始清单不含它们。
   - 解析、按 URL 合并与单表健康提取在 `manifest.ts` 的 `parseTableHealthManifest`、`mergeTableHealth`、`tableHealthOf`；health 不可用时清单退化为无健康字段，不阻塞主路径。
   - 单表页由 Worker 注入 `mirror-table-meta` JSON；站内导航没有这份注入时，站点详情页回退拉清单，属站点 UI 层兜底。
-- **仓库里没有任何派生数据**：R2 是唯一权威源；镜像页与 `tables.json` 全部由 Worker 运行时应答，仓库不存派生文件。
+- **仓库里没有任何派生数据**：R2 是唯一权威源；镜像页与 `tables.json`（及原链接变体 `tables_ori.json`）全部由 Worker 运行时应答，仓库不存派生文件。
+  - 两个清单共用同一份合成结果，只差最后一步变换：`transformTableList` 把 url 指向镜像页并留 `url_from`，`transformOriginalTableList` 在其上把 url 换回 `url_from`，字段与顺序不变。
 - **用户层匹配口径在 `src/user-layer.ts`**：URL 匹配统一走 `tableUrlKey` 宽松键
   （`normalizeTableUrl` 后折叠尾斜杠），目录名兜底走 `dirNameSet`，撤销索引由
   `buildRevocationIndex` 构建；读取侧合并器（`mergeTableList`）、抓取侧合并器
