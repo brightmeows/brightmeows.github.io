@@ -118,7 +118,7 @@
   >
     <div class="flex flex-wrap items-center gap-2">
       <strong
-        use:jsonPreview={{
+        {@attach jsonPreview({
           preview: mirrorPreview,
           trigger: "contextmenu",
           options: {
@@ -126,7 +126,7 @@
             label: `${item.name ?? m["mirror.default_name"]()} JSON`,
             maxHeightRem: 14,
           },
-        }}
+        })}
       >
         {item.name}
       </strong>

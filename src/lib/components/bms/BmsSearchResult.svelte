@@ -101,13 +101,13 @@
       {m["search.appears_in"]({ count: result.appearances.length })}
     </h4>
     {#each sortedAppearances as entry (entry.tableId)}
-      {@const loadState = tableStates.get(entry.tableId)}
-      {@const tableHref = mirrorTablePath(entry.tableId)}
+      {const loadState = $derived(tableStates.get(entry.tableId))}
+      {const tableHref = $derived(mirrorTablePath(entry.tableId))}
 
       {#if loadState?.status === "done"}
         <!-- 已完成：显示完整数据 -->
-        {@const bundleUrl = validateUrl(entry.chart.url)}
-        {@const diffUrl = validateUrl(entry.chart.url_diff)}
+        {const bundleUrl = $derived(validateUrl(entry.chart.url))}
+        {const diffUrl = $derived(validateUrl(entry.chart.url_diff))}
         <div class="card-dark flex items-center justify-between gap-3">
           <div class="min-w-0">
             <div class="flex items-center gap-3">
@@ -142,9 +142,9 @@
           {/if}
         </div>
       {:else if loadState?.status === "loading-data"}
-        {@const dataProgress = progressView(loadState.bytesLoaded, loadState.bytesTotal)}
+        {const dataProgress = $derived(progressView(loadState.bytesLoaded, loadState.bytesTotal))}
         <!-- 加载中（带进度）：显示进度条 -->
-        {@const displayName = loadState.name}
+        {const displayName = $derived(loadState.name)}
         <div class="card-dark flex flex-col gap-2">
           <div class="flex items-center justify-between">
             <a class={linkInline} href={tableHref}>

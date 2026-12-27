@@ -507,7 +507,7 @@
       {/if}
 
       {#if model.notice !== null}
-        {@const notice = model.notice}
+        {const notice = $derived(model.notice)}
         <div
           class="mt-3 rounded-glass-sm border px-3 py-2 text-center text-[0.85rem] {notice.kind ===
           'ok'

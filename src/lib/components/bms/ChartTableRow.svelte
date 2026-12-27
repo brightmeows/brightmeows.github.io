@@ -74,7 +74,7 @@
     showLevel = false,
   }: Props = $props();
 
-  const rowAction = $derived(drag === undefined ? inertDragItem : drag.dnd.item);
+  const rowDragItem = $derived(drag === undefined ? inertDragItem : drag.dnd.item);
   const rowParams = $derived(
     drag === undefined
       ? { index: -1, disabled: true }
@@ -93,7 +93,7 @@
 </script>
 
 <tr
-  use:rowAction={rowParams}
+  {@attach rowDragItem(() => rowParams)}
   id={rowId}
   aria-rowindex={ariaRowIndex}
   class="hover:bg-white-5"
@@ -141,7 +141,7 @@
       </span>
     {/if}
     <strong
-      use:jsonPreview={{
+      {@attach jsonPreview({
         preview: chartPreview,
         trigger: "contextmenu",
         options: {
@@ -149,7 +149,7 @@
           label: m["common.chart_json"](),
           maxHeightRem: 14,
         },
-      }}
+      })}
     >
       {chart.title ?? m["common.unknown_title"]()}
     </strong>

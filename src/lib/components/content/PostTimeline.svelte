@@ -26,7 +26,7 @@
 
 <ol role="list" class="m-0 list-none p-0">
   {#each days as day, dayIndex (dayIndex)}
-    {@const firstDay = dayIndex === 0}
+    {const firstDay = $derived(dayIndex === 0)}
     <li class="p-0">
       <time
         datetime={day.date}
@@ -41,8 +41,8 @@
       </time>
       <ol role="list" class="m-0 list-none p-0">
         {#each day.entries as entry, index (entry.href)}
-          {@const isFirst = firstDay && index === 0}
-          {@const isLast = entry.href === lastHref}
+          {const isFirst = $derived(firstDay && index === 0)}
+          {const isLast = $derived(entry.href === lastHref)}
           <li class="relative p-0">
             {#if !isFirst || !isLast}
               <span

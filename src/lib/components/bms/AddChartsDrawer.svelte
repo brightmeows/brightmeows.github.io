@@ -244,7 +244,7 @@
 
       <div class="mt-3 flex flex-wrap gap-2" role="tablist" aria-label={m["editor.add.title"]()}>
         {#each tabs as item (item.id)}
-          {@const Icon = item.icon}
+          {const Icon = $derived(item.icon)}
           <button
             class={tab === item.id ? btnChipOnAccent : btnChip}
             type="button"

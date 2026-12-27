@@ -93,7 +93,7 @@
 {:else}
   <div class="mb-5 flex flex-wrap gap-2" role="tablist" aria-label={m["content.title"]()}>
     {#each tabs as tab (tab.id)}
-      {@const isSelected = tab.id === selected}
+      {const isSelected = $derived(tab.id === selected)}
       <button
         type="button"
         role="tab"

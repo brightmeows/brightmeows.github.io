@@ -67,7 +67,7 @@
 {#snippet progressRows()}
   <div class="space-y-3">
     {#each items as item (item.name)}
-      {@const view = progressView(item.loaded, item.totalBytes)}
+      {const view = $derived(progressView(item.loaded, item.totalBytes))}
       <div class="flex flex-col gap-1.5">
         <div class="flex items-center gap-2 text-[0.9rem]">
           {#if item.status === "loading"}

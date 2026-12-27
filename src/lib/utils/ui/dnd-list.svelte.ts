@@ -1,12 +1,12 @@
-import { tick } from "svelte";
-import type { Action } from "svelte/action";
+import { tick, untrack } from "svelte";
+import type { Attachment } from "svelte/attachments";
 
 import { resolveDropIndex, stepMove } from "./dnd-geometry.js";
 
 import { m } from "#lib/paraglide/messages.js";
 
 /**
- * 列表拖拽排序的共享状态与行动作：一个实例管一份列表。Pointer Events 引擎——
+ * 列表拖拽排序的共享状态与附件：一个实例管一份列表。Pointer Events 引擎——
  * 把手按下拖动（setPointerCapture 保持跨元素捕获）、布局中点落点判定、落点
  * 标记线、FLIP 动画、边缘自动滚动、Escape 取消还原；把手同时承担抓放键盘
  * 模式（空格抓起、方向键移动、空格放下、Esc 取消、失焦即放），位置变化经
@@ -16,18 +16,24 @@ import { m } from "#lib/paraglide/messages.js";
  * 嵌套列表（课程行内谱面行）靠把手直接绑定所属实例，天然无父子歧义。
  */
 
-/** 行动作参数：排序下标与是否禁拖。 */
+/** 行元素附件参数：排序下标与是否禁拖。 */
 export interface DragItemOptions {
   index: number;
   disabled?: boolean;
 }
 
-/** 把手动作参数：排序下标、行名（aria-label 与播报）与是否禁拖。 */
+/** 把手附件参数：排序下标、行名（aria-label 与播报）与是否禁拖。 */
 export interface DragHandleOptions {
   index: number;
   name: string;
   disabled?: boolean;
 }
+
+/** 行元素附件工厂：参数经 getter 读取，变化由内部 effect 同步，不重挂节点。 */
+export type DragItemAttachment = (getParams: () => DragItemOptions) => Attachment<HTMLElement>;
+
+/** 把手附件工厂：参数经 getter 读取，事件处理时取最新值，不重挂节点。 */
+export type DragHandleAttachment = (getParams: () => DragHandleOptions) => Attachment<HTMLElement>;
 
 /** 拖拽列表实例：只读拖拽状态，item 挂行元素、handle 挂把手按钮。 */
 export interface DragList {
@@ -35,14 +41,14 @@ export interface DragList {
   readonly draggingIndex: number | null;
   /** 当前落点行下标；仅在允许落放且非 no-op 时非 null。 */
   readonly dropTargetIndex: number | null;
-  /** 行元素动作：登记节点供落点判定与 FLIP 测量。 */
-  readonly item: Action<HTMLElement, DragItemOptions>;
-  /** 把手动作：指针拖拽入口与抓放键盘模式。 */
-  readonly handle: Action<HTMLElement, DragHandleOptions>;
+  /** 行元素附件工厂：登记节点供落点判定与 FLIP 测量。 */
+  readonly item: DragItemAttachment;
+  /** 把手附件工厂：指针拖拽入口与抓放键盘模式。 */
+  readonly handle: DragHandleAttachment;
 }
 
-/** 未启用拖拽的行使用的空动作：让 use: 调用形态在不拖拽时保持统一。 */
-export const inertDragItem: Action<HTMLElement, DragItemOptions> = () => undefined;
+/** 未启用拖拽的行使用的空附件工厂：让 {@attach ...} 调用形态在不拖拽时保持统一。 */
+export const inertDragItem: DragItemAttachment = () => () => undefined;
 
 /** 减少动效偏好：支持动画的引擎侧跳过 FLIP。 */
 const reducedMotion =
@@ -363,24 +369,22 @@ export function createDragList(options: {
       .catch(() => undefined);
   }
 
-  const item: Action<HTMLElement, DragItemOptions> = (node, params) => {
-    let current = params;
+  const item: DragItemAttachment = (getParams) => (node) => {
+    let current = untrack(getParams);
     itemNodes.set(current.index, node);
-    return {
-      update(next: DragItemOptions) {
-        itemNodes.delete(current.index);
-        current = next;
-        itemNodes.set(current.index, node);
-      },
-      destroy() {
-        itemNodes.delete(current.index);
-      },
+    $effect(() => {
+      const next = getParams();
+      if (next.index === current.index) return;
+      if (itemNodes.get(current.index) === node) itemNodes.delete(current.index);
+      current = next;
+      itemNodes.set(current.index, node);
+    });
+    return () => {
+      if (itemNodes.get(current.index) === node) itemNodes.delete(current.index);
     };
   };
 
-  const handle: Action<HTMLElement, DragHandleOptions> = (node, params) => {
-    let current = params;
-
+  const handle: DragHandleAttachment = (getParams) => (node) => {
     function onPointerMove(event: PointerEvent): void {
       const s = pointerSession;
       if (s === null || event.pointerId !== s.pointerId) return;
@@ -408,6 +412,7 @@ export function createDragList(options: {
     }
 
     function onPointerDown(event: PointerEvent): void {
+      const current = getParams();
       if (event.button !== 0) return;
       if (pointerSession !== null || keyboardGrab !== null) return;
       if (!dragAllowed(current.disabled)) return;
@@ -450,6 +455,7 @@ export function createDragList(options: {
     }
 
     function onKeyDown(event: KeyboardEvent): void {
+      const current = getParams();
       const grab = keyboardGrab;
       const isMine = grab?.handleNode === node;
       if (!isMine && grab !== null) return;
@@ -485,7 +491,7 @@ export function createDragList(options: {
 
     function onFocus(): void {
       // 键盘聚焦把手时整行显形（浏览器默认只滚把手，行余部与焦点环被裁）
-      itemNodes.get(current.index)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      itemNodes.get(getParams().index)?.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
 
     function onBlur(): void {
@@ -500,21 +506,16 @@ export function createDragList(options: {
     node.addEventListener("keydown", onKeyDown);
     node.addEventListener("focus", onFocus);
     node.addEventListener("blur", onBlur);
-    return {
-      update(next: DragHandleOptions) {
-        current = next;
-      },
-      destroy() {
-        node.removeEventListener("pointerdown", onPointerDown);
-        node.removeEventListener("pointermove", onPointerMove);
-        node.removeEventListener("pointerup", onPointerUp);
-        node.removeEventListener("pointercancel", cancelPointerDrag);
-        node.removeEventListener("keydown", onKeyDown);
-        node.removeEventListener("focus", onFocus);
-        node.removeEventListener("blur", onBlur);
-        if (keyboardGrab?.handleNode === node) keyboardGrab = null;
-        if (pointerSession?.handleNode === node) teardownPointerSession();
-      },
+    return () => {
+      node.removeEventListener("pointerdown", onPointerDown);
+      node.removeEventListener("pointermove", onPointerMove);
+      node.removeEventListener("pointerup", onPointerUp);
+      node.removeEventListener("pointercancel", cancelPointerDrag);
+      node.removeEventListener("keydown", onKeyDown);
+      node.removeEventListener("focus", onFocus);
+      node.removeEventListener("blur", onBlur);
+      if (keyboardGrab?.handleNode === node) keyboardGrab = null;
+      if (pointerSession?.handleNode === node) teardownPointerSession();
     };
   };
 

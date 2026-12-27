@@ -52,7 +52,7 @@
     expanded: boolean;
     canMoveUp: boolean;
     canMoveDown: boolean;
-    /** 组内拖拽：列表实例（把手用其 handle，行动作传 CourseRow）；未传不启用。 */
+    /** 组内拖拽：列表实例（把手用其 handle，行元素附件工厂传 CourseRow）；未传不启用。 */
     dragList?: DragList | undefined;
     dragIndex?: number | undefined;
     /** 文件落点 key；页面遮罩据此把文件路由到本课程。 */
@@ -464,13 +464,15 @@
         {#if course.charts.length > 0}
           <div class="flex flex-col gap-2">
             {#each course.charts as chart, index (chart)}
-              {@const issue = courseHashIssue(chart)}
-              {@const resolution = !dataReady
-                ? "unknown"
-                : courseChartResolvedIn(knownHashes, chart)
-                  ? "resolved"
-                  : "unresolved"}
-              <div use:chartDnd.item={{ index, disabled }} class="panel-inset-tight">
+              {const issue = $derived(courseHashIssue(chart))}
+              {const resolution = $derived(
+                !dataReady
+                  ? "unknown"
+                  : courseChartResolvedIn(knownHashes, chart)
+                    ? "resolved"
+                    : "unresolved"
+              )}
+              <div {@attach chartDnd.item(() => ({ index, disabled }))} class="panel-inset-tight">
                 <div class="flex flex-wrap items-center gap-2">
                   <DragHandle
                     dnd={chartDnd}

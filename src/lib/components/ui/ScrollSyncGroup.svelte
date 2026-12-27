@@ -1,10 +1,11 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
   import type { Snippet } from "svelte";
+  import type { Attachment } from "svelte/attachments";
 
   interface Props {
     watchKeys?: unknown;
-    children: Snippet<[{ setRef: (node: HTMLDivElement) => { destroy: () => void } }]>;
+    children: Snippet<[{ setRef: Attachment<HTMLDivElement> }]>;
   }
 
   let { watchKeys, children }: Props = $props();
@@ -50,20 +51,18 @@
     }
   }
 
-  function setRef(node: HTMLDivElement) {
+  const setRef: Attachment<HTMLDivElement> = (node) => {
     containers.push(node);
     attach(node);
 
-    return {
-      destroy() {
-        detach(node);
-        const index = containers.indexOf(node);
-        if (index !== -1) {
-          containers.splice(index, 1);
-        }
-      },
+    return () => {
+      detach(node);
+      const index = containers.indexOf(node);
+      if (index !== -1) {
+        containers.splice(index, 1);
+      }
     };
-  }
+  };
 
   $effect(() => {
     if (watchKeys !== undefined) refresh();

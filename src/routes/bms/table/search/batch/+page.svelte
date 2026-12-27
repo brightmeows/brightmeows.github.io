@@ -391,7 +391,7 @@
         <!-- 可折叠预览 -->
         <div class="space-y-2">
           {#each resultQueries as query (query)}
-            {@const results = batchResults[query] ?? []}
+            {const results = $derived(batchResults[query] ?? [])}
             <div class="card-dark">
               <button
                 type="button"

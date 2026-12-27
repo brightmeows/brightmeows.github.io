@@ -895,10 +895,10 @@
       ariaRowIndex?: number,
       anchorId?: string
     )}
-      {@const groupColor = colorFor(item.level, item.unassigned)}
-      {@const groupLabel = item.unassigned
-        ? m["editor.entries.filter_unassigned"]()
-        : `${symbol}${item.level}`}
+      {const groupColor = $derived(colorFor(item.level, item.unassigned))}
+      {const groupLabel = $derived(
+        item.unassigned ? m["editor.entries.filter_unassigned"]() : `${symbol}${item.level}`
+      )}
       <tr id={anchorId} class="scroll-mt-5" aria-rowindex={ariaRowIndex}>
         <td colspan={columnCount} class="border-b-2 border-white-10 px-4 py-2">
           <div class="flex items-center gap-4">
@@ -922,12 +922,13 @@
     {/snippet}
 
     {#snippet chartRow(item: Extract<EntrySegmentItem, { kind: "row" }>, ariaRowIndex?: number)}
-      {@const entry = entries[item.index] ?? {}}
-      {@const groupPos = groupPositions.get(item.index)}
-      {@const levelHint =
+      {const entry = $derived(entries[item.index] ?? {})}
+      {const groupPos = $derived(groupPositions.get(item.index))}
+      {const levelHint = $derived(
         editing && isUnassigned(entry) && hintFor(entry) !== null
           ? m["editor.entry.level_hint"]({ level: hintFor(entry) ?? "" })
-          : null}
+          : null
+      )}
       <ChartTableRow
         chart={toChart(entry)}
         groupLevel={item.unassigned ? m["editor.entries.filter_unassigned"]() : item.level}
@@ -1173,7 +1174,7 @@
 </div>
 
 {#if addOpen && AddChartsDrawer}
-  {@const Drawer = AddChartsDrawer}
+  {const Drawer = $derived(AddChartsDrawer)}
   <Drawer
     {entries}
     {levels}

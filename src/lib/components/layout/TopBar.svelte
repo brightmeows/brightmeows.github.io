@@ -531,7 +531,7 @@
       <nav aria-label={m["topbar.nav.aria"]()} class="hidden items-center md:flex">
         {#each topLevelNav as item, i (i)}
           {#if "children" in item}
-            {@const dropdownActive = isActiveDropdown(item)}
+            {const dropdownActive = $derived(isActiveDropdown(item))}
             <div class="relative">
               <div
                 class="flex items-center rounded-glass-sm transition-colors duration-150 {dropdownActive
@@ -574,7 +574,7 @@
 
               {#if panels.isOpen(item.id)}
                 <div
-                  use:popoverLayer
+                  {@attach popoverLayer()}
                   role="presentation"
                   class="fixed w-56"
                   style={panelPositionStyle(item.id)}
@@ -608,7 +608,7 @@
 
               {#if panels.isOpen("profile")}
                 <div
-                  use:popoverLayer
+                  {@attach popoverLayer()}
                   role="presentation"
                   class="fixed w-[min(320px,calc(100vw-1.5rem))]"
                   style={panelPositionStyle("profile")}
@@ -654,7 +654,7 @@
 
         {#if panels.isOpen("menu")}
           <div
-            use:popoverLayer
+            {@attach popoverLayer()}
             role="presentation"
             class="fixed w-[min(18rem,calc(100vw-1.5rem))]"
             style={panelPositionStyle("menu")}
@@ -712,7 +712,7 @@
               {@render personIcon()}
             </a>
           {:else if auth.status === "ready" && auth.user !== null}
-            {@const user = auth.user}
+            {const user = $derived(auth.user)}
             <button
               type="button"
               class="{topbarIcon} border-2 border-transparent hover:border-white-40"
@@ -740,7 +740,7 @@
 
             {#if panels.isOpen("user")}
               <div
-                use:popoverLayer
+                {@attach popoverLayer()}
                 role="presentation"
                 class="fixed w-56"
                 style={panelPositionStyle("user")}

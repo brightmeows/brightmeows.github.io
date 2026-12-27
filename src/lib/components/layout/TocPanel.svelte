@@ -173,8 +173,10 @@
   aria-label={title}
 >
   {#each flatItems as item (item.id)}
-    {@const itemId = item.href.startsWith("#") ? item.href.slice(1) : item.href}
-    {@const itemActive = item.href.startsWith("#") ? activeId === itemId : itemId === activeHref}
+    {const itemId = $derived(item.href.startsWith("#") ? item.href.slice(1) : item.href)}
+    {const itemActive = $derived(
+      item.href.startsWith("#") ? activeId === itemId : itemId === activeHref
+    )}
     <a
       href={item.href.startsWith("#") ? item.href : item.href || "/"}
       class={[

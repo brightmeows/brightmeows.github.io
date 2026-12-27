@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { EntrySegmentItem } from "@brightmeows/bms/editor";
   import { onDestroy, tick, type Snippet } from "svelte";
+  import type { Attachment } from "svelte/attachments";
 
   import {
     anchorScrollDelta,
@@ -175,18 +176,18 @@
     return observer;
   }
 
-  function measureBlock(node: HTMLTableSectionElement, block: number): { destroy: () => void } {
-    observed.set(node, block);
-    const ro = ensureObserver();
-    ro?.observe(node);
-    requestAnimationFrame(() => {
-      if (!destroyed) updateHeight(block, node.getBoundingClientRect().height);
-    });
-    return {
-      destroy() {
+  function measureBlock(block: number): Attachment<HTMLTableSectionElement> {
+    return (node) => {
+      observed.set(node, block);
+      const ro = ensureObserver();
+      ro?.observe(node);
+      requestAnimationFrame(() => {
+        if (!destroyed) updateHeight(block, node.getBoundingClientRect().height);
+      });
+      return () => {
         observed.delete(node);
         ro?.unobserve(node);
-      },
+      };
     };
   }
 
@@ -238,7 +239,7 @@
 {/if}
 
 {#each loadedBlocks as block (block)}
-  <tbody use:measureBlock={block}>
+  <tbody {@attach measureBlock(block)}>
     {#each itemsOfBlock(block) as item (keyOf(item))}
       {@render row(item, item.position + 2)}
     {/each}

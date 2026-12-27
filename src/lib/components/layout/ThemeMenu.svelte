@@ -83,7 +83,7 @@
 
   {#if panel.isOpen()}
     <div
-      use:popoverLayer
+      {@attach popoverLayer()}
       role="presentation"
       class="fixed w-40"
       style={panel.positionStyle()}
@@ -93,7 +93,7 @@
     >
       <GlassPanel class="rounded-glass-lg p-2" padding="none" rounded="none">
         {#each options as option (option.value)}
-          {@const active = theme.preference === option.value}
+          {const active = $derived(theme.preference === option.value)}
           <button
             type="button"
             class="{topbarMenuItem} flex w-full items-center justify-between {active

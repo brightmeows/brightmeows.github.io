@@ -1,4 +1,6 @@
 <script module lang="ts">
+  import type { Attachment } from "svelte/attachments";
+
   import { btnGhostSm } from "#lib/constants/ui-classes.js";
   import { m } from "#lib/paraglide/messages.js";
   import type { JsonPreviewShowOptions, JsonPreviewHandle } from "#lib/types/ui.js";
@@ -7,7 +9,7 @@
 
   export type JsonPreviewTrigger = "hover" | "contextmenu";
 
-  export interface JsonPreviewActionParams {
+  export interface JsonPreviewAttachmentParams {
     preview: JsonPreviewHandle | undefined;
     options: JsonPreviewShowOptions | (() => JsonPreviewShowOptions);
     disabled?: boolean;
@@ -24,7 +26,7 @@
 
   class JsonPreviewGesture {
     private readonly node: HTMLElement;
-    private current: JsonPreviewActionParams;
+    private current: JsonPreviewAttachmentParams;
     private longPressTimer: ReturnType<typeof setTimeout> | undefined;
     private suppressClickTimer: ReturnType<typeof setTimeout> | undefined;
     private longPressStartX = 0;
@@ -33,7 +35,7 @@
     private longPressFired = false;
     private suppressClick = false;
 
-    constructor(node: HTMLElement, params: JsonPreviewActionParams) {
+    constructor(node: HTMLElement, params: JsonPreviewAttachmentParams) {
       this.node = node;
       this.current = params;
       this.applyTriggerStyles();
@@ -45,15 +47,6 @@
       node.addEventListener("pointercancel", this.onPointerUp);
       node.addEventListener("contextmenu", this.onContextMenu);
       node.addEventListener("click", this.onClick);
-    }
-
-    update(next: JsonPreviewActionParams): void {
-      this.current = next;
-      this.applyTriggerStyles();
-      if (next.disabled === true || next.preview === undefined) {
-        this.cancelLongPress();
-        this.resetSuppressClick();
-      }
     }
 
     destroy(): void {
@@ -223,15 +216,10 @@
     };
   }
 
-  export function jsonPreview(node: HTMLElement, params: JsonPreviewActionParams) {
-    const gesture = new JsonPreviewGesture(node, params);
-    return {
-      update(next: JsonPreviewActionParams) {
-        gesture.update(next);
-      },
-      destroy() {
-        gesture.destroy();
-      },
+  export function jsonPreview(params: JsonPreviewAttachmentParams): Attachment<HTMLElement> {
+    return (node) => {
+      const gesture = new JsonPreviewGesture(node, params);
+      return () => gesture.destroy();
     };
   }
 </script>
@@ -398,7 +386,7 @@
 {#if open}
   <div
     bind:this={popoverEl}
-    use:popoverLayer
+    {@attach popoverLayer()}
     class="popover-glass w-[min(44rem,calc(100vw-2rem))]"
     style={popoverStyle}
     in:fly={popoverFly().in}
