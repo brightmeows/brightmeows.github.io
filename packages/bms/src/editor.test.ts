@@ -355,13 +355,30 @@ describe("groupEntryIndices", () => {
     entry({ level: "12", title: "e" }),
   ];
 
-  it("orders groups by level_order then numeric fallback, unassigned last", () => {
+  it("orders groups by level_order then input order, unassigned last", () => {
     const groups = groupEntryIndices(entries, [0, 1, 2, 3, 4], ["2", "12"]);
     expect(groups.map((group) => [group.level, group.unassigned, group.indices])).toEqual([
       ["2", false, [1]],
       ["12", false, [0, 4]],
       ["abc", false, [3]],
       ["", true, [2]],
+    ]);
+  });
+
+  it("level_order 为空时按 data 首次出现顺序分组", () => {
+    const graded = [
+      entry({ level: "Ude0", title: "a" }),
+      entry({ level: "Ude1", title: "b" }),
+      entry({ level: "Ude10", title: "c" }),
+      entry({ level: "subUde0", title: "d" }),
+      entry({ level: "Ude0", title: "e" }),
+    ];
+    const groups = groupEntryIndices(graded, [0, 1, 2, 3, 4], []);
+    expect(groups.map((group) => [group.level, group.indices])).toEqual([
+      ["Ude0", [0, 4]],
+      ["Ude1", [1]],
+      ["Ude10", [2]],
+      ["subUde0", [3]],
     ]);
   });
 

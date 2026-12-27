@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { findUnlistedLevels, getBmsLinks, sortDifficultyGroups } from "./table.ts";
+import { findUnlistedLevels, getBmsLinks, sortDifficultyGroups, sortLevelValues } from "./table.ts";
 
 describe("findUnlistedLevels", () => {
   it("未列入 level_order 的等级按文本归一过滤（数字元素与数字等级归一比较）", () => {
@@ -37,8 +37,15 @@ describe("sortDifficultyGroups", () => {
     expect(sorted.map((g) => g.level)).toEqual(["0-", "2", "10"]);
   });
 
-  it("未定义等级先按数字升序，再按字母序", () => {
-    const sorted = sortDifficultyGroups([group("abc"), group("9"), group("2"), group("10")], []);
-    expect(sorted.map((g) => g.level)).toEqual(["2", "9", "10", "abc"]);
+  it("level_order 为空时保持传入顺序（beatoraja 按 data 检测序建组）", () => {
+    const sorted = sortDifficultyGroups(
+      [group("Ude0"), group("Ude1"), group("Ude10"), group("subUde0")],
+      []
+    );
+    expect(sorted.map((g) => g.level)).toEqual(["Ude0", "Ude1", "Ude10", "subUde0"]);
+  });
+
+  it("未列入 level_order 的等级保持传入顺序", () => {
+    expect(sortLevelValues(["Ude2", "Ude10", "Ude1"], ["Ude0"])).toEqual(["Ude2", "Ude10", "Ude1"]);
   });
 });

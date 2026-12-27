@@ -23,7 +23,7 @@
     splitNewEntries,
   } from "@brightmeows/bms/editor";
   import type { ChartData } from "@brightmeows/bms/format";
-  import { findUnlistedLevels, levelSegmentColor } from "@brightmeows/bms/table";
+  import { findUnlistedLevels, levelSegmentColor, sortLevelValues } from "@brightmeows/bms/table";
   import CheckCheck from "@lucide/svelte/icons/check-check";
   import Plus from "@lucide/svelte/icons/plus";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
@@ -470,7 +470,10 @@
 
   // 分段配色按“实际有谱面的等级”依次取色：level_order 全集常含大量空等级，
   // 若按全集编 index，空等级占掉的颜色箱会被跳过，中间色相（橙红等）上不了屏。
-  const visibleLevels = $derived(allLevels.filter((level) => (levelCounts.get(level) ?? 0) > 0));
+  // 等级顺序与谱面分组共用 sortLevelValues，标签与表内分组保持同序。
+  const visibleLevels = $derived(
+    sortLevelValues(allLevels, levels).filter((level) => (levelCounts.get(level) ?? 0) > 0)
+  );
 
   const navItems = $derived.by<LevelNavItem[]>(() => {
     const items: LevelNavItem[] = [];
