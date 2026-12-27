@@ -3,6 +3,7 @@ import type {
   MirrorTableHealth,
   MirrorTableHealthReason,
   MirrorTableItem,
+  MirrorTablePageMeta,
 } from "@brightmeows/mirror/types";
 import type { MetaOverride } from "@brightmeows/mirror/user-layer";
 import { normalizeTableUrl } from "@brightmeows/mirror/user-layer";
@@ -196,8 +197,8 @@ export function removeTableByUrl(
   return tables.filter((item) => item.url !== url);
 }
 
-/** 解析 Worker 注入的 mirror-table-meta JSON；坏结构返回 null。 */
-export function parseMirrorTableMeta(text: string | null): MirrorTableHealth | null {
+/** 解析 Worker 注入的 mirror-table-meta JSON；坏结构或健康与来源链接全缺时返回 null。 */
+export function parseMirrorTableMeta(text: string | null): MirrorTablePageMeta | null {
   if (text === null) {
     return null;
   }
@@ -210,24 +211,36 @@ export function parseMirrorTableMeta(text: string | null): MirrorTableHealth | n
   if (!isRecord(value)) {
     return null;
   }
-  const status = value.status;
-  if (status !== "ok" && status !== "stale") {
+  const urlFrom =
+    typeof value.url_from === "string" && value.url_from !== "" ? value.url_from : undefined;
+  let health: MirrorTableHealth | null = null;
+  if (isRecord(value.health)) {
+    const rawHealth = value.health;
+    const status = rawHealth.status;
+    if (status === "ok" || status === "stale") {
+      const lastSuccess =
+        typeof rawHealth.last_success === "string" && rawHealth.last_success !== ""
+          ? rawHealth.last_success
+          : undefined;
+      const reason = isMirrorTableHealthReason(rawHealth.reason) ? rawHealth.reason : undefined;
+      health = {
+        status,
+        ...(lastSuccess === undefined ? {} : { last_success: lastSuccess }),
+        ...(reason === undefined ? {} : { reason }),
+      };
+    }
+  }
+  if (health === null && urlFrom === undefined) {
     return null;
   }
-  const lastSuccess =
-    typeof value.last_success === "string" && value.last_success !== ""
-      ? value.last_success
-      : undefined;
-  const reason = isMirrorTableHealthReason(value.reason) ? value.reason : undefined;
   return {
-    status,
-    ...(lastSuccess === undefined ? {} : { last_success: lastSuccess }),
-    ...(reason === undefined ? {} : { reason }),
+    ...(health === null ? {} : { health }),
+    ...(urlFrom === undefined ? {} : { url_from: urlFrom }),
   };
 }
 
-/** 读取 Worker 注入的健康元数据；服务端渲染或未注入时返回 null。 */
-export function readMirrorTableMeta(): MirrorTableHealth | null {
+/** 读取 Worker 注入的单表页元数据；服务端渲染或未注入时返回 null。 */
+export function readMirrorTableMeta(): MirrorTablePageMeta | null {
   if (typeof document === "undefined") {
     return null;
   }

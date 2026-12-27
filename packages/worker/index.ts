@@ -27,8 +27,8 @@
 import {
   injectBmstableMeta,
   injectMirrorTableMeta,
+  mirrorTablePageMetaOf,
   serializeSiteTableList,
-  tableHealthOf,
   type TransformedTableItem,
   transformOriginalTableList,
   transformTableList,
@@ -107,9 +107,9 @@ async function handleTablePage(
   const shell = await shellRes.text();
   // 与构建期脚本共用同一段注入逻辑，保证两种输出逐字节等价
   let page = injectBmstableMeta(shell, r2TableHeaderUrl(env.R2_BASE, tableId));
-  const health = tableHealthOf(item);
-  if (health !== null) {
-    page = injectMirrorTableMeta(page, health);
+  const meta = mirrorTablePageMetaOf(item);
+  if (meta.health !== undefined || meta.url_from !== undefined) {
+    page = injectMirrorTableMeta(page, meta);
   }
 
   return new Response(page, {

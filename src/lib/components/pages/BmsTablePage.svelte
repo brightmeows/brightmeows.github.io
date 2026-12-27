@@ -11,9 +11,10 @@
    * 使用者（查看、复制导入链接与查看 JSON 数据）；编辑与开发者相关功能统一收进
    * 右下角 dock 菜单。查看态只有有写资格的表渲染模式主按钮（共享表作者“编辑此表”、
    * 自托管表 admin“本地编辑”），镜像表、他人共享表与自托管表非 admin 纯只读，
-   * 无主按钮也无副本入口；创建副本只对有编辑权限的表显示，入口在 dock 表操作段
-   * 末尾（共享表作者“创建此表的副本”、自托管 admin“另存为我的共享表”），不进
-   * hero。?edit=1 浅层路由就地切换编辑态。
+   * 无编辑主按钮也无副本入口，只读查看页的“复制导入链接”承担强调主按钮；镜像
+   * 单表页 hero 另有回到镜像列表与原始来源链接。创建副本只对有编辑权限的表显示，
+   * 入口在 dock 表操作段末尾（共享表作者“创建此表的副本”、自托管 admin“另存为
+   * 我的共享表”），不进 hero。?edit=1 浅层路由就地切换编辑态。
    * 页面持有唯一一份内存模型与两段式加载（header 先行、data 随后、草稿探查殿后）；
    * data 未就绪时只读（主按钮禁用），data 失败可从菜单恢复本地草稿。
    * 三张分区卡：头部（含等级参考折叠区）、谱面、段位。查看态与编辑态共用
@@ -23,8 +24,9 @@
    * 显隐条是随文档流的裸按钮行，编辑态显隐条包 GlassPanel 并 sticky 在顶栏
    * 下方，大表表头经 --entries-sticky-top 让到条下。panes 经 PageShell 的
    * paneKeys 按卡 id 键控，增删分区不重挂载其余卡。标题区 hero
-   * 承载标题、符号 meta 与一行常用动作（可编辑查看态的编辑主按钮加复制导入链接、
-   * 查看 header.json、查看 data.json，编辑态主按钮切回预览；
+   * 承载标题、符号 meta 与一行常用动作（镜像表的返回列表、原链接与复制导入链接；
+   * 可编辑查看态的编辑主按钮加复制导入链接、查看 header.json、查看 data.json，
+   * 编辑态主按钮切回预览；
    * ghost 走 btnGhostMd，复制按钮以原生 title 携带完整导入地址，导入地址不明文
    * 展示）。hero 之后可渲染一行收录声明（disclaimer prop，路由层拼 i18n 文案传入，
    * 镜像表用，空则不渲染；组件不认领镜像专属文案）。编辑态整页文件拖拽按落点路由：
@@ -56,6 +58,7 @@
     splitNewEntries,
     type BmsDropResult,
   } from "@brightmeows/bms/editor";
+  import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import BookOpen from "@lucide/svelte/icons/book-open";
   import Check from "@lucide/svelte/icons/check";
   import Copy from "@lucide/svelte/icons/copy";
@@ -120,6 +123,7 @@
   import { clipboardFeedback } from "#lib/utils/ui/clipboard.svelte.js";
   import { panelFly } from "#lib/utils/ui/transitions.js";
   import { goto } from "$app/navigation";
+  import { resolve } from "$app/paths";
 
   /**
    * 难度表页面（查看与编辑合并为同一路由）：
@@ -147,6 +151,8 @@
     disclaimer?: string | undefined;
     /** hero 下的数据新鲜度提示；镜像表的 stale 状态由路由层拼好传入。 */
     healthNotice?: string | undefined;
+    /** 镜像表原始来源链接；有值时 hero 动作行渲染原链接入口。 */
+    sourceUrl?: string | undefined;
   }
 
   let {
@@ -158,6 +164,7 @@
     adminActions,
     disclaimer,
     healthNotice,
+    sourceUrl = undefined,
   }: Props = $props();
 
   // 等级参考的状态属主是本组件：LevelRefTable 自取数并经 bind 回写；
@@ -967,6 +974,12 @@
 {/snippet}
 
 {#snippet heroActions()}
+  {#if route.kind === "mirror"}
+    <a class={btnGhostMd} href={resolve("/bms/table/mirror")}>
+      <ArrowLeft class="size-4 shrink-0" aria-hidden="true" />
+      {m["mirror.back_to_list"]()}
+    </a>
+  {/if}
   {#if isEdit}
     {#if !createMode}
       <button class={btnPrimary} type="button" onclick={() => handleDockSetMode("view")}>
@@ -989,7 +1002,12 @@
     {/if}
   {/if}
   {#if importUrl !== null}
-    <button class={btnGhostMd} type="button" title={importUrl} onclick={copyImportUrl}>
+    <button
+      class={!isEdit && !showPrimary ? btnPrimary : btnGhostMd}
+      type="button"
+      title={importUrl}
+      onclick={copyImportUrl}
+    >
       {#if cb.copied}
         <Check class="size-4 shrink-0 text-success" aria-hidden="true" />
       {:else if cb.failed}
@@ -1003,6 +1021,12 @@
           ? m["common.copy_failed"]()
           : m["table.view.copy_import"]()}
     </button>
+  {/if}
+  {#if route.kind === "mirror" && sourceUrl !== undefined && sourceUrl !== ""}
+    <a class={btnGhostMd} href={sourceUrl} target="_blank" rel="noopener noreferrer">
+      {m["mirror.original_link"]()}
+      <ExternalLink class="size-4 shrink-0" aria-hidden="true" />
+    </a>
   {/if}
   {#if headerUrl !== null}
     <a class={btnGhostMd} href={headerUrl} target="_blank" rel="noopener noreferrer">

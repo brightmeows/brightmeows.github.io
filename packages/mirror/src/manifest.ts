@@ -9,6 +9,7 @@ import {
   type MirrorTableHealth,
   type MirrorTableHealthReason,
   type MirrorTableItem,
+  type MirrorTablePageMeta,
 } from "./types.ts";
 import { mirrorTablePath } from "./urls.ts";
 
@@ -173,14 +174,28 @@ export function tableHealthOf(item: MirrorTableItem): MirrorTableHealth | null {
 }
 
 /**
- * 把健康元数据注入单表页的 `<head>`。
+ * 从清单条目提取单表页注入元数据：健康字段有则带；原始来源链接取
+ * `url_from`（站点清单已变换），缺省回落到 `url`（管线原始清单）。
+ */
+export function mirrorTablePageMetaOf(item: MirrorTableItem): MirrorTablePageMeta {
+  const health = tableHealthOf(item);
+  const source = item.url_from ?? item.url;
+  const urlFrom = typeof source === "string" && source !== "" ? source : undefined;
+  return {
+    ...(health === null ? {} : { health }),
+    ...(urlFrom === undefined ? {} : { url_from: urlFrom }),
+  };
+}
+
+/**
+ * 把单表页元数据（健康状态与原始来源链接）注入单表页的 `<head>`。
  *
  * 用 `application/json` script 而不是 data 属性：值里可能带 URL 或引号，
  * JSON 序列化后再把 `<` 转义成 `\u003c`，避免字符串里的 `</script>` 提前
  * 结束标签。
  */
-export function injectMirrorTableMeta(shellHtml: string, health: MirrorTableHealth): string {
-  const json = JSON.stringify(health).replaceAll("<", "\\u003c");
+export function injectMirrorTableMeta(shellHtml: string, meta: MirrorTablePageMeta): string {
+  const json = JSON.stringify(meta).replaceAll("<", "\\u003c");
   const tag = `<script type="application/json" id="${MIRROR_TABLE_META_ID}">${json}</script>`;
   const match = /<head[^>]*>/i.exec(shellHtml);
   if (!match) {

@@ -21,6 +21,12 @@ export interface MirrorTableHealth {
   reason?: MirrorTableHealthReason;
 }
 
+/** 单表页注入元数据：源站健康状态（有则带）与原始来源链接。 */
+export interface MirrorTablePageMeta {
+  health?: MirrorTableHealth;
+  url_from?: string;
+}
+
 /** 镜像表格项 */
 export interface MirrorTableItem {
   name: string;

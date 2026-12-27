@@ -143,7 +143,7 @@
 列表页规格（操作区、行尾操作列、授权图标列、无卡片行、缓存穿透注意）见 `src/routes/bms/table/mirror/+page.svelte` 头注。
 
 - hero 并排复制镜像清单与原链接清单（`/bms/table/mirror/tables.json` 与 `/bms/table/mirror/tables_ori.json`），按钮内带帮助图标；导入步骤与两份清单的区别写在按钮的原生 title 里（菜单名对照 BeMusicSeeker 原版与 Unofficial Fork 的实际界面标签），页面不另设说明区。
-- stale 展示：列表行按 `status` 显示 badge，单表页 hero 下显示 notice。Worker 注入 `mirror-table-meta`；站内导航没有注入时，详情页回退拉清单。
+- stale 展示：列表行按 `status` 显示 badge，单表页 hero 下显示 notice。Worker 注入 `mirror-table-meta`（健康状态与原始来源链接）；站内导航没有注入时，详情页回退拉清单。
 
 #### 管理功能
 
@@ -180,7 +180,8 @@ R2 地址单一来源与镜像、共享两对 URL 构造函数都在 `src/lib/co
 - **难度表页面主要面向难度表使用者**：hero 只保留查看常用动作（标题、符号、复制导入链接、查看 header.json/data.json）与有写资格时的编辑主按钮；导出、格式参考、另存/创建副本与导入等开发者相关功能全部收进右下角 dock 菜单，不占 hero。
 - 查看态默认、地址即导入地址（meta 注入不变）；点主按钮以 `?edit=1` 浅层路由就地切换（压入历史、返回键回查看态、深链与刷新保持编辑态）
   并经写资格前置（self 是 admin、shared 是作者或新表、mirror 不可编辑），无资格的深链与 Ctrl+E 归查看态、地址参数惰性保留。
-  查看态主按钮只对有写资格的表渲染：共享表作者“编辑此表”，自托管表 admin“本地编辑”；镜像表、他人共享表与自托管表非 admin 无主按钮，页面纯只读。dock 展开面板只对可编辑查看态同显主按钮。
+  有写资格的查看页渲染编辑主按钮（共享表作者“编辑此表”，自托管表 admin“本地编辑”），“复制导入链接”用幽灵样式；镜像表、他人共享表与自托管表非 admin 的只读查看页不放编辑主按钮，“复制导入链接”升为主按钮强调样式，dock 展开面板只对可编辑查看态同显主按钮。
+  镜像单表页 hero 动作行另有“回到镜像列表”与“原链接”入口（原链接来自 Worker 注入的 `mirror-table-meta`，站内导航回退拉清单）。
   创建副本只对有编辑权限的表显示，入口收在 dock 表操作段末尾（共享表作者“创建此表的副本”，自托管表 admin“另存为我的共享表”），不进 hero。
 - 页面协议（两段式加载、三卡分区、hero 动作契约、notice、保存闸门、shared 整包保存与草稿认领另存、放弃修改）见 `src/lib/components/pages/BmsTablePage.svelte` 头注；
   dock 收展与面板段见 `src/lib/components/bms/TableDock.svelte` 头注；条目表、等级分组与编辑态暂存浮条见 `EntriesPanel` 头注；
