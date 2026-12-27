@@ -12,6 +12,7 @@ import {
   strictErrorsNotice,
   strictWarningsNotice,
 } from "./editor";
+import type { LocalSaveGate } from "./editor";
 
 import { m } from "#lib/paraglide/messages.js";
 import { translateMessage } from "#lib/utils/i18n/i18n.js";
@@ -20,6 +21,20 @@ import { translateMessage } from "#lib/utils/i18n/i18n.js";
 
 function draft(savedAt: string) {
   return { header: { name: "n", symbol: "s" }, data: [], savedAt, baselineUpdatedAt: undefined };
+}
+
+function requireInvalidGate(
+  gate: LocalSaveGate
+): Extract<LocalSaveGate, { gate: "invalid_payload" }> {
+  expect(gate.gate).toBe("invalid_payload");
+  if (gate.gate !== "invalid_payload") throw new Error("应为 invalid_payload 闸门");
+  return gate;
+}
+
+function requirePassGate(gate: LocalSaveGate): Extract<LocalSaveGate, { gate: "pass" }> {
+  expect(gate.gate).toBe("pass");
+  if (gate.gate !== "pass") throw new Error("应为 pass 闸门");
+  return gate;
 }
 
 describe("isDataReadyForSave 数据保存闸门", () => {
@@ -33,16 +48,12 @@ describe("isDataReadyForSave 数据保存闸门", () => {
 
 describe("decideLocalSaveGate 保存闸门", () => {
   it("载荷非法：以强验证错误清单为闸门结果", () => {
-    const gate = decideLocalSaveGate("not-object" as unknown as Record<string, unknown>, []);
-    expect(gate.gate).toBe("invalid_payload");
-    if (gate.gate === "invalid_payload") {
-      expect(gate.errors[0]?.code).toBe("header_invalid");
-    }
-    const noIdentity = decideLocalSaveGate({ symbol: "s" }, []);
-    expect(noIdentity.gate).toBe("invalid_payload");
-    if (noIdentity.gate === "invalid_payload") {
-      expect(noIdentity.errors[0]?.code).toBe("missing_identity");
-    }
+    const gate = requireInvalidGate(
+      decideLocalSaveGate("not-object" as unknown as Record<string, unknown>, [])
+    );
+    expect(gate.errors[0]?.code).toBe("header_invalid");
+    const noIdentity = requireInvalidGate(decideLocalSaveGate({ symbol: "s" }, []));
+    expect(noIdentity.errors[0]?.code).toBe("missing_identity");
   });
 
   it("存在未指派条目：发布前拦截并给出数量", () => {
@@ -61,23 +72,19 @@ describe("decideLocalSaveGate 保存闸门", () => {
     expect(decideLocalSaveGate({ name: "n", symbol: "s" }, [{ md5: "a", level: 3 }]).gate).toBe(
       "pass"
     );
-    const boolean = decideLocalSaveGate({ name: "n", symbol: "s" }, [{ md5: "a", level: true }]);
-    expect(boolean.gate).toBe("invalid_payload");
-    if (boolean.gate === "invalid_payload") {
-      expect(boolean.errors[0]?.code).toBe("entry_level");
-    }
+    const boolean = requireInvalidGate(
+      decideLocalSaveGate({ name: "n", symbol: "s" }, [{ md5: "a", level: true }])
+    );
+    expect(boolean.errors[0]?.code).toBe("entry_level");
   });
 
   it("全部通过：返回载荷与空警告清单", () => {
-    const gate = decideLocalSaveGate({ name: "n", symbol: "s" }, [
-      { sha256: "h".repeat(64), level: "1" },
-    ]);
-    expect(gate.gate).toBe("pass");
-    if (gate.gate === "pass") {
-      expect(gate.header).toEqual({ name: "n", symbol: "s" });
-      expect(gate.data).toEqual([{ sha256: "h".repeat(64), level: "1" }]);
-      expect(gate.warnings).toEqual([]);
-    }
+    const gate = requirePassGate(
+      decideLocalSaveGate({ name: "n", symbol: "s" }, [{ sha256: "h".repeat(64), level: "1" }])
+    );
+    expect(gate.header).toEqual({ name: "n", symbol: "s" });
+    expect(gate.data).toEqual([{ sha256: "h".repeat(64), level: "1" }]);
+    expect(gate.warnings).toEqual([]);
   });
 
   it("闸门顺序：载荷问题优先于未指派", () => {

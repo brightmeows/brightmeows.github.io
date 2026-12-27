@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["typescript", "import", "unicorn"],
+  "plugins": ["typescript", "import", "unicorn", "oxc", "vitest", "promise"],
   "jsPlugins": ["oxlint-tailwindcss"],
   "categories": { "correctness": "error" },
   "options": { "typeAware": true },
@@ -225,6 +225,80 @@
           }
         ]
       }
+    ],
+    // 插件补全：oxc 抓错误模式，vitest 盯测试焦点、禁用与条件断言，promise 盯回调与 resolve 纪律。
+    // correctness 规则随插件整类启用，新增插件先按零命中原则归零。
+    "promise/no-multiple-resolved": "error",
+    "promise/no-promise-in-callback": "error",
+    "promise/no-return-in-finally": "error",
+    "vitest/no-commented-out-tests": "error",
+    "oxc/approx-constant": "error",
+    "oxc/misrefactored-assign-op": "error",
+    "oxc/no-async-endpoint-handlers": "error",
+    "oxc/no-this-in-exported-function": "error",
+    // 显式挑选的零命中 suspicious 规则：只收能抓真实故障的模式，不整类开启。
+    "typescript/no-extraneous-class": "error",
+    "typescript/no-generated-empty-object-type": "error",
+    "typescript/no-non-null-asserted-nullish-coalescing": "error",
+    "typescript/no-unnecessary-boolean-literal-compare": "error",
+    "typescript/no-unsafe-class-instance-assignment": "error",
+    "typescript/no-unsafe-enum-assignment": "error",
+    "typescript/no-invalid-void-type": "error",
+    "typescript/use-unknown-in-catch-callback-variable": "error",
+    "no-unexpected-multiline": "error",
+    "no-param-reassign": "error",
+    "no-unmodified-loop-condition": "error",
+    "no-useless-constructor": "error",
+    "no-extra-bind": "error",
+    "no-proto": "error",
+    "no-sequences": "error",
+    "no-return-assign": "error",
+    "radix": "error",
+    "unicorn/no-instanceof-builtins": "error",
+    "unicorn/no-accessor-recursion": "error",
+    "unicorn/no-array-fill-with-reference-type": "error",
+    "unicorn/no-confusing-array-with": "error",
+    "unicorn/no-useless-error-capture-stack-trace": "error",
+    "unicorn/no-document-cookie": "error",
+    "unicorn/require-number-to-fixed-digits-argument": "error",
+    "import/no-self-import": "error",
+    "import/no-absolute-path": "error",
+    "import/no-empty-named-blocks": "error",
+    "import/no-named-as-default": "error",
+    "import/no-named-as-default-member": "error",
+    // 数据流边界：客户端 fetch 只能走统一传输入口，避免绕过客户端数据层。
+    "no-restricted-globals": [
+      "error",
+      {
+        "checkGlobalObject": true,
+        "globals": [
+          {
+            "name": "fetch",
+            "message": "客户端网络传输只允许在 src/lib/data/api/http.ts 与 src/lib/utils/infra/fetch-stream.ts；其余代码走 data 层，避免绕过统一传输与错误处理。"
+          }
+        ]
+      }
+    ],
+    // HTML 注入面收窄：文本用 textContent，结构走组件。
+    "no-restricted-properties": [
+      "error",
+      {
+        "property": "innerHTML",
+        "message": "禁止直接写 innerHTML：文本用 textContent，结构走组件；唯一豁免是 MarkdownContent 的标题锚点。"
+      },
+      {
+        "property": "outerHTML",
+        "message": "禁止直接写 outerHTML：文本用 textContent，结构走组件。"
+      },
+      {
+        "property": "insertAdjacentHTML",
+        "message": "禁止 insertAdjacentHTML：文本用 textContent，结构走组件。"
+      },
+      {
+        "object": "document",
+        "property": "write",
+        "message": "禁止 document.write：会清空或阻塞文档并绕过 Svelte 渲染。"
+      }
     ]
   },
   "overrides": [
@@ -382,6 +456,21 @@
           }
         ]
       }
+    },
+    {
+      // fetch 边界豁免：两个传输入口本体（真正的 fetch 调用处）。
+      "files": ["src/lib/data/api/http.ts", "src/lib/utils/infra/fetch-stream.ts"],
+      "rules": { "no-restricted-globals": "off" }
+    },
+    {
+      // fetch 边界豁免：测试桩、构建/数据管线脚本与 Worker 上游请求。
+      "files": ["**/*.test.ts", "scripts/**/*.ts", "packages/worker/**/*.ts"],
+      "rules": { "no-restricted-globals": "off" }
+    },
+    {
+      // innerHTML 唯一豁免：MarkdownContent 标题锚点注入静态 SVG path 字符串。
+      "files": ["src/lib/components/content/MarkdownContent.svelte"],
+      "rules": { "no-restricted-properties": "off" }
     }
   ],
   "settings": { "tailwindcss": { "entryPoint": "src/routes/layout.css" } }
