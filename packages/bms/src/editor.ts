@@ -467,8 +467,9 @@ export interface EntryLevelGroup {
 }
 
 /**
- * 把（已筛选的）条目下标按等级分组：组次序由 level_order 与数字/字母回退决定，
- * 未指派组恒在最后；空组不输出。分组只影响呈现，不改变条目的源顺序。
+ * 把（已筛选的）条目下标按等级分组：组次序由 level_order 决定，未列等级与
+ * level_order 缺省时按 data 首次出现顺序排列，未指派组恒在最后；空组不输出。
+ * 分组只影响呈现，不改变条目的源顺序。
  */
 export function groupEntryIndices(
   entries: readonly Record<string, unknown>[],

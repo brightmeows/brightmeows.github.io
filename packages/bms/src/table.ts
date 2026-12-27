@@ -42,23 +42,9 @@ export function getBmsLinks(chart: ChartData): BmsLinks {
 }
 
 /**
- * 等级值的回退比较：不在 level_order 中的等级，数字按数值、其余按字母序。
- * 编辑器条目分组与查看器难度分组共用这一比较，避免两处排序漂移。
- */
-export function compareLevelFallback(a: string, b: string): number {
-  const as = a.trim();
-  const bs = b.trim();
-  const intRe = /^-?\d+$/;
-  const ai = intRe.test(as);
-  const bi = intRe.test(bs);
-  if (ai && bi) return parseInt(as, 10) - parseInt(bs, 10);
-  if (ai && !bi) return -1;
-  if (!ai && bi) return 1;
-  return as.localeCompare(bs);
-}
-
-/**
- * 等级值排序：level_order 中出现的按其次序在前，其余按数字/字母回退排序。
+ * 等级值排序：level_order 中出现的按其次序在前，其余保持传入顺序。
+ * level_order 缺省（空数组）时整体保持传入顺序，与 beatoraja 按 data
+ * 检测序自动建组的口径一致，避免非数字命名的等级被字母序打乱。
  * @param levels - 待排序等级值（去重由调用方保证）
  * @param levelOrder - 难度顺序参考（来自 header.json 的 level_order）
  */
@@ -66,22 +52,27 @@ export function sortLevelValues(
   levels: readonly string[],
   levelOrder: readonly string[]
 ): string[] {
-  const orderIndex: Record<string, number> = {};
-  levelOrder.forEach((lv, idx) => (orderIndex[String(lv)] = idx));
+  const normalized = levels.map(String);
+  if (levelOrder.length === 0) return normalized;
+
+  const orderIndex = new Map<string, number>();
+  levelOrder.forEach((lv, idx) => {
+    const key = String(lv);
+    if (!orderIndex.has(key)) orderIndex.set(key, idx);
+  });
 
   const defined: string[] = [];
   const others: string[] = [];
-  for (const level of levels) {
-    (String(level) in orderIndex ? defined : others).push(String(level));
+  for (const level of normalized) {
+    (orderIndex.has(level) ? defined : others).push(level);
   }
 
-  defined.sort((a, b) => (orderIndex[a] ?? 0) - (orderIndex[b] ?? 0));
-  others.sort(compareLevelFallback);
+  defined.sort((a, b) => (orderIndex.get(a) ?? 0) - (orderIndex.get(b) ?? 0));
   return [...defined, ...others];
 }
 
 /**
- * 按 level_order 排序难度组，未定义的 level 按数字/字母 fallback 排序
+ * 按 level_order 排序难度组，未定义的等级保持传入顺序，level_order 缺省时整体保序
  * @param groups - 难度分组列表
  * @param levelOrder - 难度顺序参考（来自 header.json 的 level_order）
  * @returns 排序后的难度分组列表
