@@ -39,7 +39,7 @@
   "dependencies": {
     "@brightmeows/bms": "workspace:*",
     "@brightmeows/mirror": "workspace:*",
-    "@lucide/svelte": "^1.94.0"
+    "@lucide/svelte": "^1.96.0"
   },
   "devDependencies": {
     "@inlang/paraglide-js": "^3.5.1",
