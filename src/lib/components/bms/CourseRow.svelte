@@ -1,15 +1,14 @@
 <script lang="ts">
   import type { CourseChartRef } from "@brightmeows/bms/course";
   import type { Snippet } from "svelte";
-  import type { Action } from "svelte/action";
 
   import { isRecord } from "#lib/utils/infra/object.js";
-  import { inertDragItem, type DragItemOptions } from "#lib/utils/ui/dnd-list.svelte.js";
+  import { inertDragItem, type DragItemAttachment } from "#lib/utils/ui/dnd-list.svelte.js";
 
   /**
    * 段位行壳：查看态与编辑态共用边框、摘要区、操作区与展开区。
    * 摘要与操作由调用方提供 snippet；展开内容只在 expanded 时渲染。
-   * 编辑态组内拖拽经 dragItem 挂到行根；未传时绑定空动作保持形态统一。
+   * 编辑态组内拖拽经 dragItem 挂到行根；未传时绑定空附件保持形态统一。
    * 文件落点用 data-drop-course 标识，页面遮罩据此把文件路由到本课程。
    */
   interface Props {
@@ -21,7 +20,7 @@
     dropKey?: string | undefined;
     /** 页面遮罩解析到的活动文件落点是否为本行。 */
     fileDropActive?: boolean | undefined;
-    dragItem?: Action<HTMLElement, DragItemOptions> | undefined;
+    dragItem?: DragItemAttachment | undefined;
     dragIndex?: number | undefined;
     dragDisabled?: boolean | undefined;
     /** 条目拖入段位：收到跨卡拖拽的谱面引用。 */
@@ -85,7 +84,7 @@
 <!-- 条目拖入段位是编辑态增强，行本身不是交互控件 -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
-  use:dragItem={{ index: dragIndex, disabled: dragDisabled }}
+  {@attach dragItem(() => ({ index: dragIndex, disabled: dragDisabled }))}
   data-drop-course={dropKey}
   class="border-b border-white-10 transition-colors last:border-b-0 hover:bg-white-5 {highlighted
     ? 'bg-accent/10 ring-1 ring-accent/50'

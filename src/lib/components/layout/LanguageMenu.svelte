@@ -52,7 +52,7 @@
 
   {#if panel.isOpen()}
     <div
-      use:popoverLayer
+      {@attach popoverLayer()}
       role="presentation"
       class="fixed w-40"
       style={panel.positionStyle()}
@@ -62,7 +62,7 @@
     >
       <GlassPanel class="rounded-glass-lg p-2" padding="none" rounded="none">
         {#each languages as language (language.code)}
-          {@const active = getLocale() === language.code}
+          {const active = $derived(getLocale() === language.code)}
           <button
             type="button"
             class="{topbarMenuItem} flex w-full items-center justify-between {active

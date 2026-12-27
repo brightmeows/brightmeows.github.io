@@ -170,7 +170,7 @@
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
         <div
           class="table-wrapper cv-defer lg:overflow-visible"
-          use:setRef
+          {@attach setRef}
           role="region"
           tabindex="0"
           aria-label={m["common.table_scroll_region"]()}
@@ -222,7 +222,7 @@
               </tr>
             </thead>
             {#each groups as g (g.tag1)}
-              {@const tag1 = tag1State(g, selectedMap)}
+              {const tag1 = $derived(tag1State(g, selectedMap))}
               <tbody id={`tag1-group-${slugifyTag(g.tag1)}`} class="scroll-mt-20 max-sm:block">
                 <tr class="max-sm:mb-2 max-sm:block">
                   <td
@@ -241,7 +241,7 @@
                   </td>
                 </tr>
                 {#each g.subgroups as sg (sg.tag2)}
-                  {@const tag2 = tag2State(sg, selectedMap)}
+                  {const tag2 = $derived(tag2State(sg, selectedMap))}
                   <tr
                     id={`tag2-group-${slugifyTag(g.tag1)}-${slugifyTag(sg.tag2)}`}
                     class="scroll-mt-20 max-sm:mb-2 max-sm:block"

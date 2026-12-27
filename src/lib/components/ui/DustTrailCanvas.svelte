@@ -272,8 +272,10 @@
 
 <div
   bind:this={haloRef}
-  class="cursor-halo pointer-events-none fixed top-0 left-0 z-[2500] size-0"
-  class:cursor-halo-on={haloVisible}
+  class={[
+    "cursor-halo pointer-events-none fixed top-0 left-0 z-[2500] size-0",
+    { "cursor-halo-on": haloVisible },
+  ]}
 >
   <div class="cursor-halo-ring"></div>
 </div>

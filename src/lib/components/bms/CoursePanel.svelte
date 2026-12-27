@@ -341,8 +341,10 @@
                   onToggle={() => toggle(item.key)}
                 />
               {:else}
-                {@const flatIndex = (groupOffsets[group.groupIndex] ?? 0) + item.courseIndex}
-                {@const dropKey = `${group.groupIndex}:${item.courseIndex}`}
+                {const flatIndex = $derived(
+                  (groupOffsets[group.groupIndex] ?? 0) + item.courseIndex
+                )}
+                {const dropKey = $derived(`${group.groupIndex}:${item.courseIndex}`)}
                 <CourseRowEdit
                   course={item.course}
                   {entries}

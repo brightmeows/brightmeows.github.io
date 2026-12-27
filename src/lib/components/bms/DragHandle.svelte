@@ -48,7 +48,7 @@
     {disabled}
     aria-label={m["editor.drag.row_label"]({ name })}
     aria-pressed={grabbed}
-    use:dnd.handle={{ index, name, disabled }}
+    {@attach dnd.handle(() => ({ index, name, disabled }))}
   >
     <GripVertical class="size-4" aria-hidden="true" />
   </button>

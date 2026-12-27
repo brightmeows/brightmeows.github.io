@@ -67,8 +67,7 @@
         <!-- 键盘滚动入口是响应式表格指南的强制项，region 非交互属 a11y 规则误报 -->
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
         <div
-          class="table-wrapper mt-4"
-          class:cv-defer={gi > 0}
+          class={["table-wrapper mt-4", { "cv-defer": gi > 0 }]}
           role="region"
           tabindex="0"
           aria-label={m["common.table_scroll_region"]()}

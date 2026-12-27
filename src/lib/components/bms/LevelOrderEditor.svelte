@@ -111,7 +111,7 @@
     <ul class="flex flex-col gap-1.5">
       {#each levels as level, index (level)}
         <li
-          use:dnd.item={{ index, disabled }}
+          {@attach dnd.item(() => ({ index, disabled }))}
           class="flex items-center gap-2 rounded-glass-sm border border-white-10 bg-black-20 px-2 py-1.5"
         >
           <DragHandle {dnd} {index} name={level} {disabled} />

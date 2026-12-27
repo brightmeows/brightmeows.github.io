@@ -273,7 +273,7 @@
     style={posStyle}
     popover={prerender ? "manual" : undefined}
     bind:this={menuEl}
-    use:popoverLayer={prerender ? open : undefined}
+    {@attach popoverLayer(prerender ? open : undefined)}
     role="presentation"
     onpointerenter={onPanelPointerEnter}
     onpointerleave={onPanelPointerLeave}

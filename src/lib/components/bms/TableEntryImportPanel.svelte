@@ -272,7 +272,7 @@
             </thead>
             <tbody>
               {#each pageIndices as index (index)}
-                {@const entry = browser.sourceEntries[index] ?? {}}
+                {const entry = $derived(browser.sourceEntries[index] ?? {})}
                 <tr class="hover:bg-white-5 last:[&>td]:border-b-0">
                   <td class="table-td-glass px-2">
                     <Checkbox

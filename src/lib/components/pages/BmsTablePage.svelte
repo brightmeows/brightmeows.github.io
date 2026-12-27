@@ -1197,7 +1197,7 @@
 
 {#snippet importSection()}
   {#if ImportSection !== null}
-    {@const Section = ImportSection}
+    {const Section = $derived(ImportSection)}
     <Section
       bind:name={model.name}
       bind:symbol={model.symbol}

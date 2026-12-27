@@ -86,7 +86,7 @@
           {@render sectionSwitcher()}
         {/if}
         {#each panes as pane, i (`${paneKeys?.[i] ?? i}`)}
-          {@const isLast = i === panes.length - 1}
+          {const isLast = $derived(i === panes.length - 1)}
           <GlassContainer animate={true} class="w-full {!isLast ? 'mb-8' : ''}">
             {@render pane()}
           </GlassContainer>
@@ -113,7 +113,7 @@
         {@render sectionSwitcher()}
       {/if}
       {#each panes as pane, i (`${paneKeys?.[i] ?? i}`)}
-        {@const isLast = i === panes.length - 1}
+        {const isLast = $derived(i === panes.length - 1)}
         <GlassContainer
           animate={true}
           class="{constrainPanes ? 'mx-auto w-full max-w-[1000px]' : 'w-full'} {!isLast

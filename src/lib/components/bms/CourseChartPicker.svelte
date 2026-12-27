@@ -198,7 +198,7 @@
   {:else}
     <ul class="max-h-64 overflow-auto">
       {#each filtered as index (index)}
-        {@const entry = activeEntries[index] ?? {}}
+        {const entry = $derived(activeEntries[index] ?? {})}
         <li class="border-b border-white-5 last:border-b-0">
           <label class="flex cursor-pointer items-center gap-2 py-1">
             <Checkbox

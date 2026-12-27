@@ -105,7 +105,7 @@
             class={btnGradientBlue}
             type="button"
             onclick={() => void cb.copy("mirror", formatJsonPreview(selectedMirrorArray))}
-            use:jsonPreview={{
+            {@attach jsonPreview({
               preview: mirrorPreview,
               trigger: "hover",
               options: {
@@ -113,7 +113,7 @@
                 label: m["selected.mirror_json"](),
                 maxHeightRem: 12,
               },
-            }}
+            })}
           >
             {m["selected.mirror_json"]()}
           </button>
@@ -127,7 +127,7 @@
             class={btnGradientOrange}
             type="button"
             onclick={() => void cb.copy("origin", formatJsonPreview(selectedOriginArray))}
-            use:jsonPreview={{
+            {@attach jsonPreview({
               preview: mirrorPreview,
               trigger: "hover",
               options: {
@@ -135,7 +135,7 @@
                 label: m["selected.origin_json"](),
                 maxHeightRem: 12,
               },
-            }}
+            })}
           >
             {m["selected.origin_json"]()}
           </button>

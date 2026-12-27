@@ -83,7 +83,7 @@
 
 {#snippet contentPane()}
   <MarkdownContent>
-    {@const Content = component}
+    {const Content = $derived(component)}
     {#if Content}
       <Content />
     {/if}

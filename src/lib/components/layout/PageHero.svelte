@@ -50,7 +50,7 @@
   }
 </style>
 
-<header class="page-hero" class:no-support={!hasSupport}>
+<header class={["page-hero", { "no-support": !hasSupport }]}>
   <div class="page-hero-inner mx-auto w-full max-w-[1000px] pt-6">
     <h1
       {id}
