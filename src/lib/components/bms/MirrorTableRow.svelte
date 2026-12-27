@@ -216,6 +216,7 @@
       {:else}
         <button
           class="flex-none {btnGhostXs}"
+          type="button"
           onclick={() => cb.copy("mirror", new URL(item.url, window.location.origin).toString())}
           aria-label={m["mirror.copy_mirror_aria"]()}
         >
@@ -246,6 +247,7 @@
         {:else}
           <button
             class="flex-none {btnGhostXs}"
+            type="button"
             onclick={() => cb.copy("original", item.url_from!)}
             aria-label={m["mirror.copy_original_aria"]()}
           >

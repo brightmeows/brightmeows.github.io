@@ -39,6 +39,7 @@ jobs:
       - run: pnpm check:ui
       - run: pnpm check:colors
       - run: pnpm check:css
+      - run: pnpm check:template
 
   build-flavor:
     strategy:

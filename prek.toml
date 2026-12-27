@@ -208,6 +208,20 @@ pass_filenames = false
 stages = ["pre-commit"]
 priority = "checks"
 
+# Svelte 模板纪律：src 下 .svelte 的 <button> 必须显式写 type，
+# target="_blank" 的 <a> 必须带 rel noopener noreferrer，禁用 {@html}。
+# 补回移除模板 linter 后丢失的 button-has-type 与 no-target-blank 护栏；
+# 受检范围在 scripts/check-svelte-template.ts 的 PATHSPECS。
+[[repos.hooks]]
+id = "svelte-template"
+name = "Svelte templates declare button type, safe rel, no raw html"
+entry = "pnpm check:template"
+language = "system"
+types = ["text"]
+pass_filenames = false
+stages = ["pre-commit"]
+priority = "checks"
+
 # 同一事实在不能 import 配置的地方（wrangler.jsonc、工作流 YAML、版本文件）
 # 必须与 config/site.json 一致；纯离线、毫秒级。
 [[repos.hooks]]
