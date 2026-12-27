@@ -8,7 +8,8 @@
  */
 
 import type { AdminRecheckResponse } from "@brightmeows/mirror/api";
-import type { MirrorTableHealth, MirrorTableItem } from "@brightmeows/mirror/types";
+import { mirrorTablePageMetaOf } from "@brightmeows/mirror/manifest";
+import type { MirrorTableItem, MirrorTablePageMeta } from "@brightmeows/mirror/types";
 
 import { toFailure } from "#lib/data/api/http.js";
 import type { AdminOverview } from "#lib/data/api/mirror-admin-api.js";
@@ -137,19 +138,14 @@ export async function loadMirrorList(
   }
 }
 
-/** 单表页回退取健康信息：没有 Worker 注入时拉清单按 dir_name 找 stale 条目，拿不到返回 null。 */
-export async function resolveMirrorHealth(
+/** 单表页回退取注入元数据：没有 Worker 注入时拉清单按 dir_name 找条目，取健康与原始来源链接。 */
+export async function resolveMirrorPageMeta(
   deps: MirrorAdminDeps,
   dirName: string
-): Promise<MirrorTableHealth | null> {
+): Promise<MirrorTablePageMeta | null> {
   try {
     const item = (await deps.loadTables(false)).find((entry) => entry.dir_name === dirName);
-    if (item?.status !== "stale") return null;
-    return {
-      status: item.status,
-      ...(item.last_success === undefined ? {} : { last_success: item.last_success }),
-      ...(item.reason === undefined ? {} : { reason: item.reason }),
-    };
+    return item === undefined ? null : mirrorTablePageMetaOf(item);
   } catch {
     return null;
   }

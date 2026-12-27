@@ -11,6 +11,7 @@ import {
   loadOverviewIfNeeded,
   openAdminEdit,
   recheckMirrorTable,
+  resolveMirrorPageMeta,
   runAdminMutation,
   toggleAdminEdit,
   type AdminContext,
@@ -283,5 +284,33 @@ describe("专用动作的端点接线", () => {
     });
     expect(thrown.notice).toEqual({ kind: "error", text: "boom" });
     expect(deps.called()).toEqual(["submitDelete", "recheck"]);
+  });
+});
+
+describe("resolveMirrorPageMeta", () => {
+  it("按 dir_name 找到条目并返回健康与来源链接；找不到或加载失败返回 null", async () => {
+    const deps = makeDeps();
+    deps.loadTables = () =>
+      Promise.resolve([
+        {
+          name: "表 A",
+          url: "https://a.example/x.json",
+          dir_name: "[a] A",
+          status: "stale",
+          last_success: "2026-06-12T21:44:59.000Z",
+          reason: "network",
+        },
+      ]);
+    expect(await resolveMirrorPageMeta(deps, "[a] A")).toEqual({
+      health: {
+        status: "stale",
+        last_success: "2026-06-12T21:44:59.000Z",
+        reason: "network",
+      },
+      url_from: "https://a.example/x.json",
+    });
+    expect(await resolveMirrorPageMeta(deps, "[missing]")).toBeNull();
+    deps.loadTables = () => Promise.reject(new Error("boom"));
+    expect(await resolveMirrorPageMeta(deps, "[a] A")).toBeNull();
   });
 });

@@ -7,7 +7,7 @@
   import EmptyState from "#lib/components/ui/EmptyState.svelte";
   import { r2TableDataUrl, r2TableHeaderUrl } from "#lib/constants/r2.js";
   import { mirrorAdminDeps } from "#lib/controllers/mirror-admin.deps.js";
-  import { resolveMirrorHealth } from "#lib/controllers/mirror-admin.js";
+  import { resolveMirrorPageMeta } from "#lib/controllers/mirror-admin.js";
   import { m } from "#lib/paraglide/messages.js";
   import { readMirrorTableMeta, staleNoticeText } from "#lib/utils/mirror-tables.js";
   import { page } from "$app/state";
@@ -16,19 +16,23 @@
   // 作为可导入链接（BmsTablePage 统一从地址栏取）；编辑态是同地址的 ?edit=1。
   const tableId = $derived(page.params.name ?? "");
 
-  // 单表页由 Worker 注入健康元数据；客户端从搜索页跳转时没有注入，
-  // 回退拉一次清单，避免 stale 提示在站内导航时消失。
+  // 单表页由 Worker 注入健康与原始来源元数据；客户端从搜索页跳转时没有注入，
+  // 回退拉一次清单，避免 stale 提示与原始来源链接在站内导航时消失。
   let health = $state<MirrorTableHealth | null>(null);
+  let sourceUrl = $state<string | null>(null);
   const healthNotice = $derived(health?.status === "stale" ? staleNoticeText(health) : undefined);
 
   onMount(() => {
     const injected = readMirrorTableMeta();
     if (injected !== null) {
-      health = injected;
-      return;
+      health = injected.health ?? null;
+      sourceUrl = injected.url_from ?? null;
     }
-    void resolveMirrorHealth(mirrorAdminDeps, tableId).then((resolved) => {
-      if (resolved !== null) health = resolved;
+    if (sourceUrl !== null) return;
+    void resolveMirrorPageMeta(mirrorAdminDeps, tableId).then((resolved) => {
+      if (resolved === null) return;
+      if (resolved.health !== undefined) health = resolved.health;
+      if (resolved.url_from !== undefined) sourceUrl = resolved.url_from;
     });
   });
 </script>
@@ -51,5 +55,6 @@
     route={{ kind: "mirror" }}
     disclaimer={m["mirror.disclaimer"]()}
     {healthNotice}
+    sourceUrl={sourceUrl ?? undefined}
   />
 {/if}

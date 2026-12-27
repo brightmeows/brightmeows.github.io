@@ -219,18 +219,27 @@ describe("shouldSuggestTagOrder", () => {
 });
 
 describe("parseMirrorTableMeta", () => {
-  it("解析合法 JSON，坏结构与空值返回 null", () => {
+  it("解析嵌套健康与原始来源链接，坏结构与全缺返回 null", () => {
     expect(
       parseMirrorTableMeta(
-        '{"status":"stale","last_success":"2026-06-12T21:44:59Z","reason":"source_gone"}'
+        '{"health":{"status":"stale","last_success":"2026-06-12T21:44:59Z","reason":"source_gone"},"url_from":"https://src.example/table.html"}'
       )
     ).toEqual({
-      status: "stale",
-      last_success: "2026-06-12T21:44:59Z",
-      reason: "source_gone",
+      health: {
+        status: "stale",
+        last_success: "2026-06-12T21:44:59Z",
+        reason: "source_gone",
+      },
+      url_from: "https://src.example/table.html",
     });
-    expect(parseMirrorTableMeta('{"status":"ok"}')).toEqual({ status: "ok" });
-    expect(parseMirrorTableMeta('{"status":"bad"}')).toBeNull();
+    expect(parseMirrorTableMeta('{"health":{"status":"ok"}}')).toEqual({
+      health: { status: "ok" },
+    });
+    expect(parseMirrorTableMeta('{"url_from":"https://src.example/table.html"}')).toEqual({
+      url_from: "https://src.example/table.html",
+    });
+    expect(parseMirrorTableMeta('{"health":{"status":"bad"},"url_from":""}')).toBeNull();
+    expect(parseMirrorTableMeta('{"status":"ok"}')).toBeNull();
     expect(parseMirrorTableMeta("not json")).toBeNull();
     expect(parseMirrorTableMeta(null)).toBeNull();
   });

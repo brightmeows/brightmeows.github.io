@@ -5,13 +5,14 @@ import {
   injectMirrorTableMeta,
   mergeTableHealth,
   MIRROR_TABLE_META_ID,
+  mirrorTablePageMetaOf,
   parseTableHealthManifest,
   renderBmstableMetaTag,
   tableHealthOf,
   transformOriginalTableList,
   transformTableList,
 } from "./manifest.ts";
-import type { MirrorTableHealth, MirrorTableItem } from "./types.ts";
+import type { MirrorTableItem, MirrorTablePageMeta } from "./types.ts";
 
 const SHELL =
   '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8" /><title>x</title></head><body></body></html>';
@@ -139,24 +140,27 @@ describe("injectBmstableMeta", () => {
 });
 
 describe("injectMirrorTableMeta", () => {
-  const health: MirrorTableHealth = {
-    status: "stale",
-    last_success: "2026-06-12T21:44:59.000Z",
-    reason: "source_gone",
+  const meta: MirrorTablePageMeta = {
+    health: {
+      status: "stale",
+      last_success: "2026-06-12T21:44:59.000Z",
+      reason: "source_gone",
+    },
+    url_from: "https://src.example/table.html",
   };
 
   it("注入 application/json script，JSON 内容不含裸 <", () => {
-    const out = injectMirrorTableMeta(SHELL, health);
+    const out = injectMirrorTableMeta(SHELL, meta);
     expect(out).toContain(`id="${MIRROR_TABLE_META_ID}"`);
     const start = out.indexOf(">", out.indexOf(MIRROR_TABLE_META_ID)) + 1;
     const end = out.indexOf("</script>", start);
     const json = out.slice(start, end);
     expect(json).not.toContain("<");
-    expect(JSON.parse(json)).toEqual(health);
+    expect(JSON.parse(json)).toEqual(meta);
   });
 
   it("找不到 <head> 时报错", () => {
-    expect(() => injectMirrorTableMeta("<html><body>x</body></html>", health)).toThrow(/head/);
+    expect(() => injectMirrorTableMeta("<html><body>x</body></html>", meta)).toThrow(/head/);
   });
 });
 
@@ -230,5 +234,34 @@ describe("tableHealthOf", () => {
       reason: "access_denied",
     });
     expect(tableHealthOf({ name: "a", url: "https://a" })).toBeNull();
+  });
+});
+
+describe("mirrorTablePageMetaOf", () => {
+  it("带健康字段，站点清单优先取 url_from 作为来源链接", () => {
+    expect(
+      mirrorTablePageMetaOf({
+        name: "a",
+        url: "https://site/mirror/x/",
+        url_from: "https://src.example/table.html",
+        status: "stale",
+        last_success: "2026-06-12T21:44:59.000Z",
+        reason: "source_gone",
+      })
+    ).toEqual({
+      health: {
+        status: "stale",
+        last_success: "2026-06-12T21:44:59.000Z",
+        reason: "source_gone",
+      },
+      url_from: "https://src.example/table.html",
+    });
+  });
+
+  it("无健康字段仍带来源链接，管线原始清单回落到 url", () => {
+    expect(mirrorTablePageMetaOf({ name: "a", url: "https://src.example/table.html" })).toEqual({
+      url_from: "https://src.example/table.html",
+    });
+    expect(mirrorTablePageMetaOf({ name: "a", url: "" })).toEqual({});
   });
 });

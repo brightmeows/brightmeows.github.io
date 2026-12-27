@@ -126,7 +126,7 @@ CI 的 `CLOUDFLARE_API_TOKEN` 必须在 **Manage Account → Account API Tokens*
 
 - **旧链 `brightmeows.github.io` 仍断在 https 到 http**：它 301 到 `http://github-pages.brightmeows.com/`，后者再由 Cloudflare 301 到主站；旧客户端不跟跨协议 301。
   `github-pages.brightmeows.com` 现在由 Cloudflare 重定向，不再由 GitHub Pages 服务，Enforce HTTPS 条目已不适用。
-- **镜像表单表页由 Worker 动态生成**：Worker 接管 `/bms/table/mirror/*`：单表页取站点 SPA 外壳并注入 `bmstable` meta；`tables.json` 与 `tables_ori.json` 由 R2 清单叠加 D1 用户层合成；共享表路由同构。静态宿主不再生成镜像页。
+- **镜像表单表页由 Worker 动态生成**：Worker 接管 `/bms/table/mirror/*`：单表页取站点 SPA 外壳并注入 `bmstable` meta 与 `mirror-table-meta`（健康状态与原始来源链接）；`tables.json` 与 `tables_ori.json` 由 R2 清单叠加 D1 用户层合成；共享表路由同构。静态宿主不再生成镜像页。
 - **清单兜底快照写在独立 Cache API 命名空间**：快照必须走 `caches.open("mirror-manifest-snapshot")`，只在真正回源时刷新；写入失败静默忽略，不应反向影响主路径。
 - **清单合成的 CPU 成本已实测，不为它单独缓存**：本地实测（Node，与 workerd 同为 V8；清单与用户层等规模）parse、merge 与完整响应构造都在毫秒级；线上 Worker CPU P99 在免费计划上限附近，合成只占一部分。
   监控触发条件：GraphQL Analytics 的 `workersInvocationsAdaptive`（cpuTime P50/P99 分位与 errors，近 7 天窗口）出现 1102 错误或 P99 持续越过 8ms 时再处理。
