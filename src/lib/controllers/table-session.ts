@@ -4,8 +4,8 @@ import type { SharedNewTableSeed } from "@brightmeows/bms/shared";
 export type TableKind = "self" | "mirror" | "shared";
 
 /**
- * 路由侧的会话观察输入：路由已知的事实。编辑与副本意图来自地址查询串，
- * 由页面组件读取；共享写资格由共享表路由经 sharedEditCanWrite 算好传入。
+ * 路由侧的会话观察输入：路由已知的事实。编辑意图来自地址查询串，由页面组件
+ * 读取；共享写资格由共享表路由经 sharedEditCanWrite 算好传入。
  */
 export interface TableSessionRouteInput {
   kind: TableKind;
@@ -22,8 +22,6 @@ export interface TableSessionInput {
   kind: TableKind;
   /** 地址带 ?edit=1（浅层路由的编辑意图）。 */
   editIntent: boolean;
-  /** 地址带 ?copy=1（副本意图：编辑原表内容，保存时跳新建页创建副本）。 */
-  copyIntent: boolean;
   /**
    * 写资格观察值：与显示模式无关的权限观察（shared 为路由传来的
    * sharedEditCanWrite 结果，self/mirror 恒 false）。查看态保留作者资格：
@@ -36,26 +34,20 @@ export interface TableSessionInput {
 
 /**
  * 难度表页会话：装配点一次裁决的判别联合，替代 kind/mode/canWrite/createMode/
- * copyMode 旗子袋（非法组合在装配处即类型错误）。edit 变体以写资格为前置
+ * 旗子袋（非法组合在装配处即类型错误）。edit 变体以写资格为前置
  * （mirror 恒不可编辑、self 是 admin、shared 是作者或新表）：无资格的编辑
  * 意图归查看态，?edit=1 深链与 Ctrl+E 不再进本地编辑 UI（2026-12-14 授权
- * 修复的原怪行为）。copy 是非资格用户的既定本地改造入口，不做资格前置。
+ * 修复的原怪行为）。
  */
 export type TableSession =
   | { session: "view"; kind: TableKind; canWrite: boolean }
   | { session: "edit"; kind: TableKind; canWrite: boolean }
-  | { session: "create"; kind: "shared"; canWrite: boolean; seed?: SharedNewTableSeed | undefined }
-  | { session: "copy"; kind: TableKind; canWrite: boolean; edit: boolean };
+  | { session: "create"; kind: "shared"; canWrite: boolean; seed?: SharedNewTableSeed | undefined };
 
 /**
- * 会话裁决：副本意图优先（与模型 save() 的现状分支次序一致），共享新表次之，
- * 编辑意图再次，其余归查看态。唯一披露的显示口径差：手输 ?copy=1 于新表时
- * 主按钮文案从"编辑"变"创建副本"，无 UI 入口可达该组合。
+ * 会话裁决：共享新表优先，编辑意图再次，其余归查看态。
  */
 export function resolveTableSession(input: TableSessionInput): TableSession {
-  if (input.copyIntent) {
-    return { session: "copy", kind: input.kind, canWrite: input.canWrite, edit: input.editIntent };
-  }
   if (input.kind === "shared" && input.isNew) {
     return { session: "create", kind: "shared", canWrite: input.canWrite, seed: input.seed };
   }

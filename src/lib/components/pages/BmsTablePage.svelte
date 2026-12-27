@@ -7,9 +7,13 @@
 
 <script lang="ts">
   /**
-   * 难度表页面协议：三类表共用一个路由面（地址即导入地址），查看态恒有模式主按钮
-   * （作者编辑、admin 本地编辑；镜像、他人共享与自托管非 admin 是创建副本），
-   * ?edit=1 浅层路由就地切换编辑态。
+   * 难度表页面协议：三类表共用一个路由面（地址即导入地址），页面主要面向难度表
+   * 使用者（查看、复制导入链接与查看 JSON 数据）；编辑与开发者相关功能统一收进
+   * 右下角 dock 菜单。查看态只有有写资格的表渲染模式主按钮（共享表作者“编辑此表”、
+   * 自托管表 admin“本地编辑”），镜像表、他人共享表与自托管表非 admin 纯只读，
+   * 无主按钮也无副本入口；创建副本只对有编辑权限的表显示，入口在 dock 表操作段
+   * 末尾（共享表作者“创建此表的副本”、自托管 admin“另存为我的共享表”），不进
+   * hero。?edit=1 浅层路由就地切换编辑态。
    * 页面持有唯一一份内存模型与两段式加载（header 先行、data 随后、草稿探查殿后）；
    * data 未就绪时只读（主按钮禁用），data 失败可从菜单恢复本地草稿。
    * 三张分区卡：头部（含等级参考折叠区）、谱面、段位。查看态与编辑态共用
@@ -19,8 +23,8 @@
    * 显隐条是随文档流的裸按钮行，编辑态显隐条包 GlassPanel 并 sticky 在顶栏
    * 下方，大表表头经 --entries-sticky-top 让到条下。panes 经 PageShell 的
    * paneKeys 按卡 id 键控，增删分区不重挂载其余卡。标题区 hero
-   * 承载标题、符号 meta 与一行常用动作（模式主按钮加复制导入链接、查看 header.json、
-   * 查看 data.json：查看态主按钮为编辑、本地编辑或创建副本，编辑态切回预览；
+   * 承载标题、符号 meta 与一行常用动作（可编辑查看态的编辑主按钮加复制导入链接、
+   * 查看 header.json、查看 data.json，编辑态主按钮切回预览；
    * ghost 走 btnGhostMd，复制按钮以原生 title 携带完整导入地址，导入地址不明文
    * 展示）。hero 之后可渲染一行收录声明（disclaimer prop，路由层拼 i18n 文案传入，
    * 镜像表用，空则不渲染；组件不认领镜像专属文案）。编辑态整页文件拖拽按落点路由：
@@ -164,8 +168,6 @@
   /** 玻璃确认弹层：本页唯一实例，模型与编辑面板共用同一确认原语。 */
   const confirmDialog = createConfirmDialog();
 
-  /** 副本意图：查看与编辑共享，保存时跳到新建页创建副本。 */
-  let copyIntent = $state(false);
   /** 编辑意图：?edit=1 浅层路由；深链与刷新保持编辑态。 */
   let editIntent = $state(false);
 
@@ -184,7 +186,6 @@
     resolveTableSession({
       kind: route.kind,
       editIntent,
-      copyIntent,
       canWrite: editAllowed,
       isNew: route.isNew ?? false,
       seed: route.seed,
@@ -212,25 +213,20 @@
   const createMode = $derived(session.session === "create");
   const dataReady = $derived(model.dataReady);
   const headerReady = $derived(model.headerReady);
-  const copyMode = $derived(session.session === "copy");
-  const primaryKind = $derived.by(() => {
+  /** 查看态主按钮类别：无写资格的表返回 null，hero 与 dock 都不渲染主按钮。 */
+  const primaryKind = $derived.by<"edit" | "local" | null>(() => {
     if (createMode) return "edit";
     if (sharedMode && sharedCanWrite) return "edit";
     if (model.kind === "self" && isAdmin) return "local";
-    return "copy";
+    return null;
   });
+  const showPrimary = $derived(primaryKind !== null);
   const primaryLabel = $derived.by(() => {
-    if (model.dirty) {
-      return primaryKind === "copy"
-        ? m["editor.permission.continue_copy"]()
-        : m["editor.dock.continue_edit"]();
-    }
-    if (primaryKind === "copy") return m["editor.permission.create_copy"]();
+    if (model.dirty) return m["editor.dock.continue_edit"]();
     if (primaryKind === "local") return m["editor.permission.local_edit"]();
     return m["editor.enter.table"]();
   });
   const editHint = $derived.by(() => {
-    if (copyMode || primaryKind === "copy") return m["editor.enter.table_hint_copy"]();
     if (createMode) return m["editor.enter.table_hint_create"]();
     if (sharedMode && sharedCanWrite) return m["editor.enter.table_hint_save"]();
     return m["editor.enter.table_hint_local"]();
@@ -242,7 +238,6 @@
   // （预渲染页在构建期不能读查询串，SSR 先渲染查看态，挂载后再进入编辑态）。
   const isEdit = $derived.by(() => {
     if (session.session === "edit") return true;
-    if (session.session === "copy") return session.edit;
     // 创建态保持与 editIntent 绑定：新表地址剥掉 ?edit=1 时照旧走查看分支
     return session.session === "create" && editIntent;
   });
@@ -250,15 +245,13 @@
   function syncModeFromLocation(): void {
     const params = new URLSearchParams(window.location.search);
     editIntent = params.has("edit");
-    copyIntent = params.has("copy");
   }
 
   /** 返回是否实际切换：资格前置与同态守卫可能拒绝，调用方据此跳过滚动。 */
-  function setMode(next: "view" | "edit", options?: { copy?: boolean }): boolean {
+  function setMode(next: "view" | "edit"): boolean {
     if (next === "view" && !isEdit) return false;
-    const nextCopy = options?.copy ?? copyIntent;
-    // 编辑意图资格前置：无资格且无副本意图的切换就地 no-op（Ctrl+E 不污染地址）
-    if (next === "edit" && !nextCopy && !editAllowed) return false;
+    // 编辑意图资格前置：无资格的切换就地 no-op（Ctrl+E 不污染地址）
+    if (next === "edit" && !editAllowed) return false;
     const url = new URL(window.location.href);
 
     if (next === "edit") {
@@ -283,12 +276,9 @@
     } else {
       url.searchParams.delete("edit");
     }
-    if (nextCopy) url.searchParams.set("copy", "1");
-    else url.searchParams.delete("copy");
 
     goto(url, { shallow: true });
     editIntent = next === "edit";
-    copyIntent = nextCopy;
     return true;
   }
 
@@ -296,16 +286,16 @@
    * dock 的模式切换：切换后滚回页首，让标题区与分区变化（导入区动态加载、
    * 卡片显隐或查看态展开变化）进入视口；reduced-motion 时瞬时跳转。
    */
-  function handleDockSetMode(next: DockMode, options?: { copy?: boolean }): void {
-    if (!setMode(next, options)) return;
+  function handleDockSetMode(next: DockMode): void {
+    if (!setMode(next)) return;
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
   }
 
-  /** 查看态主按钮的回调：编辑、本地编辑或进入副本编辑。 */
+  /** 查看态主按钮的回调：编辑此表或本地编辑。 */
   function handlePrimary(): void {
-    if (!dataReady) return;
-    handleDockSetMode("edit", { copy: primaryKind === "copy" });
+    if (!dataReady || !showPrimary) return;
+    handleDockSetMode("edit");
   }
 
   // ---- 键盘快捷键：Ctrl/Cmd+S 保存，Ctrl/Cmd+E 切换查看/编辑 ----
@@ -836,17 +826,16 @@
     {model}
     mode={isEdit ? "edit" : "view"}
     {createMode}
-    showSaveAsShared={saveAsShared !== "none" && !copyMode}
     {editHint}
     {tableActions}
     {adminActions}
     importSection={isEdit ? importSection : undefined}
     onSetMode={handleDockSetMode}
     {primaryLabel}
+    {showPrimary}
     primaryDisabled={!dataReady}
     primaryTitle={!dataReady ? m["editor.partial.edit_disabled"]() : undefined}
     onPrimary={handlePrimary}
-    primaryIsCopy={primaryKind === "copy"}
   />
 {/if}
 
@@ -926,7 +915,7 @@
   </div>
 {/if}
 
-<!-- 表操作折叠段：导出、查看原文与 fork（fork 仅查看态；编辑态另存共享在按钮区） -->
+<!-- 表操作段：导出、格式参考与副本/另存入口（仅可编辑表，排末尾） -->
 {#snippet tableActions()}
   <button
     class="{btnGhost} w-full"
@@ -964,15 +953,15 @@
     <BookOpen class="size-4 shrink-0" aria-hidden="true" />
     {m["table.page.reference"]()}
   </a>
-  {#if !isEdit && !copyMode && dataReady && saveAsShared === "same-origin" && primaryKind !== "copy"}
+  {#if dataReady && saveAsShared === "same-origin" && editAllowed}
     <button
       class="{btnGhost} w-full"
       type="button"
-      disabled={model.busy}
+      disabled={model.busy || model.saving}
       onclick={() => void model.saveAsSharedNow()}
     >
       <Copy class="size-4 shrink-0" aria-hidden="true" />
-      {sharedMode ? m["shared.detail.fork"]() : m["editor.save.as_shared"]()}
+      {!isEdit && sharedMode ? m["shared.detail.fork"]() : m["editor.save.as_shared"]()}
     </button>
   {/if}
 {/snippet}
@@ -986,20 +975,18 @@
       </button>
     {/if}
   {:else}
-    <button
-      class={btnPrimary}
-      type="button"
-      disabled={!dataReady}
-      title={!dataReady ? m["editor.partial.edit_disabled"]() : editHint}
-      onclick={handlePrimary}
-    >
-      {#if primaryKind === "copy"}
-        <Copy class="size-4 shrink-0" aria-hidden="true" />
-      {:else}
+    {#if showPrimary}
+      <button
+        class={btnPrimary}
+        type="button"
+        disabled={!dataReady}
+        title={!dataReady ? m["editor.partial.edit_disabled"]() : editHint}
+        onclick={handlePrimary}
+      >
         <Pencil class="size-4 shrink-0" aria-hidden="true" />
-      {/if}
-      {primaryLabel}
-    </button>
+        {primaryLabel}
+      </button>
+    {/if}
   {/if}
   {#if importUrl !== null}
     <button class={btnGhostMd} type="button" title={importUrl} onclick={copyImportUrl}>
@@ -1106,22 +1093,13 @@
       />
     </div>
   {/if}
-  {#if copyMode || (isEdit && !dataReady)}
+  {#if isEdit && !dataReady}
     <div class="mx-auto mb-4 flex w-full max-w-[1000px] flex-col items-center gap-2">
-      {#if copyMode}
-        <p
-          class="rounded-glass-sm border border-accent/40 bg-accent/10 px-3 py-2 text-[0.85rem] text-accent-light"
-        >
-          {m["editor.permission.copy_banner"]()}
-        </p>
-      {/if}
-      {#if isEdit && !dataReady}
-        <p
-          class="rounded-glass-sm border border-white-15 bg-black-20 px-3 py-2 text-[0.85rem] text-white-65"
-        >
-          {m["editor.partial.edit_disabled"]()}
-        </p>
-      {/if}
+      <p
+        class="rounded-glass-sm border border-white-15 bg-black-20 px-3 py-2 text-[0.85rem] text-white-65"
+      >
+        {m["editor.partial.edit_disabled"]()}
+      </p>
     </div>
   {/if}
 {/snippet}
@@ -1173,7 +1151,7 @@
     editing={isEdit}
     {model}
     headerUrl={headerUrl ?? undefined}
-    management={copyMode ? undefined : management}
+    {management}
     bind:levelRefHasData
     bind:levelRefLoadState
   />

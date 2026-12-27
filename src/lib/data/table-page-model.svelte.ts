@@ -181,7 +181,6 @@ export function createTableModel(input: TableModelInput) {
   const canWrite = $derived.by(() => session.canWrite);
   const createMode = $derived.by(() => session.session === "create");
   const kind = $derived(session.kind);
-  const copyMode = $derived.by(() => session.session === "copy");
   const seed = $derived(session.session === "create" ? session.seed : undefined);
 
   // ---- 模型（查看态与编辑态共享） ----
@@ -208,14 +207,12 @@ export function createTableModel(input: TableModelInput) {
   const headerRecord = $derived(buildHeader());
   const courseGroups = $derived(resolveCourses(headerRecord.course, entries));
   const canSave = $derived.by(
-    () =>
-      (loader.dataLoadState === "loaded" || draftDataActive) &&
-      (copyMode ? saveAsShared !== "none" : onSave !== undefined && canWrite)
+    () => (loader.dataLoadState === "loaded" || draftDataActive) && onSave !== undefined && canWrite
   );
   const saveLabel = $derived.by(() =>
     busy
       ? m["editor.save.progress"]()
-      : createMode || copyMode
+      : createMode
         ? m["editor.save.create_label"]()
         : m["editor.save.save"]()
   );
@@ -348,10 +345,6 @@ export function createTableModel(input: TableModelInput) {
   async function save(): Promise<void> {
     if (!dataReady) {
       notice = { kind: "warn", text: m["editor.save.data_not_ready"]() };
-      return;
-    }
-    if (copyMode) {
-      await saveAsSharedNow();
       return;
     }
     if (busy || saving || onSave === undefined || !canWrite) return;
@@ -562,9 +555,6 @@ export function createTableModel(input: TableModelInput) {
     },
     get kind() {
       return kind;
-    },
-    get copyMode() {
-      return copyMode;
     },
     loadHeader: loader.loadHeader,
     retryData,

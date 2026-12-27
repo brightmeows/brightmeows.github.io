@@ -5,7 +5,6 @@ import { resolveTableSession, type TableSessionInput } from "./table-session.js"
 const base: TableSessionInput = {
   kind: "self",
   editIntent: false,
-  copyIntent: false,
   canWrite: false,
   isNew: false,
 };
@@ -63,25 +62,6 @@ describe("resolveTableSession", () => {
       kind: "shared",
       canWrite: false,
       seed: undefined,
-    });
-  });
-
-  it("副本意图优先于新表与编辑意图，edit 标记随编辑意图", () => {
-    expect(
-      resolveTableSession({
-        ...base,
-        kind: "shared",
-        canWrite: true,
-        isNew: true,
-        editIntent: true,
-        copyIntent: true,
-      })
-    ).toEqual({ session: "copy", kind: "shared", canWrite: true, edit: true });
-    expect(resolveTableSession({ ...base, kind: "mirror", copyIntent: true })).toEqual({
-      session: "copy",
-      kind: "mirror",
-      canWrite: false,
-      edit: false,
     });
   });
 
