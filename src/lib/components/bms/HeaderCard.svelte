@@ -16,7 +16,7 @@
     model: HeaderCardModel;
     /** 头部 JSON 地址；有值时概览内挂等级参考折叠区。 */
     headerUrl?: string | undefined;
-    /** 编辑态头部卡的管理扩展槽（改 id、删除）；副本模式由页面置空传入。 */
+    /** 编辑态头部卡的管理扩展槽（改 id、删除）；未提供时不渲染。 */
     management?: Snippet | undefined;
     levelRefHasData?: boolean;
     levelRefLoadState?: "idle" | "loading" | "done" | "not-found" | "error";

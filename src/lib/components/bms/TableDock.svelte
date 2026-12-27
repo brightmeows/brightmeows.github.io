@@ -1,6 +1,5 @@
 <script lang="ts">
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
-  import Copy from "@lucide/svelte/icons/copy";
   import Eye from "@lucide/svelte/icons/eye";
   import History from "@lucide/svelte/icons/history";
   import Pencil from "@lucide/svelte/icons/pencil";
@@ -25,13 +24,15 @@
   import type { TableModel } from "#lib/data/table-page-model.svelte.js";
   import { m } from "#lib/paraglide/messages.js";
   /**
-   * 右下角 dock：模式主按钮（编辑此表/本地编辑/创建副本/预览）在页面 hero
-   * 动作行，dock 收起态不常驻主按钮——查看态收起只剩“菜单”按钮，编辑态收起是
-   * 只读“编辑中”胶囊、dirty 时的保存按钮与“菜单”按钮；展开面板对查看态同样
-   * 显示主按钮（操作聚合）并收表操作（静态标题下直接展示导出下载、格式参考与
-   * fork，不折叠）、导入全三 tab（折叠段）、草稿与 notice 等段。保存常驻菜单外，
-   * 状态胶囊只读，菜单按钮负责展开；面板展开时按下面板外任意处即收起（外点
-   * 收起），不干扰滚动状态机。
+   * 右下角 dock：难度表页主要面向难度表使用者，导出、格式参考、另存/创建副本与
+   * 导入等开发者相关功能统一收在这里。模式主按钮（编辑此表/本地编辑/预览）在
+   * 页面 hero 动作行，只对有写资格的表渲染；无写资格的表纯只读，hero 与面板都
+   * 不渲染主按钮，也没有副本入口。dock 收起态不常驻主按钮——查看态收起只剩
+   * “菜单”按钮，编辑态收起是只读“编辑中”胶囊、dirty 时的保存按钮与“菜单”按钮；
+   * 展开面板对可编辑查看态同样显示主按钮（操作聚合）并收表操作（静态标题下直接
+   * 展示导出下载、格式参考与副本入口，副本排末尾不折叠）、导入全三 tab（折叠段）、
+   * 草稿与 notice 等段。保存常驻菜单外，状态胶囊只读，菜单按钮负责展开；面板
+   * 展开时按下面板外任意处即收起（外点收起），不干扰滚动状态机。
    * 右下角另有回到顶部浮动件（BackToTopButton，z 低于本 dock）：本 dock 展开时
    * 面板盖住它是刻意的避让设计；收起态下它抬高在本 dock 上方。
    * 收展由 controllers/table-dock 状态机驱动（编辑态默认展开、查看态默认收起，
@@ -50,10 +51,10 @@
    *   橙=警告、红=错误、绿=完成、浅蓝=待恢复草稿，悬停 title 保留完整
    *   notice 文本）、dirty 时的保存按钮与“菜单”按钮。展开态是 340px
    *   玻璃面板（窄屏回退全宽），面板头为模式状态标识，下方纵排承载
-   *   预览、保存、另存、放弃、notice、草稿横幅与自动保存时刻；查看态
-   *   主按钮下内联进入编辑说明；表操作以静态标题直接展示，导入区收进
-   *   折叠段（默认收起，空表自动展开一次，手动收起后本会话不再自动），
-   *   导入段展开时面板加宽
+   *   预览、保存、放弃、notice、草稿横幅与自动保存时刻；可编辑的
+   *   查看态在主按钮下内联进入编辑说明，纯只读查看态不渲染主按钮；表操作
+   *   以静态标题直接展示（副本/另存入口排末尾），导入区收进折叠段（默认收起，
+   *   空表自动展开一次，手动收起后本会话不再自动），导入段展开时面板加宽
    *   到 480px；管理员对他人共享表的删除槽在菜单底部；
    * - 保存常驻收起态与面板内，不埋进菜单；状态胶囊只读，菜单按钮负责
    *   展开；
@@ -72,11 +73,11 @@
     mode: DockMode;
     /** 创建态（共享表首次保存前）：无“查看模式”按钮。 */
     createMode: boolean;
-    /** 是否显示“另存为我的共享表”。 */
-    showSaveAsShared: boolean;
+    /** 查看态是否渲染主按钮；无写资格的表纯只读，不渲染主按钮与进入编辑说明。 */
+    showPrimary: boolean;
     /** “编辑此表”按钮下方的内联说明文案。 */
     editHint: string;
-    /** 表操作折叠段内容（导出、查看原文、fork）；缺省隐藏该段。 */
+    /** 表操作段内容（导出、格式参考、可编辑表的副本入口）；缺省隐藏该段。 */
     tableActions?: Snippet | undefined;
     /** 导入折叠段内容（编辑态动态加载后传入）；缺省隐藏该段。 */
     importSection?: Snippet | undefined;
@@ -84,20 +85,18 @@
     adminActions?: Snippet | undefined;
     /** 模式切换回调：页面实现切换后的滚回页首。 */
     onSetMode: (next: DockMode) => void;
-    /** 查看态主按钮文案、禁用态与回调（编辑、本地编辑或创建副本）。 */
+    /** 查看态主按钮文案、禁用态与回调（编辑此表或本地编辑；仅 showPrimary 时渲染）。 */
     primaryLabel: string;
     primaryDisabled: boolean;
     primaryTitle?: string | undefined;
     onPrimary: () => void;
-    /** 查看态主按钮是副本意图：使用 Copy 图标。 */
-    primaryIsCopy: boolean;
   }
 
   let {
     model,
     mode,
     createMode,
-    showSaveAsShared,
+    showPrimary,
     editHint,
     tableActions = undefined,
     importSection = undefined,
@@ -107,7 +106,6 @@
     primaryDisabled,
     primaryTitle = undefined,
     onPrimary,
-    primaryIsCopy,
   }: Props = $props();
 
   /** 成功类 notice 的自动清除时延；带动作的成功类通知跳过自动清除，warn 与 error 常驻到被下一次替换。 */
@@ -369,33 +367,20 @@
               {model.saveLabel}
             </button>
           {/if}
-          {#if showSaveAsShared}
-            <button
-              class="{btnGhostMd} w-full"
-              type="button"
-              disabled={model.busy || model.saving || !model.dataReady}
-              onclick={() => void model.saveAsSharedNow()}
-            >
-              <Copy class="size-4 shrink-0" aria-hidden="true" />
-              {m["editor.save.as_shared"]()}
-            </button>
-          {/if}
         {:else}
-          <button
-            class="{btnPrimary} w-full"
-            type="button"
-            disabled={primaryDisabled}
-            title={primaryTitle}
-            onclick={onPrimary}
-          >
-            {#if primaryIsCopy}
-              <Copy class="size-4 shrink-0" aria-hidden="true" />
-            {:else}
+          {#if showPrimary}
+            <button
+              class="{btnPrimary} w-full"
+              type="button"
+              disabled={primaryDisabled}
+              title={primaryTitle}
+              onclick={onPrimary}
+            >
               <Pencil class="size-4 shrink-0" aria-hidden="true" />
-            {/if}
-            {primaryLabel}
-          </button>
-          <p class="text-center text-[0.8rem] text-white-50">{editHint}</p>
+              {primaryLabel}
+            </button>
+            <p class="text-center text-[0.8rem] text-white-50">{editHint}</p>
+          {/if}
         {/if}
 
         {#if model.dirty}
