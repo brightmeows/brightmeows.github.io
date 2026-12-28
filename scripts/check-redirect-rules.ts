@@ -1,13 +1,14 @@
 /**
  * 外部只读比对：把 `config/redirects.json` 的旧主机 301 期望与 Cloudflare
- * 三个 zone 的 `http_request_dynamic_redirect` entrypoint 对比。**只读**，不做
+ * 对应 zone 的 `http_request_dynamic_redirect` entrypoint 对比。**只读**，不做
  * 任何写入。
  *
  * 为什么需要它：规则在 Cloudflare 控制台，改了仓库但线上没跟上时，旧表导入
  * 链接会静默退化；beatoraja 等原生客户端不会给出可定位的错误。
  *
  * 需要环境变量：`CLOUDFLARE_RULES_TOKEN`，权限为
- * `Zone > Dynamic URL Redirects > Read` 与 `Zone > Zone > Read`，scoped 到三个 zone。
+ * `Zone > Dynamic URL Redirects > Read` 与 `Zone > Zone > Read`，scoped 到
+ * `config/redirects.json` 所列 zone。
  *
  * 用法：`node scripts/check-redirect-rules.ts`
  * 退出码：0 一致；1 不一致或读取失败。凭据缺失按失败处理，不静默跳过。

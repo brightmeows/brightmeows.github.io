@@ -37,7 +37,7 @@
 - `pnpm check:md`：markdownlint 全量检查（配置在 `.markdownlint.toml`，default 全规则、行宽 200；`content/` 文章因 CJK 软换行渲染约束关闭 MD013/MD025/MD033，
   `src/routes/` 路由级 md 的 h1 由标题卡组件承担故关闭 MD041，分流写法在 `scripts/check-md.sh`；prek hook 与 CI 共用）
 - `R2_BUCKET=<桶名> node scripts/check-r2-cors.ts`：与线上桶 CORS policy 比对（需 Cloudflare 凭据；只读）
-- `node scripts/check-redirect-rules.ts`：与线上三个 zone 的旧主机 301 规则比对（需 `CLOUDFLARE_RULES_TOKEN`；只读）
+- `node scripts/check-redirect-rules.ts`：与线上旧主机 zone 的 301 规则比对（需 `CLOUDFLARE_RULES_TOKEN`；只读）
 - `pnpm check:cache`：与线上 zone 的 `http_request_cache_settings` entrypoint 比对（需 `RULES_TOKEN`；只读）
 
 ## 校验脚本
@@ -84,11 +84,11 @@
   - TS 7 根导出不再提供编译器 API，脚本经 `typescript/sync` 调原生编译器创建 SourceFile，AST 判定用 `typescript/ast` 的类型与守卫。
   - oxlint 原生未实现 `jsdoc/require-jsdoc`，JS 插件机制承载 eslint-plugin-jsdoc 仍为 alpha，故自造；原生实现该规则后退役换规则。
 - `scripts/check-r2-cors.ts`：只读比对桶 CORS policy 与配置（需 `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID`/`R2_BUCKET`）；不在日常 CI 跑，由 `config-drift.yml` 在配置变更的 PR 与手动触发时调用。
-- `scripts/check-redirect-rules.ts`：只读比对三个 zone 的 `http_request_dynamic_redirect` entrypoint 与 `config/redirects.json`。
-  - 凭据：需 `CLOUDFLARE_RULES_TOKEN`，权限 `Zone / Dynamic URL Redirects / Read` 加 `Zone / Zone / Read`，scoped 到三个 zone。
+- `scripts/check-redirect-rules.ts`：只读比对 `config/redirects.json` 所列 zone 的 `http_request_dynamic_redirect` entrypoint 与配置。
+  - 凭据：需 `CLOUDFLARE_RULES_TOKEN`，权限 `Zone / Dynamic URL Redirects / Read` 加 `Zone / Zone / Read`，scoped 到旧主机 zone。
   - 由 `config-drift.yml` 在配置变更的 PR、每周 schedule 与手动触发时调用，不在 prek hook 跑。
 - `scripts/check-cache-rules.ts`：只读比对 zone 的 `http_request_cache_settings` entrypoint 与 `config/cache-rules.json`。
-  - 凭据：复用 `RULES_TOKEN`；它已有 `Zone / Zone / Read`，补 `Cache Settings Read`（或 `Cache Rules Read`），scoped 到三个 zone。
+  - 凭据：复用 `RULES_TOKEN`；它已有 `Zone / Zone / Read`，补 `Cache Settings Read`（或 `Cache Rules Read`），scoped 到旧主机 zone。
   - 由 `config-drift.yml` 在配置变更的 PR、每周 schedule 与手动触发时调用，不在 prek hook 跑。
 - `scripts/redirect-rules.ts`：旧主机 301 的配置解析、表达式与规则构造、线上规则归一化与比对纯函数；`scripts/redirect-rules.test.ts` 锁定这些逻辑。
 - `scripts/cache-rules.ts`：R2 缓存规则的配置解析、表达式与规则构造、线上规则归一化与比对纯函数；`scripts/cache-rules.test.ts` 锁定这些逻辑。

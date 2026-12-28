@@ -27,11 +27,11 @@ const CN_ZONE: RedirectZone = {
   excludeHosts: [],
 };
 
-const MIYAKO_ZONE: RedirectZone = {
-  name: "miyakomeow.site",
-  ruleRef: "legacy-redirect-miyakomeow-site",
+const APEX_EXCLUDED_ZONE: RedirectZone = {
+  name: "example.org",
+  ruleRef: "legacy-redirect-example-org",
   matchApex: true,
-  excludeHosts: ["bms-table-mirror-r2.miyakomeow.site"],
+  excludeHosts: ["r2.example.org"],
 };
 
 function liveRule(rule: RedirectRule, overrides: Partial<LiveRule> = {}): LiveRule {
@@ -52,11 +52,7 @@ function liveRule(rule: RedirectRule, overrides: Partial<LiveRule> = {}): LiveRu
 describe("parseRedirectConfig", () => {
   it("接受仓库里的 config/redirects.json", () => {
     const config = readRedirectConfig();
-    expect(config.zones.map((zone) => zone.name)).toEqual([
-      "brightmeows.com",
-      "brightmeows.cn",
-      "miyakomeow.site",
-    ]);
+    expect(config.zones.map((zone) => zone.name)).toEqual(["brightmeows.com", "brightmeows.cn"]);
   });
 
   it("目标主机在 zone 列表里", () => {
@@ -65,15 +61,11 @@ describe("parseRedirectConfig", () => {
     expect(config.zones.map((zone) => zone.name)).toContain(new URL(site.origin).host);
   });
 
-  it("两个 R2 自定义域都被排除", () => {
+  it("排除主机都在配置里", () => {
     const config = readRedirectConfig();
     const excluded = new Set(config.zones.flatMap((zone) => zone.excludeHosts));
     expect(excluded).toEqual(
-      new Set([
-        "bms-table-mirror-r2.brightmeows.com",
-        "bms-table-mirror-r2.miyakomeow.site",
-        "private-dsh.brightmeows.com",
-      ])
+      new Set(["bms-table-mirror-r2.brightmeows.com", "private-dsh.brightmeows.com"])
     );
   });
 
@@ -129,9 +121,9 @@ describe("buildRuleExpression", () => {
     );
   });
 
-  it("构造 apex 加 wildcard 与旧 R2 排除", () => {
-    expect(buildRuleExpression(MIYAKO_ZONE)).toBe(
-      '(http.host eq "miyakomeow.site" or http.host wildcard "*.miyakomeow.site") and not http.host eq "bms-table-mirror-r2.miyakomeow.site"'
+  it("构造 apex 加 wildcard 与排除主机", () => {
+    expect(buildRuleExpression(APEX_EXCLUDED_ZONE)).toBe(
+      '(http.host eq "example.org" or http.host wildcard "*.example.org") and not http.host eq "r2.example.org"'
     );
   });
 });
