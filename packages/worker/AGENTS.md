@@ -53,9 +53,9 @@ CI 的 `CLOUDFLARE_API_TOKEN` 必须在 **Manage Account → Account API Tokens*
   - `Zone / Workers Routes / Write`（scoped 到 `brightmeows.com`，`wrangler.jsonc` 里 `custom_domain` 的绑定，失败形态见后文）；
   - `Account / Account Settings / Read`（wrangler 读账户信息）。
 - 界面入口见 Cloudflare 文档的 “Permission policies → Edit Cloudflare Workers” 一节。
-- `config-drift` 另用 `RULES_TOKEN`，权限为 `Zone / Single Redirect / Read`、`Zone / Zone / Read` 与 `Cache Settings Read` 或 `Cache Rules Read`，scoped 到三个 zone；不复用部署令牌。
+- `config-drift` 另用 `RULES_TOKEN`，权限为 `Zone / Single Redirect / Read`、`Zone / Zone / Read` 与 `Cache Settings Read` 或 `Cache Rules Read`，scoped 到旧主机 zone；不复用部署令牌。
 - `config-drift` 的缓存规则比对复用 `RULES_TOKEN`；补 `Cache Settings Read` 或 `Cache Rules Read`，编辑令牌不改密钥。
-  - 缓存比对只查主站 zone，权限随 token scoped 到三个 zone。
+  - 缓存比对只查主站 zone，权限随 token scoped 到旧主机 zone。
 - 一次性运维动作（如清边缘缓存）另用临时令牌或控制台操作，不要复用部署令牌。
   - 应用缓存规则也用一次性写令牌；写令牌只用于 `dry_run` 与一次 `PUT`，验证通过后撤销。
   - R2 的 S3 凭据（`R2_ACCESS_KEY_ID`/`R2_SECRET_ACCESS_KEY`/`R2_ENDPOINT`）来自 R2 页面的独立令牌（桶级 `Workers R2 Storage Bucket Item Write`，限定 `bms-table-mirror` 单桶，不能建删桶），与部署令牌无关。
@@ -69,24 +69,24 @@ CI 的 `CLOUDFLARE_API_TOKEN` 必须在 **Manage Account → Account API Tokens*
 
 ### 旧域与 301
 
-三个 zone 的 `http_request_dynamic_redirect` entrypoint 各有一条托管规则。
+两个 zone 的 `http_request_dynamic_redirect` entrypoint 各有一条托管规则。
 
-- `*.brightmeows.com`（排除 `bms-table-mirror-r2.brightmeows.com`）、`brightmeows.cn` 的 apex 加 wildcard、`miyakomeow.site` 的 apex 加 wildcard（排除 `bms-table-mirror-r2.miyakomeow.site`）。
+- `*.brightmeows.com`（排除 `bms-table-mirror-r2.brightmeows.com` 与 `private-dsh.brightmeows.com`）、`brightmeows.cn` 的 apex 加 wildcard。
 - 目标 `concat("https://brightmeows.com", http.request.uri.path)`，301，保留 query。
-- 规则放在每个 zone 最前面；`www.miyakomeow.site` 旧规则确认无旧链流量后删除。
+- 规则放在每个 zone 最前面。
 - 每个 zone 的通配 DNS 用 proxied `A * 192.0.2.1`，具体记录优先。
 - Worker 只服务主站 apex，不参与旧主机 301。
 
-- **`miyakomeow.github.io` 复用 `miyakomeow.site` 的 wildcard 301**：GitHub Pages 自定义域设为
-  `github-pages.miyakomeow.site`，`miyakomeow.github.io` 先 301 到
-  `http://github-pages.miyakomeow.site/<path>`，再由该 zone 的 wildcard 规则 301 到主站。
+- **`miyakomeow.github.io` 复用 `brightmeows.com` 的 wildcard 301**：GitHub Pages 自定义域设为
+  `github-pages-miyakomeow.brightmeows.com`，`miyakomeow.github.io` 先 301 到
+  `http://github-pages-miyakomeow.brightmeows.com/<path>`，再由该 zone 的 wildcard 规则 301 到主站。
   - 目标仓库只承载跳转页，不镜像主站源码；具体 CNAME 只在 GitHub 首次验证与证书签发期间存在，验证后删除。长期保留会覆盖 wildcard，第二跳退化为 GitHub Pages 的 404。
-  - `github-pages.miyakomeow.site` 不加入 `config/redirects.json` 的 `excludeHosts`，也不单独登记规则；复用 `miyakomeow.site` 的 `matchApex` wildcard。
+  - `github-pages-miyakomeow.brightmeows.com` 不加入 `config/redirects.json` 的 `excludeHosts`，也不单独登记规则；复用 `brightmeows.com` 的 wildcard。
   - 与 `brightmeows.github.io` 一样断在 https 到 http，不跟跨协议 301 的客户端仍不可用。证书签发卡住时，按 GitHub 官方口径移除并重新添加自定义域，重启签发流程。
 
-- **旧主机 301 的期望与只读检查**：`config/redirects.json` 记录三个 zone 的托管 ref/规则名、是否匹配 apex 与 R2 排除项；目标取 `config/site.json` 的 `origin`，状态 301，`preserve_query_string=true`。
+- **旧主机 301 的期望与只读检查**：`config/redirects.json` 记录两个 zone 的托管 ref/规则名、是否匹配 apex 与 R2 排除项；目标取 `config/site.json` 的 `origin`，状态 301，`preserve_query_string=true`。
   - `scripts/check-redirect-rules.ts` 只读比对 Cloudflare `http_request_dynamic_redirect` entrypoint，按 `ref` 或规则名（`description`）识别托管规则。
-  - `CLOUDFLARE_RULES_TOKEN` 需要 `Zone / Dynamic URL Redirects / Read` 与 `Zone / Zone / Read`，scoped 到三个 zone，由 `config-drift.yml` 在配置变更的 PR、每周 schedule 与手动触发时跑。
+  - `CLOUDFLARE_RULES_TOKEN` 需要 `Zone / Dynamic URL Redirects / Read` 与 `Zone / Zone / Read`，scoped 到旧主机 zone，由 `config-drift.yml` 在配置变更的 PR、每周 schedule 与手动触发时跑。
   - 规则的实际应用在控制台或临时写令牌下人工完成，CI 不给写权限。
 
 ### R2 CORS
