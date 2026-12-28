@@ -63,9 +63,9 @@
       return;
     }
     selected = target.id;
-    event.currentTarget.parentElement
-      ?.querySelectorAll<HTMLButtonElement>("[role='tab']")
-      [next]?.focus();
+    const tabButtons =
+      event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("[role='tab']");
+    tabButtons?.[next]?.focus();
   }
 </script>
 

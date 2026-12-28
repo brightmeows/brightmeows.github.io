@@ -176,6 +176,9 @@ CI 的 lint/test/format 不依赖 build 产物（把构建产物目录移走后�
   - 行级豁免与理由注释集中在 `.oxlintrc.json`。
   - 新增豁免先想 guard/schema 分流，豁免须带理由注释。
   - 复测口径：trial 配置须放在仓内（/tmp 会断 JS 插件的相对解析）。
+- **插件补全与边界守门**：oxlint 插件含 `oxc`、`vitest`、`promise`，correctness 规则随插件整类启用；其余新增规则只按零命中显式挑选，清单与理由见 `.oxlintrc.json` 注释。
+  - 客户端 `fetch` 只允许在 `src/lib/data/api/http.ts` 与 `src/lib/utils/infra/fetch-stream.ts`；脚本、Worker 与测试按 override 放行，新增传输入口须同步改 override。
+  - `innerHTML`、`outerHTML`、`insertAdjacentHTML` 与 `document.write` 默认禁止，唯一豁免是 `src/lib/components/content/MarkdownContent.svelte` 的标题锚点；新增 HTML 注入点先补 override 说明。
 - **`.svelte.ts` 布尔派生走 `$derived.by`**：tsgolint 对直写 `$derived(条件表达式)` 的宏返回类型视图误收窄（`$state(false)` 的字面量类型经直写宏读取泄漏同理），`no-unnecessary-condition` 误报恒真恒假；回调形态推断正确（上游 issue tsgolint#1344）。
   - 主链 svelte-check 不受影响，类型正确性以主链为准。
 - **`lint` 带 `--deny-warnings` 与 `--report-unused-disable-directives`**：warn 同样导致失败；失效的 disable 指令会被检出。
@@ -230,6 +233,9 @@ CI 的 lint/test/format 不依赖 build 产物（把构建产物目录移走后�
   - `exactOptionalPropertyTypes` 要求给类型定义的可选属性显式写 `| undefined`（项目里确实存在“显式传 undefined”的语义，如调用方把 `string | undefined` 直接放进字面量）；
   - `noUncheckedIndexedAccess` 优先真修（用 `entries()` 遍历消除索引访问、用解构加逐项检查替代 `some` 加 `as` 断言），确证安全处（循环内已保证边界、测试里已有前置断言）用 `!`。
   - 开启后 oxlint 的 `prefer-nullish-coalescing` 会多报几处，属预期。
+- tsconfig 另开启 `erasableSyntaxOnly`、`noUncheckedSideEffectImports`、`allowUnreachableCode` 与 `allowUnusedLabels`：
+  - `erasableSyntaxOnly` 保持 scripts 与 src 的 TS 可由 Node 直接剥类型执行；根配置与 `packages/bms`、`packages/mirror` 同口径，Worker 因 `packages/worker/store/quota.ts` 的参数属性不加。
+  - 其余三条拦缺失的副作用导入、不可达代码与无用标签，根配置与三个包都启用。
 - Node 版本以 `.nvmrc` 为准（工作流用 `node-version-file: .nvmrc`）；pnpm 版本以 `package.json` 的 `devEngines.packageManager` 范围为准（工作流不传 `version`，解析结果记入 lockfile）。两者都由 `pnpm check:config` 断言
 - Paraglide JS（i18n，全站三语，边缘分发机制见 `packages/worker/AGENTS.md`）
 

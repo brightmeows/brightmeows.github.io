@@ -73,11 +73,11 @@ describe("决策函数", () => {
       kind: "aborted",
     });
     const failed = classifyLoadError(new Error("boom"));
-    expect(failed.kind).toBe("failed");
-    if (failed.kind === "failed") expect(failed.message).toBe("boom");
+    expect(failed).toEqual({ kind: "failed", message: "boom" });
     const junk = classifyLoadError("junk");
     expect(junk.kind).toBe("failed");
-    if (junk.kind === "failed") expect(junk.message.length).toBeGreaterThan(0);
+    if (junk.kind !== "failed") throw new Error("应为 failed");
+    expect(junk.message.length).toBeGreaterThan(0);
   });
 });
 
