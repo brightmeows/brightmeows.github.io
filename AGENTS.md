@@ -159,8 +159,8 @@ CI 的 lint/test/format 不依赖 build 产物（把构建产物目录移走后�
 ## Lint 与校验
 
 - **lint 不含 Svelte 模板级 linter**：现 `lint` 仅 oxlint（查 `.svelte` 的 script 块）加 svelte-check（编译期诊断）。模板级 linter 因上游停更与仓库外全局安装不可复现而移除。
-  - 代价是失去 `svelte/button-has-type` 与 `svelte/no-target-blank` 两条 warn。
-  - 回归路径（跟踪 oxc issue #15761 “SFC Template Support”）：oxlint 支持自定义文件解析器后接 eslint-plugin-svelte 或原生规则。
+  - 曾随模板 linter 失去的 `svelte/button-has-type` 与 `svelte/no-target-blank` 两条护栏由 `pnpm check:template`（`scripts/check-svelte-template.ts` 的 modern AST 扫描）补回，并顺带禁止 `{@html}`。
+  - 回归路径（跟踪 oxc issue #15761 “SFC Template Support”）：oxlint 支持自定义文件解析器后接 eslint-plugin-svelte 或原生规则；原生规则覆盖这三条后可退役自造脚本。
   - 模板无 lint 不是重新引入停更工具的理由。
 - **oxlint 规则集按“零命中”原则扩展**：`correctness` 类别全开，试跑确认零命中后才保留；其余类别只显式挑选。
   - 以下规则经实测刻意不启用：

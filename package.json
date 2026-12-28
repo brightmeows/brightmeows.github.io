@@ -33,6 +33,7 @@
     "check:ui": "node scripts/check-ui-tokens.ts",
     "check:colors": "node scripts/check-hex-colors.ts",
     "check:css": "node scripts/check-css-colocation.ts",
+    "check:template": "node scripts/check-svelte-template.ts",
     "check:md": "bash scripts/check-md.sh",
     "check:docs": "node scripts/check-docs.ts"
   },

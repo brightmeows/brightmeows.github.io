@@ -16,7 +16,7 @@
 
 ## Commands
 
-- **本地门槛与 CI 覆盖关系**：prek hooks 已覆盖 CI lint job 的全部检查（lint、check、三包 typecheck、config、i18n、jsdoc、md、docs、icons、ui、colors、css），外加 format 与 test，提交时自动全量跑，不要绕过。
+- **本地门槛与 CI 覆盖关系**：prek hooks 已覆盖 CI lint job 的全部检查（lint、check、三包 typecheck、config、i18n、jsdoc、md、docs、icons、ui、colors、css、template），外加 format 与 test，提交时自动全量跑，不要绕过。
   - 本地与 CI 存在环境差异，hooks 全绿不等于 CI 全绿。push 后仍要盯 CI 结果，扫描类检查以 CI 为最终闸。#417 的 check:i18n 曾本地 hook 放行多行注释而 CI 拦截，根因未定论。
   - 扫描类检查脚本经 `scripts/tracked.ts` 自己调 `git ls-files` 取清单：受检范围写在各脚本头注下的 `PATHSPECS`，
     pathspec 作为独立参数直传 git、不经 shell，package.json 里只写 `node scripts/<脚本>.ts`。新增同型检查照此办理。
@@ -33,6 +33,7 @@
 - `pnpm check:quotes`：全量中文引号检查（扩展名与 `static/` 排除规则在脚本的 `PATHSPECS`，prek hook 与 CI 共用）
 - `pnpm check:icons`：UI 模板图标纪律检查（src 下 `.svelte` 禁 emoji 与符号图标；范围与禁用集见脚本头注，prek hook 与 CI 共用）
 - `pnpm check:ui`：按钮与链接令牌纪律检查（src 下 `.svelte` 的按钮/chip 禁手写皮肤指纹、a 元素禁裸用 text-accent、圆角默认档越出玻璃阶梯；范围与指纹集见脚本头注，prek hook 与 CI 共用）
+- `pnpm check:template`：Svelte 模板纪律检查（src 下 `.svelte` 的 button 必须显式写 type、`target="_blank"` 的 a 必须带 rel noopener noreferrer、禁用 `{@html}`；口径见脚本头注，prek hook 与 CI 共用）
 - `pnpm check:md`：markdownlint 全量检查（配置在 `.markdownlint.toml`，default 全规则、行宽 200；`content/` 文章因 CJK 软换行渲染约束关闭 MD013/MD025/MD033，
   `src/routes/` 路由级 md 的 h1 由标题卡组件承担故关闭 MD041，分流写法在 `scripts/check-md.sh`；prek hook 与 CI 共用）
 - `R2_BUCKET=<桶名> node scripts/check-r2-cors.ts`：与线上桶 CORS policy 比对（需 Cloudflare 凭据；只读）
@@ -61,6 +62,11 @@
 - `scripts/check-css-colocation.ts`：全局类归位纪律：`src/routes/layout.css` 的 @layer components 内每个类选择器，在 src 下的 `.svelte` 消费者文件数至少为 2（穿透 ui-classes 令牌统计，`*Class` 结尾的 prop 也算消费者）。
   - 运行时由 JS 加到元素上的拖拽态类不计。
   - 恒全量扫描，不接 argv 文件清单。`pnpm check:css` 调用它，prek hook 与 CI 共用。
+- `scripts/check-svelte-template.ts`：Svelte 模板纪律（oxlint 只查 script 块，模板层由本脚本补位），三条断言：
+  - `<button>` 必须显式写 type 属性，防表单内默认 submit；
+  - `target="_blank"` 的 `<a>` 必须带 rel 且同时含 noopener 与 noreferrer；
+  - 禁止 `{@html}` 原始 HTML 注入，结构走组件与 Svelte 模板。
+  - 用 svelte/compiler 的 modern AST 扫描，判定逻辑拆纯函数由相邻单测锁定；`pnpm check:template` 调用它，prek hook 与 CI 共用。
 - `scripts/check-site-config.ts`：离线一致性校验（五条断言：wrangler routes 与 worker hosts 完全一致、工作流无硬编码域名、CORS 覆盖 `origin`、版本来源唯一（devEngines 范围加工作流不传 pnpm 版本）、wrangler vars 与 R2 配置一致）。
   - `pnpm check:config` 调用它，prek hook 与 CI 都跑。
 - `scripts/check-i18n-coverage.ts`：i18n 覆盖校验，七条断言：
