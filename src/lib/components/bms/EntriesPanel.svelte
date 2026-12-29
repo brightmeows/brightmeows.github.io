@@ -68,8 +68,8 @@
    * 篮非空）。加入段位按哈希与课程现有及批内谱面判重、缺哈希跳过，计数经
    * dock notice 回报。
    * 未知自定义字段经 commitEntryEdit 保留并在详情表单里可编辑。
-   * 删除与增改经 bind 回写触发模型 setter 压撤销快照（编辑会话历史见
-   * table-model-history）；模型侧 undo/redo 整体替换 entries 时按对象身份
+   * 删除与增改经 model.action 包裹写入（一次用户动作一条记录与撤销步，操作名见
+   * editor.action.*；编辑会话历史见 table-model-history）；模型侧 undo/redo 整体替换 entries 时按对象身份
    * 重定位编辑中行与暂存（见 entries effect），整包套用（stagedEpoch 递增，
    * 草稿恢复/远端回载）跳过一次重定位、索引以模型写入为准。
    * 条目表按等级分组、取消分页全量渲染；等级行用 ToggleJumpChip 隐藏/显示组
@@ -420,7 +420,9 @@
     const group = dragGroups.get(index);
     const to = index + delta;
     if (group === undefined || dragGroups.get(to) !== group) return;
-    model.entries = moveItem(entries, index, to);
+    model.action(m["editor.action.entries_move"](), () => {
+      model.entries = moveItem(entries, index, to);
+    });
   }
 
   const dnd = createDragList({
@@ -430,7 +432,9 @@
       return group !== undefined && dragGroups.get(to) === group;
     },
     onMove: (from, to) => {
-      model.entries = moveItem(entries, from, to);
+      model.action(m["editor.action.entries_move"](), () => {
+        model.entries = moveItem(entries, from, to);
+      });
       if (editingIndex === from) editingIndex = to;
       model.markDirty();
     },
@@ -507,7 +511,9 @@
   function assignFromHints(): void {
     const result = assignHintLevels(entries, levelHints);
     if (result.assigned === 0) return;
-    model.entries = result.entries;
+    model.action(m["editor.action.entries_assign_hint"]({ count: result.assigned }), () => {
+      model.entries = result.entries;
+    });
     notice = m["editor.entries.assign_hint_done"]({ count: result.assigned });
     model.markDirty();
   }
@@ -630,7 +636,10 @@
     const position = group.indices.indexOf(editingIndex);
     const target = group.indices[position + delta];
     if (target === undefined) return;
-    model.entries = moveItem(entries, editingIndex, target);
+    const from = editingIndex;
+    model.action(m["editor.action.entries_move"](), () => {
+      model.entries = moveItem(entries, from, target);
+    });
     editingIndex = target;
     model.markDirty();
   }
@@ -674,7 +683,10 @@
         : m["editor.entry.duplicate_notice"]({
             title: duplicate || m["editor.entry.unnamed"](),
           });
-    model.entries = entries.map((item, index) => (index === target ? entry : item));
+    const title = entryLabel(entry) || m["editor.entry.unnamed"]();
+    model.action(m["editor.action.entry_edit"]({ title }), () => {
+      model.entries = entries.map((item, index) => (index === target ? entry : item));
+    });
     editingIndex = null;
     model.markDirty();
   }
@@ -686,7 +698,9 @@
     if (!editing || disabled || !dataReady) return { added: 0, skipped: 0 };
     const { added, skipped } = splitNewEntries(entries, incoming);
     if (added.length > 0) {
-      model.entries = [...entries, ...added];
+      model.action(m["editor.action.entries_add"]({ count: added.length }), () => {
+        model.entries = [...entries, ...added];
+      });
       if (hints !== undefined) model.levelHints = { ...levelHints, ...hints };
       notice = null;
       model.markDirty();
@@ -747,15 +761,15 @@
     const sha256 = typeof entry.sha256 === "string" ? entry.sha256 : "";
     if (md5 === "" && sha256 === "") return;
     const levelText = typeof entry.level === "string" ? entry.level : "";
-    if (
-      !addChartToCourse(model.courseModel, target.groupIndex, target.courseIndex, {
+    const course = model.courseModel.groups[target.groupIndex]?.courses[target.courseIndex];
+    if (course === undefined) return;
+    model.action(m["editor.action.entry_to_course"]({ name: target.label }), () => {
+      addChartToCourse(model.courseModel, target.groupIndex, target.courseIndex, {
         md5,
         sha256,
         levelText,
-      })
-    ) {
-      return;
-    }
+      });
+    });
     coursePickerTarget = null;
     model.notice = { kind: "ok", text: m["editor.entry.course_add_done"]({ name: target.label }) };
     model.markDirty();
@@ -765,7 +779,9 @@
     const entry = entries[index];
     if (entry === undefined) return;
     const label = entryLabel(entry) || m["editor.entry.unnamed"]();
-    model.entries = removeIndices(entries, [index]);
+    model.action(m["editor.action.entry_remove"]({ title: label }), () => {
+      model.entries = removeIndices(entries, [index]);
+    });
     if (editingIndex === index) editingIndex = null;
     notice = null;
     model.markDirty();

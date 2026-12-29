@@ -65,8 +65,8 @@
     onMoveDown: () => void;
     /** 条目拖入段位：追加到本课程。 */
     onDropChart?: ((chart: CourseChartRef) => void) | undefined;
-    /** 写入收口：mutator 拿到可写 course 原地修改，执行后由父级统一 onChange。 */
-    onedit: (mutate: (target: EditableCourse) => void) => void;
+    /** 写入收口：mutator 拿到可写 course 原地修改；label 为操作名，mergeKey 供同键输入合并。 */
+    onedit: (mutate: (target: EditableCourse) => void, label?: string, mergeKey?: string) => void;
     /** 删除类撤销通知的出口（dock notice 区渲染撤销按钮）；缺省不通知。 */
     onNotice?: ((notice: EditorNotice) => void) | undefined;
   }
@@ -107,7 +107,7 @@
     onMove: (from, to) => {
       onedit((target) => {
         target.charts = moveItem(target.charts, from, to);
-      });
+      }, m["editor.action.course_chart_move"]());
     },
   });
 
@@ -124,7 +124,7 @@
       target.constraints = target.constraints.includes(value)
         ? target.constraints.filter((item) => item !== value)
         : [...target.constraints, value];
-    });
+    }, m["editor.action.course_constraint"]());
   }
 
   function addTrophy(): void {
@@ -133,36 +133,51 @@
         ...target.trophies,
         { name: "goldmedal", missrateText: "", scorerateText: "", extra: {} },
       ];
-    });
+    }, m["editor.action.course_trophy_add"]());
   }
 
   function setTrophyName(index: number, name: string): void {
-    onedit((target) => {
-      const trophy = target.trophies[index];
-      if (trophy !== undefined) trophy.name = name;
-    });
+    onedit(
+      (target) => {
+        const trophy = target.trophies[index];
+        if (trophy !== undefined) trophy.name = name;
+      },
+      m["editor.action.course_trophy_edit"](),
+      `trophy:name:${index}`
+    );
   }
 
   function setTrophyMissrate(index: number, missrateText: string): void {
-    onedit((target) => {
-      const trophy = target.trophies[index];
-      if (trophy !== undefined) trophy.missrateText = missrateText;
-    });
+    onedit(
+      (target) => {
+        const trophy = target.trophies[index];
+        if (trophy !== undefined) trophy.missrateText = missrateText;
+      },
+      m["editor.action.course_trophy_edit"](),
+      `trophy:missrate:${index}`
+    );
   }
 
   function setTrophyScorerate(index: number, scorerateText: string): void {
-    onedit((target) => {
-      const trophy = target.trophies[index];
-      if (trophy !== undefined) trophy.scorerateText = scorerateText;
-    });
+    onedit(
+      (target) => {
+        const trophy = target.trophies[index];
+        if (trophy !== undefined) trophy.scorerateText = scorerateText;
+      },
+      m["editor.action.course_trophy_edit"](),
+      `trophy:scorate:${index}`
+    );
   }
 
   function removeTrophy(index: number): void {
     const removed = course.trophies[index];
     if (removed === undefined) return;
-    onedit((target) => {
-      target.trophies = target.trophies.filter((_, i) => i !== index);
-    });
+    onedit(
+      (target) => {
+        target.trophies = target.trophies.filter((_, i) => i !== index);
+      },
+      m["editor.action.course_trophy_remove"]({ name: removed.name })
+    );
     onNotice?.({
       kind: "ok",
       text: m["editor.undo.trophy_deleted"]({ name: removed.name }),
@@ -172,13 +187,13 @@
   function addChartRow(md5: string, sha256: string, levelText: string): void {
     onedit((target) => {
       target.charts = [...target.charts, { md5, sha256, levelText, extra: {} }];
-    });
+    }, m["editor.action.course_chart_add"]());
   }
 
   function addChartRows(charts: CourseChartRef[]): void {
     onedit((target) => {
       target.charts = [...target.charts, ...charts.map((chart) => ({ ...chart, extra: {} }))];
-    });
+    }, m["editor.action.course_chart_add"]());
   }
 
   async function readCourseFiles(files: File[]): Promise<void> {
@@ -218,36 +233,48 @@
   }
 
   function setChartMd5(index: number, md5: string): void {
-    onedit((target) => {
-      const chart = target.charts[index];
-      if (chart !== undefined) chart.md5 = md5;
-    });
+    onedit(
+      (target) => {
+        const chart = target.charts[index];
+        if (chart !== undefined) chart.md5 = md5;
+      },
+      m["editor.action.course_chart_edit"](),
+      `chart:md5:${index}`
+    );
   }
 
   function setChartSha256(index: number, sha256: string): void {
-    onedit((target) => {
-      const chart = target.charts[index];
-      if (chart !== undefined) chart.sha256 = sha256;
-    });
+    onedit(
+      (target) => {
+        const chart = target.charts[index];
+        if (chart !== undefined) chart.sha256 = sha256;
+      },
+      m["editor.action.course_chart_edit"](),
+      `chart:sha256:${index}`
+    );
   }
 
   function setChartLevel(index: number, levelText: string): void {
-    onedit((target) => {
-      const chart = target.charts[index];
-      if (chart !== undefined) chart.levelText = levelText;
-    });
+    onedit(
+      (target) => {
+        const chart = target.charts[index];
+        if (chart !== undefined) chart.levelText = levelText;
+      },
+      m["editor.action.course_chart_edit"](),
+      `chart:level:${index}`
+    );
   }
 
   function removeChart(index: number): void {
     onedit((target) => {
       target.charts = target.charts.filter((_, i) => i !== index);
-    });
+    }, m["editor.action.course_chart_remove"]());
   }
 
   function moveChart(index: number, delta: number): void {
     onedit((target) => {
       target.charts = moveItem(target.charts, index, index + delta);
-    });
+    }, m["editor.action.course_chart_move"]());
   }
 
   function openPicker(): void {
@@ -325,9 +352,13 @@
           value={course.name}
           placeholder={m["editor.course.name_placeholder"]()}
           oninput={(event) =>
-            onedit((target) => {
-              target.name = event.currentTarget.value;
-            })}
+            onedit(
+              (target) => {
+                target.name = event.currentTarget.value;
+              },
+              m["editor.action.course_name"](),
+              "name"
+            )}
           {disabled}
         />
       </label>

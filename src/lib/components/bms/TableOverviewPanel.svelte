@@ -21,6 +21,10 @@
     levelRefLoadState?: "idle" | "loading" | "done" | "not-found" | "error";
     management?: Snippet | undefined;
     onChange?: (() => void) | undefined;
+    /** 动作事务入口（等级顺序编辑的更改记录）。 */
+    runAction?:
+      | ((label: string, run: () => void, options?: { key?: string | undefined }) => void)
+      | undefined;
     /** 删除类撤销通知的出口（dock notice 区渲染撤销按钮）；缺省不通知。 */
     onNotice?: ((notice: EditorNotice) => void) | undefined;
   }
@@ -39,6 +43,7 @@
     levelRefLoadState = $bindable("idle"),
     management,
     onChange,
+    runAction = undefined,
     onNotice = undefined,
   }: Props = $props();
 
@@ -59,6 +64,7 @@
     bind:levelRefLoadState
     {disabled}
     onchange={onChange}
+    {runAction}
     {onNotice}
   />
   {#if editing && management && !disabled}

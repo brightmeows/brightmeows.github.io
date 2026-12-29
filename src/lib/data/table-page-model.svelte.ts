@@ -458,35 +458,47 @@ export function createTableModel(input: TableModelInput) {
       return name;
     },
     set name(v: string) {
-      historyDomain.captureForUndo("header.name");
+      historyDomain.captureForUndo({
+        label: m["editor.action.header_name"](),
+        key: "header.name",
+      });
       name = v;
     },
     get symbol() {
       return symbol;
     },
     set symbol(v: string) {
-      historyDomain.captureForUndo("header.symbol");
+      historyDomain.captureForUndo({
+        label: m["editor.action.header_symbol"](),
+        key: "header.symbol",
+      });
       symbol = v;
     },
     get tag() {
       return tag;
     },
     set tag(v: string) {
-      historyDomain.captureForUndo("header.tag");
+      historyDomain.captureForUndo({
+        label: m["editor.action.header_tag"](),
+        key: "header.tag",
+      });
       tag = v;
     },
     get headerMode() {
       return headerMode;
     },
     set headerMode(v: string) {
-      historyDomain.captureForUndo("header.mode");
+      historyDomain.captureForUndo({
+        label: m["editor.action.header_mode"](),
+        key: "header.mode",
+      });
       headerMode = v;
     },
     get levels() {
       return levels;
     },
     set levels(v: string[]) {
-      historyDomain.captureForUndo();
+      historyDomain.captureForUndo({ label: m["editor.action.levels_paste"]() });
       levels = v;
     },
     get extraHeader() {
@@ -499,14 +511,14 @@ export function createTableModel(input: TableModelInput) {
       return courseModel;
     },
     set courseModel(v: CourseModel) {
-      historyDomain.captureForUndo();
+      historyDomain.captureForUndo({ label: m["editor.action.course_fallback"]() });
       courseModel = v;
     },
     get entries() {
       return entries;
     },
     set entries(v: ChartData[]) {
-      historyDomain.captureForUndo();
+      historyDomain.captureForUndo({ label: m["editor.action.entries_edit"]() });
       entries = v;
     },
     get levelHints() {
@@ -573,17 +585,23 @@ export function createTableModel(input: TableModelInput) {
     get dirty() {
       return historyDomain.isDirty;
     },
-    // 编辑会话历史（快照栈；captureForUndo 供 mutator 原地改的组件显式压栈）
+    // 编辑会话历史（快照栈；完整时间线视图数据经 historyView 暴露）
     get canUndo() {
       return historyDomain.canUndo;
     },
     get canRedo() {
       return historyDomain.canRedo;
     },
-    captureForUndo: historyDomain.captureForUndo,
+    get historyView() {
+      return historyDomain.historyView;
+    },
+    action: historyDomain.runAction,
     // 保存规划与提交期间冻结撤销/重做，快捷键与面板按钮共用此入口。
     undo: () => historyAction(saving, historyDomain.undo),
     redo: () => historyAction(saving, historyDomain.redo),
+    jumpHistory: (applied: number) =>
+      historyAction(saving, () => historyDomain.jumpToApplied(applied)),
+    restoreBaseline: () => historyAction(saving, historyDomain.restoreBaseline),
     get busy() {
       return busy;
     },
@@ -647,6 +665,7 @@ export type EntriesPanelModel = Pick<
   | "loadBytes"
   | "retryData"
   | "markDirty"
+  | "action"
   | "notice"
 > & {
   /** 暂存篮只暴露勾选集合与整包套用代际，adopt/reset 等生命周期不入面。 */

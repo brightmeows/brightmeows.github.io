@@ -25,6 +25,10 @@
     levels: string[];
     disabled?: boolean;
     onchange?: (() => void) | undefined;
+    /** 动作事务入口：一次用户动作一条更改记录（同键连续输入可合并）。 */
+    runAction?:
+      | ((label: string, run: () => void, options?: { key?: string | undefined }) => void)
+      | undefined;
     /** 删除类撤销通知的出口（dock notice 区渲染撤销按钮）；缺省不通知。 */
     onNotice?: ((notice: EditorNotice) => void) | undefined;
   }
@@ -33,6 +37,7 @@
     levels = $bindable([]),
     disabled = false,
     onchange,
+    runAction = undefined,
     onNotice = undefined,
   }: Props = $props();
 
@@ -42,7 +47,7 @@
 
   const dnd = createDragList({
     enabled: () => !disabled,
-    onMove: (from, to) => commit(moveItem(levels, from, to)),
+    onMove: (from, to) => moveLevel(from, to - from),
   });
 
   function commit(next: string[]): void {
@@ -50,16 +55,28 @@
     onchange?.();
   }
 
+  function act(label: string, run: () => void): void {
+    if (runAction !== undefined) runAction(label, run);
+    else run();
+  }
+
+  function moveLevel(index: number, delta: number): void {
+    act(m["editor.action.levels_move"](), () => commit(moveItem(levels, index, index + delta)));
+  }
+
   function handleAdd(): void {
-    const next = addLevel(levels, newLevel);
+    const level = newLevel.trim();
+    const next = addLevel(levels, level);
     if (next.length === levels.length) return;
     newLevel = "";
-    commit(next);
+    act(m["editor.action.levels_add"]({ level }), () => commit(next));
   }
 
   function handleRemove(index: number): void {
     const removed = levels[index];
-    commit(removeLevelAt(levels, index));
+    act(m["editor.action.levels_remove"]({ level: removed ?? "" }), () =>
+      commit(removeLevelAt(levels, index))
+    );
     if (removed !== undefined) {
       onNotice?.({
         kind: "ok",
@@ -74,7 +91,7 @@
   }
 
   function applyTextMode(): void {
-    commit(textToLevelOrder(textValue) ?? []);
+    act(m["editor.action.levels_paste"](), () => commit(textToLevelOrder(textValue) ?? []));
     textMode = false;
   }
 </script>
@@ -124,7 +141,7 @@
             {disabled}
             title={m["editor.level.order_move_up"]()}
             aria-label={m["editor.level.order_move_up"]()}
-            onclick={() => commit(moveItem(levels, index, index - 1))}
+            onclick={() => moveLevel(index, -1)}
           >
             <ChevronUp class="size-4" aria-hidden="true" />
           </button>
@@ -134,7 +151,7 @@
             {disabled}
             title={m["editor.level.order_move_down"]()}
             aria-label={m["editor.level.order_move_down"]()}
-            onclick={() => commit(moveItem(levels, index, index + 1))}
+            onclick={() => moveLevel(index, 1)}
           >
             <ChevronDown class="size-4" aria-hidden="true" />
           </button>

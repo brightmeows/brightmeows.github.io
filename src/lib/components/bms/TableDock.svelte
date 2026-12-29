@@ -4,6 +4,7 @@
   import History from "@lucide/svelte/icons/history";
   import Pencil from "@lucide/svelte/icons/pencil";
   import Redo2 from "@lucide/svelte/icons/redo-2";
+  import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
   import Save from "@lucide/svelte/icons/save";
   import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
   import Trash2 from "@lucide/svelte/icons/trash-2";
@@ -401,7 +402,7 @@
             disabled={model.busy || model.saving}
             onclick={() => void model.discardEdits()}
           >
-            <Undo2 class="size-4 shrink-0" aria-hidden="true" />
+            <RotateCcw class="size-4 shrink-0" aria-hidden="true" />
             {m["editor.discard.unsaved"]()}
           </button>
           <div class="flex gap-2">

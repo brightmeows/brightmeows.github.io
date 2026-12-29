@@ -18,6 +18,10 @@
     disabled: boolean;
     onChange: () => void;
     onNotice: (notice: EditorNotice | null) => void;
+    /** 动作事务入口：一次导入用户动作落一条更改记录。 */
+    runAction?:
+      | ((label: string, run: () => void, options?: { key?: string | undefined }) => void)
+      | undefined;
     /** 应用前的确认原语（玻璃弹层）：replace 覆盖与表头套用先问过再写。 */
     confirm: (message: string) => Promise<boolean>;
   }
@@ -59,7 +63,13 @@
     onChange,
     onNotice,
     confirm,
+    runAction = undefined,
   }: TableImportSectionProps = $props();
+
+  function act(label: string, run: () => void): void {
+    if (runAction !== undefined) runAction(label, run);
+    else run();
+  }
 
   function applyImportedHeader(header: Record<string, unknown>): void {
     const state = editorHeaderState(header);
@@ -80,7 +90,6 @@
       currentCount: entries.length,
     });
     if (gate.kind === "confirm" && !(await confirm(gate.message))) return;
-    if (result.header !== null) applyImportedHeader(result.header);
     const sourceLabel =
       result.source === "paste"
         ? m["editor.import.source_paste"]()
@@ -88,22 +97,42 @@
           ? m["editor.import.source_file"]()
           : m["editor.import.source_fork"]();
     let noticeText: string;
+    let nextEntries: ChartData[] | null = null;
+    let addedCount = 0;
     if (result.data !== null) {
       const imported = result.data.map((item) => ({ ...item }) as ChartData);
       if (result.dataMode === "append") {
         const { added, skipped } = splitNewEntries(entries, imported);
-        entries = [...entries, ...(added as ChartData[])];
+        nextEntries = [...entries, ...(added as ChartData[])];
+        addedCount = added.length;
         noticeText = m["editor.import.dedup_done"]({
           source: sourceLabel,
           added: added.length,
           skipped,
         });
       } else {
-        entries = imported;
+        nextEntries = imported;
         noticeText = m["editor.import.done"]({ source: sourceLabel });
       }
     } else {
       noticeText = m["editor.import.done"]({ source: sourceLabel });
+    }
+    const label =
+      result.header !== null && result.data !== null
+        ? m["editor.action.import_all"]()
+        : result.header !== null
+          ? m["editor.action.import_header"]()
+          : result.dataMode === "append"
+            ? m["editor.action.import_append"]({ count: addedCount })
+            : m["editor.action.import_replace"]({ count: nextEntries?.length ?? 0 });
+    const changed =
+      result.header !== null ||
+      (nextEntries !== null && (result.dataMode !== "append" || addedCount > 0));
+    if (changed) {
+      act(label, () => {
+        if (result.header !== null) applyImportedHeader(result.header);
+        if (nextEntries !== null) entries = nextEntries;
+      });
     }
     onChange();
     const warningsText = strictWarningsNotice(result.warnings);
@@ -116,7 +145,9 @@
 
   function handleDropAdd(result: BmsDropResult): void {
     if (result.added.length > 0) {
-      entries = [...entries, ...(result.added as ChartData[])];
+      act(m["editor.action.entries_add"]({ count: result.added.length }), () => {
+        entries = [...entries, ...(result.added as ChartData[])];
+      });
       levelHints = { ...levelHints, ...result.hints };
       onChange();
     }
@@ -131,7 +162,17 @@
   }
 
   function handleEntryImport(result: EntryImportResult): void {
-    if (result.added.length > 0) entries = [...entries, ...(result.added as ChartData[])];
+    if (result.added.length > 0) {
+      act(
+        m["editor.action.entries_import"]({
+          source: result.sourceLabel,
+          count: result.added.length,
+        }),
+        () => {
+          entries = [...entries, ...(result.added as ChartData[])];
+        }
+      );
+    }
     onChange();
     onNotice({
       kind: result.added.length > 0 ? "ok" : "warn",
@@ -146,8 +187,12 @@
   /** 哈希清单：在条目与段位行上双向补哈希（只补缺失，冲突保留）。 */
   function handleHashList(parsed: HashListParseResult): void {
     const applied = applyHashList(entries, courseModel, parsed.rows);
-    entries = applied.entries as ChartData[];
-    courseModel = applied.courseModel;
+    if (applied.filled > 0) {
+      act(m["editor.action.hash_fill"]({ count: applied.filled }), () => {
+        entries = applied.entries as ChartData[];
+        courseModel = applied.courseModel;
+      });
+    }
     let text: string = m["editor.hashlist.done"]({
       filled: applied.filled,
       entries: applied.entryRows,
