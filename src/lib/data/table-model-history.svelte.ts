@@ -139,6 +139,15 @@ function toEntryView(entry: { label: string; at: number }): HistoryEntryView {
   return { label: entry.label, at: entry.at };
 }
 
+/** 基线应用副本：course/extraHeader 克隆防原地编辑写穿，entries 保留引用供脏比较。 */
+function cloneBaseline(baseline: BaselineSnapshot): EditSnapshot {
+  return {
+    ...baseline,
+    extraHeader: $state.snapshot(baseline.extraHeader),
+    course: $state.snapshot(baseline.course),
+  };
+}
+
 /** 编辑会话历史子模型工厂（输入经 getter 保持响应式）。 */
 export function createHistoryLifecycle(deps: HistoryLifecycleDeps) {
   let history = $state<HistoryState<EditSnapshot>>(emptyHistory());
@@ -201,14 +210,11 @@ export function createHistoryLifecycle(deps: HistoryLifecycleDeps) {
     applyAndSettle(result.restore);
   }
 
-  /**
-   * 恢复真实基线：已应用操作全部转入可重做区（栈底可能不是基线：草稿恢复、
-   * 栈满裁剪），内容直接套用基线快照，不依赖撤销栈底。
-   */
+  /** 恢复真实基线：已应用操作全部转入可重做区；草稿恢复等栈空场景也直接回基线（设计决策）。 */
   function restoreBaseline(): void {
     if (baseline === null) return;
     history = rewindAll(history, captureSnapshot());
-    deps.apply(baseline);
+    deps.apply(cloneBaseline(baseline));
     deps.clearOkNotice();
     if (!isDirty) deps.onBaseline();
   }
