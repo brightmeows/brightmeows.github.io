@@ -21,6 +21,7 @@
   import { btnGhost, btnIconDanger } from "#lib/constants/ui-classes.js";
   import type { EditorNotice } from "#lib/controllers/editor.js";
   import { m } from "#lib/paraglide/messages.js";
+  import { courseKeyOf } from "#lib/utils/ui/course-key.js";
   import { createDragList } from "#lib/utils/ui/dnd-list.svelte.js";
 
   /**
@@ -99,23 +100,11 @@
     items: CourseItem[];
   }
 
-  const courseKeys = new WeakMap<EditableCourse, number>();
-  let nextCourseKey = 1;
   let expandedKey = $state<string | null>(null);
   let pendingExpand = $state<{ groupIndex: number; courseIndex: number } | null>(null);
 
-  function keyFor(course: EditableCourse): number {
-    let key = courseKeys.get(course);
-    if (key === undefined) {
-      key = nextCourseKey;
-      nextCourseKey += 1;
-      courseKeys.set(course, key);
-    }
-    return key;
-  }
-
   function editKey(course: EditableCourse): string {
-    return `edit:${keyFor(course)}`;
+    return `edit:${courseKeyOf(course)}`;
   }
 
   function viewKey(groupIndex: number, courseIndex: number): string {
@@ -411,7 +400,7 @@
                       () => mutate(item.course),
                       mergeKey === undefined
                         ? undefined
-                        : `course:${keyFor(item.course)}:${mergeKey}`
+                        : `course:${courseKeyOf(item.course)}:${mergeKey}`
                     );
                     onChange?.();
                   }}

@@ -28,7 +28,7 @@ import {
   formatClock,
   type DraftLifecycle,
 } from "#lib/data/table-model-drafts.svelte.js";
-import { createHistoryLifecycle } from "#lib/data/table-model-history.svelte.js";
+import { createHistoryLifecycle, type EditSnapshot } from "#lib/data/table-model-history.svelte.js";
 import { createTableLoader } from "#lib/data/table-model-loader.svelte.js";
 import { m } from "#lib/paraglide/messages.js";
 import { downloadTextFile } from "#lib/utils/infra/download.js";
@@ -83,6 +83,7 @@ function savedSnapshot(header: Record<string, unknown>, data: Record<string, unk
     headerMode: savedHeader.mode,
     levels: savedHeader.levels,
     entries: data,
+    extraHeader: savedHeader.extra,
     course: savedHeader.courseModel,
   };
 }
@@ -98,6 +99,20 @@ async function askConfirm(
   choice: ((message: string) => Promise<boolean>) | undefined
 ): Promise<boolean> {
   return choice !== undefined ? choice(message) : window.confirm(message);
+}
+
+/** 组装编辑会话快照（current getter 用；字段顺序与 EditSnapshot 一致）。 */
+function snapshotOfModel(
+  name: string,
+  symbol: string,
+  tag: string,
+  headerMode: string,
+  levels: string[],
+  entries: ChartData[],
+  extraHeader: Record<string, unknown>,
+  course: CourseModel
+): EditSnapshot {
+  return { name, symbol, tag, headerMode, levels, entries, extraHeader, course };
 }
 
 /**
@@ -226,7 +241,8 @@ export function createTableModel(input: TableModelInput) {
 
   // ---- 编辑会话历史子模型（快照栈、基线与脏标记派生；语义见 table-model-history） ----
   const historyDomain = createHistoryLifecycle({
-    current: () => ({ name, symbol, tag, headerMode, levels, entries, course: courseModel }),
+    current: () =>
+      snapshotOfModel(name, symbol, tag, headerMode, levels, entries, extraHeader, courseModel),
     apply: (snapshot) => {
       // 直写模型状态绕公共 setter：setter 会把应用动作再压栈产生自环
       name = snapshot.name;
@@ -235,6 +251,7 @@ export function createTableModel(input: TableModelInput) {
       headerMode = snapshot.headerMode;
       levels = snapshot.levels;
       entries = snapshot.entries;
+      extraHeader = snapshot.extraHeader;
       courseModel = snapshot.course;
     },
     baselineAbsentDirty: () => createMode && draftDataActive,
@@ -243,7 +260,6 @@ export function createTableModel(input: TableModelInput) {
       if (notice?.kind === "ok") notice = null;
     },
     onBaseline: () => {
-      // 回到基线：无未保存修改，旧草稿一并清掉
       drafts.markSaved();
       void deleteDraft(draftKey);
     },

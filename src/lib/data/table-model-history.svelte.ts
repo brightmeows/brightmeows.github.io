@@ -5,6 +5,7 @@ import {
   jumpToApplied as jumpAppliedState,
   pushSnapshot,
   redoSnapshot,
+  rewindAll,
   undoSnapshot,
   type HistoryOp,
   type HistoryState,
@@ -24,12 +25,14 @@ export interface EditSnapshot {
   headerMode: string;
   levels: string[];
   entries: ChartData[];
+  extraHeader: Record<string, unknown>;
   course: CourseModel;
 }
 
 /** 基线：进入编辑或最近保存的内容参照；course 预序列化供脏比较。 */
 export interface BaselineSnapshot extends EditSnapshot {
   courseSerialized: string;
+  extraHeaderSerialized: string;
 }
 
 /** 时间线单行视图数据（操作名与时刻）。 */
@@ -126,7 +129,8 @@ function snapshotDirty(
     current.levels.length !== base.levels.length ||
     current.levels.some((level, index) => base.levels[index] !== level) ||
     current.entries !== base.entries ||
-    JSON.stringify(serializeCourse(current.course)) !== base.courseSerialized
+    JSON.stringify(serializeCourse(current.course)) !== base.courseSerialized ||
+    JSON.stringify(current.extraHeader) !== base.extraHeaderSerialized
   );
 }
 
@@ -146,7 +150,11 @@ export function createHistoryLifecycle(deps: HistoryLifecycleDeps) {
   }
 
   function baselineOf(snapshot: EditSnapshot): BaselineSnapshot {
-    return { ...snapshot, courseSerialized: JSON.stringify(serializeCourse(snapshot.course)) };
+    return {
+      ...snapshot,
+      courseSerialized: JSON.stringify(serializeCourse(snapshot.course)),
+      extraHeaderSerialized: JSON.stringify(snapshot.extraHeader),
+    };
   }
 
   function captureBaseline(): BaselineSnapshot {
@@ -193,9 +201,13 @@ export function createHistoryLifecycle(deps: HistoryLifecycleDeps) {
     applyAndSettle(result.restore);
   }
 
-  /** 栈为空但当前偏离基线（草稿恢复等）：直接把基线内容套回模型。 */
+  /**
+   * 恢复真实基线：已应用操作全部转入可重做区（栈底可能不是基线：草稿恢复、
+   * 栈满裁剪），内容直接套用基线快照，不依赖撤销栈底。
+   */
   function restoreBaseline(): void {
     if (baseline === null) return;
+    history = rewindAll(history, captureSnapshot());
     deps.apply(baseline);
     deps.clearOkNotice();
     if (!isDirty) deps.onBaseline();

@@ -10,9 +10,10 @@
   /**
    * 更改记录列表弹层（原生 <dialog> showModal 承载）：完整时间线为基线 →
    * 已应用操作（最后一步即当前态，高亮且不可点）→ 可重做操作（灰显可点）。
-   * 点操作行恢复到“该操作完成后”的状态；基线行恢复起始内容（有撤销步骤
-   * 时等价撤销全部，栈空但偏离基线时直接套回基线），跳转后由调用方关闭。
-   * 列表行只读展示操作名与时刻，不嵌旧值新值。
+   * 点操作行恢复到“该操作完成后”的状态；基线行恢复真实基线内容（历史里的
+   * 已应用步骤全部转入可重做区，不依赖撤销栈底），跳转后由调用方关闭。
+   * 保存期间禁用所有恢复按钮，仍可浏览与关闭。列表行只读展示操作名与时刻，
+   * 不嵌旧值新值。
    */
   interface Props {
     open: boolean;
@@ -24,13 +25,15 @@
     dirty: boolean;
     /** 是否已有基线快照（未就绪或新建前可能没有）。 */
     hasBaseline: boolean;
+    /** 保存中冻结恢复操作（与模型 historyAction 的保存闸门一致）。 */
+    saving: boolean;
     onClose: () => void;
-    /** 跳到完成 applied 个操作的状态（0 为基线）。 */
+    /** 跳到完成 applied 个已应用操作的状态（基线行走 onRestoreBaseline）。 */
     onJump: (applied: number) => void;
     onRestoreBaseline: () => void;
   }
 
-  let { open, undo, redo, dirty, hasBaseline, onClose, onJump, onRestoreBaseline }: Props =
+  let { open, undo, redo, dirty, hasBaseline, saving, onClose, onJump, onRestoreBaseline }: Props =
     $props();
 
   let dialogEl = $state<HTMLDialogElement | undefined>(undefined);
@@ -43,11 +46,11 @@
   const showCurrentMarker = $derived(undo.length === 0 && dirty);
 
   const rowClass =
-    "flex w-full items-center gap-2 rounded-glass-sm px-2 py-1.5 text-left text-[0.9rem] text-white-80 transition-colors duration-150 hover:bg-white-10 hover:text-white focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none";
+    "flex w-full items-center gap-2 rounded-glass-sm px-2 py-1.5 text-left text-[0.9rem] text-white-80 transition-colors duration-150 hover:bg-white-10 hover:text-white focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none disabled:opacity-50";
   const currentClass =
     "flex w-full items-center gap-2 rounded-glass-sm bg-white-10 px-2 py-1.5 text-left text-[0.9rem] text-white";
   const redoClass =
-    "flex w-full items-center gap-2 rounded-glass-sm px-2 py-1.5 text-left text-[0.9rem] text-white-50 transition-colors duration-150 hover:bg-white-10 hover:text-white-75 focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none";
+    "flex w-full items-center gap-2 rounded-glass-sm px-2 py-1.5 text-left text-[0.9rem] text-white-50 transition-colors duration-150 hover:bg-white-10 hover:text-white-75 focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none disabled:opacity-50";
   const badgeClass =
     "ml-auto shrink-0 rounded-glass-sm border border-white-15 px-1.5 py-0.5 text-[0.75rem] text-white-50";
   const timeClass = "shrink-0 text-[0.78rem] text-white-40 tabular-nums";
@@ -57,9 +60,8 @@
   }
 
   function handleBaseline(): void {
-    if (!baselineClickable) return;
-    if (undo.length > 0) onJump(0);
-    else onRestoreBaseline();
+    if (!baselineClickable || saving) return;
+    onRestoreBaseline();
   }
 
   onMount(() => {
@@ -157,7 +159,7 @@
                 <span class={badgeClass}>{m["editor.history.current"]()}</span>
               </div>
             {:else}
-              <button class={rowClass} type="button" onclick={handleBaseline}>
+              <button class={rowClass} type="button" disabled={saving} onclick={handleBaseline}>
                 <span class="min-w-0 flex-1 break-words">{m["editor.history.baseline"]()}</span>
               </button>
             {/if}
@@ -179,7 +181,12 @@
                 <span class={badgeClass}>{m["editor.history.current"]()}</span>
               </div>
             {:else}
-              <button class={rowClass} type="button" onclick={() => onJump(index + 1)}>
+              <button
+                class={rowClass}
+                type="button"
+                disabled={saving}
+                onclick={() => onJump(index + 1)}
+              >
                 <span class="min-w-0 flex-1 break-words">{entry.label}</span>
                 <span class={timeClass}>{formatTime(entry.at)}</span>
               </button>
@@ -188,7 +195,12 @@
         {/each}
         {#each redo as entry, index (index)}
           <li>
-            <button class={redoClass} type="button" onclick={() => onJump(undo.length + index + 1)}>
+            <button
+              class={redoClass}
+              type="button"
+              disabled={saving}
+              onclick={() => onJump(undo.length + index + 1)}
+            >
               <span class="min-w-0 flex-1 break-words">{entry.label}</span>
               <span class={timeClass}>{formatTime(entry.at)}</span>
               <span class={badgeClass}>{m["editor.history.redo_state"]()}</span>

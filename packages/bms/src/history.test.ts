@@ -7,6 +7,7 @@ import {
   jumpToApplied,
   pushSnapshot,
   redoSnapshot,
+  rewindAll,
   UNDO_MERGE_WINDOW_MS,
   UNDO_STACK_LIMIT,
   undoSnapshot,
@@ -209,5 +210,32 @@ describe("jumpToApplied", () => {
     expect(mid?.restore).toBe(3);
     expect(mid?.state.undo.map((entry) => entry.snapshot)).toEqual([1, 2]);
     expect(mid?.state.redo.map((entry) => entry.snapshot)).toEqual([4]);
+  });
+});
+
+describe("rewindAll", () => {
+  it("把全部已应用操作移入 redo，保留操作名与时刻", () => {
+    let state = emptyHistory<number>();
+    state = pushSnapshot(state, 1, { label: "修改表名", key: "header.name" }, NOW);
+    state = pushSnapshot(state, 2, { label: "删除 3 条条目" }, NOW + 1);
+    const rewound = rewindAll(state, 3);
+    expect(rewound.undo).toEqual([]);
+    expect(rewound.redo.map((entry) => entry.snapshot)).toEqual([3, 2]);
+    expect(rewound.redo.map((entry) => entry.label)).toEqual(["删除 3 条条目", "修改表名"]);
+    expect(rewound.redo.map((entry) => entry.at)).toEqual([NOW + 1, NOW]);
+    expect(rewound.redo.map((entry) => entry.key)).toEqual([undefined, undefined]);
+  });
+
+  it("栈底不是真实基线时同样清空 undo，供宿主套用真实基线", () => {
+    let state = emptyHistory<number>();
+    state = pushSnapshot(state, 10, { label: "修改表名" }, NOW);
+    const rewound = rewindAll(state, 11);
+    expect(rewound.undo).toEqual([]);
+    expect(rewound.redo).toEqual([{ snapshot: 11, key: undefined, label: "修改表名", at: NOW }]);
+  });
+
+  it("空栈原样返回", () => {
+    const empty = emptyHistory<number>();
+    expect(rewindAll(empty, 1)).toEqual(empty);
   });
 });

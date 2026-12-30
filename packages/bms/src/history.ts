@@ -148,3 +148,19 @@ export function jumpToApplied<S>(
   }
   return { state: next, restore: snapshot };
 }
+
+/**
+ * 把当前全部已应用操作移入 redo（undo 清空），栈目元数据与时刻照常迁移；
+ * 不返回恢复快照——真实基线内容可能不在栈底（草稿恢复、栈满裁剪），由宿主提供。
+ */
+export function rewindAll<S>(state: HistoryState<S>, current: S): HistoryState<S> {
+  let next = state;
+  let snapshot = current;
+  for (let step = state.undo.length; step > 0; step -= 1) {
+    const result = undoSnapshot(next, snapshot);
+    if (result === undefined) break;
+    next = result.state;
+    snapshot = result.restore;
+  }
+  return next;
+}

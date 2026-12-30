@@ -885,6 +885,7 @@
   redo={historyView.redo}
   dirty={historyView.dirty}
   hasBaseline={historyView.hasBaseline}
+  saving={model.saving}
   onClose={() => (historyOpen = false)}
   onJump={(applied) => {
     model.jumpHistory(applied);
@@ -1038,7 +1039,7 @@
     <button
       class={btnGhostMd}
       type="button"
-      disabled={!model.dirty || model.busy || model.saving}
+      disabled={(!model.dirty && !model.staging.dirty) || model.busy || model.saving}
       onclick={() => void model.discardEdits()}
     >
       <RotateCcw class="size-4 shrink-0" aria-hidden="true" />
