@@ -10,7 +10,7 @@
     meta?: string | undefined;
     /** 动作行；页面直接放按钮，组件负责换行、间距与对齐 */
     actions?: Snippet | undefined;
-    /** 额外内容；仅首页目录使用 */
+    /** 额外内容（hero 辅助区尾槽）；首页目录与表详情页的附注行 */
     extra?: Snippet | undefined;
     /** 标题与撑持区对齐；文章页用 start，其余默认 center */
     align?: "center" | "start";
