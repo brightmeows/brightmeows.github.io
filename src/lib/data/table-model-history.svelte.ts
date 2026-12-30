@@ -27,6 +27,7 @@ export interface EditSnapshot {
   entries: ChartData[];
   extraHeader: Record<string, unknown>;
   course: CourseModel;
+  baselineUpdatedAt: string | undefined;
 }
 
 /** 基线：进入编辑或最近保存的内容参照；course 预序列化供脏比较。 */
