@@ -202,8 +202,9 @@ export function createHistoryLifecycle(deps: HistoryLifecycleDeps) {
     applyAndSettle(result.restore);
   }
 
-  /** 跳到完成 applied 个操作的状态（完整时间线点击行）；不改操作栈语义。 */
+  /** 跳到完成 applied 个已应用操作的状态（applied ≥ 1）；基线恢复只走 restoreBaseline。 */
   function jumpToApplied(applied: number): void {
+    if (applied <= 0) return;
     const result = jumpAppliedState(history, captureSnapshot(), applied);
     if (result === undefined) return;
     history = result.state;
