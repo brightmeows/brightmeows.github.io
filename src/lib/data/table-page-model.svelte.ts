@@ -101,18 +101,24 @@ async function askConfirm(
   return choice !== undefined ? choice(message) : window.confirm(message);
 }
 
-/** 组装编辑会话快照（current getter 用；字段顺序与 EditSnapshot 一致）。 */
-function snapshotOfModel(
-  name: string,
-  symbol: string,
-  tag: string,
-  headerMode: string,
+/** 组装编辑会话快照：头部四字段按名收成对象，其余字段类型互异防错位。 */
+function editSnapshot(
+  header: { name: string; symbol: string; tag: string; headerMode: string },
   levels: string[],
   entries: ChartData[],
   extraHeader: Record<string, unknown>,
   course: CourseModel
 ): EditSnapshot {
-  return { name, symbol, tag, headerMode, levels, entries, extraHeader, course };
+  return {
+    name: header.name,
+    symbol: header.symbol,
+    tag: header.tag,
+    headerMode: header.headerMode,
+    levels,
+    entries,
+    extraHeader,
+    course,
+  };
 }
 
 /**
@@ -242,7 +248,7 @@ export function createTableModel(input: TableModelInput) {
   // ---- 编辑会话历史子模型（快照栈、基线与脏标记派生；语义见 table-model-history） ----
   const historyDomain = createHistoryLifecycle({
     current: () =>
-      snapshotOfModel(name, symbol, tag, headerMode, levels, entries, extraHeader, courseModel),
+      editSnapshot({ name, symbol, tag, headerMode }, levels, entries, extraHeader, courseModel),
     apply: (snapshot) => {
       // 直写模型状态绕公共 setter：setter 会把应用动作再压栈产生自环
       name = snapshot.name;
