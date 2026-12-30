@@ -29,8 +29,10 @@
    * 保存（仅共享表作者/新表，自托管无保存通道不渲染）、放弃更改、更改记录列表与
    * 撤销/重做图标按钮——复制/JSON/镜像链接只在查看态，预览只留 dock 与 Ctrl/Cmd+E。
    * ghost 走 btnGhostMd，复制按钮以原生 title 携带完整导入地址，导入地址不明文
-   * 展示。hero 之后可渲染一行收录声明（disclaimer prop，路由层拼 i18n 文案传入，
-   * 镜像表用，空则不渲染；组件不认领镜像专属文案）。编辑态整页文件拖拽按落点路由：
+   * 展示。hero 尾槽（PageHero 的 extra）承载健康警示与收录声明（healthNotice/
+   * disclaimer props，路由层拼 i18n 文案传入，镜像表用，空则不渲染；组件不认领
+   * 镜像专属文案），随辅助区 gap-5 排布：挂在 hero 外会被 hero 的 pb-10 与外部
+   * margin 叠出空档并贴住下方切换条。编辑态整页文件拖拽按落点路由：
    * 段位行写入该段位，其余位置追加谱面条目。notice：成功类短时自动清除（带动作的
    * 跳过清除），warn/error 常驻到被替换。编辑态条目勾选即暂存，底部居中浮条承载
    * 落位动作（指派等级、加入段位、删除；见暂存浮条段），浮条渲染在玻璃卡外：
@@ -158,9 +160,9 @@
     management?: Snippet | undefined;
     /** 菜单里的管理员操作槽（他人共享表的删除）。 */
     adminActions?: Snippet | undefined;
-    /** hero 下的收录声明行；空则不渲染。 */
+    /** hero 辅助区尾槽的收录声明行；空则不渲染。 */
     disclaimer?: string | undefined;
-    /** hero 下的数据新鲜度提示；镜像表的 stale 状态由路由层拼好传入。 */
+    /** hero 辅助区尾槽的数据新鲜度提示；镜像表的 stale 状态由路由层拼好传入。 */
     healthNotice?: string | undefined;
     /** 镜像表原始来源链接；有值时 hero 动作行渲染原链接入口。 */
     sourceUrl?: string | undefined;
@@ -1136,6 +1138,7 @@
     titleText={model.pageTitle}
     meta={model.symbol.trim() !== "" ? m["table.page.symbol"]({ symbol: model.symbol }) : undefined}
     actions={headerReady && (isEdit || !createMode) ? heroActions : undefined}
+    extra={healthNotice || disclaimer ? heroNotices : undefined}
   >
     {#snippet title()}
       {#if isEdit}
@@ -1153,15 +1156,18 @@
       {/if}
     {/snippet}
   </PageHero>
+{/snippet}
+
+{#snippet heroNotices()}
   {#if healthNotice}
     <p
-      class="mx-auto mt-2 max-w-[1000px] rounded-glass-sm border border-warning/40 bg-warning/10 px-4 py-2 text-center text-[0.9rem] text-warning-light"
+      class="mx-auto max-w-[1000px] rounded-glass-sm border border-warning/40 bg-warning/10 px-4 py-2 text-center text-[0.9rem] text-warning-light"
     >
       {healthNotice}
     </p>
   {/if}
   {#if disclaimer}
-    <p class="mx-auto mt-2 max-w-[1000px] text-center text-[0.9rem] text-white-60">
+    <p class="mx-auto max-w-[1000px] text-center text-[0.9rem] text-white-60">
       {disclaimer}
     </p>
   {/if}
