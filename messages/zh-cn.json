@@ -837,7 +837,6 @@
   "editor.action.course_chart_move": "移动段位谱面",
   "editor.action.course_chart_remove": "删除段位谱面",
   "editor.action.course_constraint": "修改段位约束",
-  "editor.action.course_edit": "编辑段位“{name}”",
   "editor.action.course_fallback": "编辑段位",
   "editor.action.course_group_add": "添加段位组",
   "editor.action.course_group_remove": "删除段位组（第 {index} 组）",

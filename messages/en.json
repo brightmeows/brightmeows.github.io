@@ -837,7 +837,6 @@
   "editor.action.course_chart_move": "Move course chart",
   "editor.action.course_chart_remove": "Remove course chart",
   "editor.action.course_constraint": "Edit course constraints",
-  "editor.action.course_edit": "Edit course “{name}”",
   "editor.action.course_fallback": "Edit course",
   "editor.action.course_group_add": "Add course group",
   "editor.action.course_group_remove": "Remove course group {index}",

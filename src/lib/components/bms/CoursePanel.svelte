@@ -385,9 +385,8 @@
                   }}
                   {onNotice}
                   onedit={(mutate, label, mergeKey) => {
-                    const courseName = item.course.name.trim() || m["course.unnamed"]();
                     runAction(
-                      label ?? m["editor.action.course_edit"]({ name: courseName }),
+                      label,
                       () => mutate(item.course),
                       mergeKey === undefined
                         ? undefined

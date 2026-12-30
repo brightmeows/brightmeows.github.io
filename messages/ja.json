@@ -837,7 +837,6 @@
   "editor.action.course_chart_move": "段位譜面を移動",
   "editor.action.course_chart_remove": "段位譜面を削除",
   "editor.action.course_constraint": "段位の制約を編集",
-  "editor.action.course_edit": "段位「{name}」を編集",
   "editor.action.course_fallback": "段位を編集",
   "editor.action.course_group_add": "段位グループを追加",
   "editor.action.course_group_remove": "段位グループ {index} を削除",

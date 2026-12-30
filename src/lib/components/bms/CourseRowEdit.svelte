@@ -66,7 +66,7 @@
     /** 条目拖入段位：追加到本课程。 */
     onDropChart?: ((chart: CourseChartRef) => void) | undefined;
     /** 写入收口：mutator 拿到可写 course 原地修改；label 为操作名，mergeKey 供同键输入合并。 */
-    onedit: (mutate: (target: EditableCourse) => void, label?: string, mergeKey?: string) => void;
+    onedit: (mutate: (target: EditableCourse) => void, label: string, mergeKey?: string) => void;
     /** 删除类撤销通知的出口（dock notice 区渲染撤销按钮）；缺省不通知。 */
     onNotice?: ((notice: EditorNotice) => void) | undefined;
   }
