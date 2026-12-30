@@ -264,23 +264,11 @@ export function createHistoryLifecycle(deps: HistoryLifecycleDeps) {
     get isDirty() {
       return isDirty;
     },
-    get baseline() {
-      return baseline;
-    },
     get canUndo() {
       return canUndoNow;
     },
     get canRedo() {
       return canRedoNow;
-    },
-    get historyUndo() {
-      return historyUndoView;
-    },
-    get historyRedo() {
-      return historyRedoView;
-    },
-    get hasBaseline() {
-      return baseline !== null;
     },
     get historyView() {
       return historyView;
