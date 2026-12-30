@@ -9,6 +9,7 @@
   import InlineEmpty from "#lib/components/ui/InlineEmpty.svelte";
   import { btnDisclosure } from "#lib/constants/ui-classes.js";
   import type { EditorNotice } from "#lib/controllers/editor.js";
+  import type { RunHistoryAction } from "#lib/data/table-model-history.svelte.js";
   import { m } from "#lib/paraglide/messages.js";
 
   /**
@@ -36,9 +37,7 @@
     disabled?: boolean;
     onchange?: (() => void) | undefined;
     /** 动作事务入口（等级顺序编辑的更改记录）。 */
-    runAction?:
-      | ((label: string, run: () => void, options?: { key?: string | undefined }) => void)
-      | undefined;
+    runAction: RunHistoryAction;
     /** 删除类撤销通知的出口（dock notice 区渲染撤销按钮）；缺省不通知。 */
     onNotice?: ((notice: EditorNotice) => void) | undefined;
   }
@@ -56,7 +55,7 @@
     levelRefLoadState = $bindable("idle"),
     disabled = false,
     onchange,
-    runAction = undefined,
+    runAction,
     onNotice = undefined,
   }: Props = $props();
 

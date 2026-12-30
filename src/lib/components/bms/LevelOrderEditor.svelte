@@ -12,6 +12,7 @@
 
   import { btnGhost, btnIcon, btnIconDanger, inputEditorBase } from "#lib/constants/ui-classes.js";
   import type { EditorNotice } from "#lib/controllers/editor.js";
+  import type { RunHistoryAction } from "#lib/data/table-model-history.svelte.js";
   import { m } from "#lib/paraglide/messages.js";
   import { createDragList } from "#lib/utils/ui/dnd-list.svelte.js";
 
@@ -26,9 +27,7 @@
     disabled?: boolean;
     onchange?: (() => void) | undefined;
     /** 动作事务入口：一次用户动作一条更改记录（同键连续输入可合并）。 */
-    runAction?:
-      | ((label: string, run: () => void, options?: { key?: string | undefined }) => void)
-      | undefined;
+    runAction: RunHistoryAction;
     /** 删除类撤销通知的出口（dock notice 区渲染撤销按钮）；缺省不通知。 */
     onNotice?: ((notice: EditorNotice) => void) | undefined;
   }
@@ -37,7 +36,7 @@
     levels = $bindable([]),
     disabled = false,
     onchange,
-    runAction = undefined,
+    runAction,
     onNotice = undefined,
   }: Props = $props();
 
@@ -55,13 +54,10 @@
     onchange?.();
   }
 
-  function act(label: string, run: () => void): void {
-    if (runAction !== undefined) runAction(label, run);
-    else run();
-  }
-
   function moveLevel(index: number, delta: number): void {
-    act(m["editor.action.levels_move"](), () => commit(moveItem(levels, index, index + delta)));
+    runAction(m["editor.action.levels_move"](), () =>
+      commit(moveItem(levels, index, index + delta))
+    );
   }
 
   function handleAdd(): void {
@@ -69,12 +65,12 @@
     const next = addLevel(levels, level);
     if (next.length === levels.length) return;
     newLevel = "";
-    act(m["editor.action.levels_add"]({ level }), () => commit(next));
+    runAction(m["editor.action.levels_add"]({ level }), () => commit(next));
   }
 
   function handleRemove(index: number): void {
     const removed = levels[index];
-    act(m["editor.action.levels_remove"]({ level: removed ?? "" }), () =>
+    runAction(m["editor.action.levels_remove"]({ level: removed ?? "" }), () =>
       commit(removeLevelAt(levels, index))
     );
     if (removed !== undefined) {
@@ -91,7 +87,7 @@
   }
 
   function applyTextMode(): void {
-    act(m["editor.action.levels_paste"](), () => commit(textToLevelOrder(textValue) ?? []));
+    runAction(m["editor.action.levels_paste"](), () => commit(textToLevelOrder(textValue) ?? []));
     textMode = false;
   }
 </script>

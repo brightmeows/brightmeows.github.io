@@ -3,6 +3,7 @@
   import type { ChartData } from "@brightmeows/bms/format";
 
   import type { EditorNotice } from "#lib/controllers/editor.js";
+  import type { RunHistoryAction } from "#lib/data/table-model-history.svelte.js";
 
   /** 编辑态导入区：只在进入编辑模式后动态加载，查看态包体不背导入器。 */
   export interface TableImportSectionProps {
@@ -19,9 +20,7 @@
     onChange: () => void;
     onNotice: (notice: EditorNotice | null) => void;
     /** 动作事务入口：一次导入用户动作落一条更改记录。 */
-    runAction?:
-      | ((label: string, run: () => void, options?: { key?: string | undefined }) => void)
-      | undefined;
+    runAction: RunHistoryAction;
     /** 应用前的确认原语（玻璃弹层）：replace 覆盖与表头套用先问过再写。 */
     confirm: (message: string) => Promise<boolean>;
   }
@@ -63,13 +62,8 @@
     onChange,
     onNotice,
     confirm,
-    runAction = undefined,
+    runAction,
   }: TableImportSectionProps = $props();
-
-  function act(label: string, run: () => void): void {
-    if (runAction !== undefined) runAction(label, run);
-    else run();
-  }
 
   function applyImportedHeader(header: Record<string, unknown>): void {
     const state = editorHeaderState(header);
@@ -129,7 +123,7 @@
       result.header !== null ||
       (nextEntries !== null && (result.dataMode !== "append" || addedCount > 0));
     if (changed) {
-      act(label, () => {
+      runAction(label, () => {
         if (result.header !== null) applyImportedHeader(result.header);
         if (nextEntries !== null) entries = nextEntries;
       });
@@ -145,7 +139,7 @@
 
   function handleDropAdd(result: BmsDropResult): void {
     if (result.added.length > 0) {
-      act(m["editor.action.entries_add"]({ count: result.added.length }), () => {
+      runAction(m["editor.action.entries_add"]({ count: result.added.length }), () => {
         entries = [...entries, ...(result.added as ChartData[])];
       });
       levelHints = { ...levelHints, ...result.hints };
@@ -163,7 +157,7 @@
 
   function handleEntryImport(result: EntryImportResult): void {
     if (result.added.length > 0) {
-      act(
+      runAction(
         m["editor.action.entries_import"]({
           source: result.sourceLabel,
           count: result.added.length,
@@ -188,7 +182,7 @@
   function handleHashList(parsed: HashListParseResult): void {
     const applied = applyHashList(entries, courseModel, parsed.rows);
     if (applied.filled > 0) {
-      act(m["editor.action.hash_fill"]({ count: applied.filled }), () => {
+      runAction(m["editor.action.hash_fill"]({ count: applied.filled }), () => {
         entries = applied.entries as ChartData[];
         courseModel = applied.courseModel;
       });

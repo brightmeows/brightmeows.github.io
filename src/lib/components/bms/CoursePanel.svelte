@@ -20,6 +20,7 @@
   import InlineEmpty from "#lib/components/ui/InlineEmpty.svelte";
   import { btnGhost, btnIconDanger } from "#lib/constants/ui-classes.js";
   import type { EditorNotice } from "#lib/controllers/editor.js";
+  import type { RunHistoryAction } from "#lib/data/table-model-history.svelte.js";
   import { m } from "#lib/paraglide/messages.js";
   import { courseKeyOf } from "#lib/utils/ui/course-key.js";
   import { createDragList } from "#lib/utils/ui/dnd-list.svelte.js";
@@ -46,9 +47,7 @@
     disabled?: boolean;
     onChange?: (() => void) | undefined;
     /** 动作事务入口：一次用户动作一条更改记录（同键连续输入可合并）。 */
-    runAction?:
-      | ((label: string, run: () => void, options?: { key?: string | undefined }) => void)
-      | undefined;
+    runAction: RunHistoryAction;
     /** 编辑反馈通知的出口（dock notice 区展示）；缺省不通知。 */
     onNotice?: ((notice: EditorNotice) => void) | undefined;
     /** 页面遮罩解析到的活动文件落点 key；编辑态用于行高亮。 */
@@ -65,18 +64,10 @@
     nested = undefined,
     disabled = false,
     onChange,
-    runAction = undefined,
+    runAction,
     onNotice = undefined,
     dropTargetKey = null,
   }: Props = $props();
-
-  function act(label: string, run: () => void, mergeKey?: string): void {
-    if (runAction !== undefined) {
-      runAction(label, run, mergeKey === undefined ? undefined : { key: mergeKey });
-    } else {
-      run();
-    }
-  }
 
   interface ViewCourseItem {
     kind: "view";
@@ -194,7 +185,7 @@
         return;
       }
       const current = model;
-      act(m["editor.action.course_move"](), () => {
+      runAction(m["editor.action.course_move"](), () => {
         model = moveCourseToIndex(
           current,
           source.groupIndex,
@@ -225,7 +216,7 @@
     if (model === undefined) return;
     const next = addGroupToModel(model);
     pendingExpand = { groupIndex: next.groups.length - 1, courseIndex: 0 };
-    act(m["editor.action.course_group_add"](), () => {
+    runAction(m["editor.action.course_group_add"](), () => {
       model = next;
     });
     onChange?.();
@@ -239,7 +230,7 @@
       groupIndex,
       courseIndex: group === undefined ? 0 : group.courses.length - 1,
     };
-    act(m["editor.action.course_add"](), () => {
+    runAction(m["editor.action.course_add"](), () => {
       model = next;
     });
     onChange?.();
@@ -252,7 +243,7 @@
     const name = course.name.trim() || m["course.unnamed"]();
     const key = editKey(course);
     const current = model;
-    act(m["editor.action.course_remove"]({ name }), () => {
+    runAction(m["editor.action.course_remove"]({ name }), () => {
       model = removeCourseFromModel(current, groupIndex, courseIndex);
     });
     if (expandedKey === key) expandedKey = null;
@@ -266,7 +257,7 @@
   function moveCourse(groupIndex: number, courseIndex: number, delta: number): void {
     if (model === undefined) return;
     const current = model;
-    act(m["editor.action.course_move"](), () => {
+    runAction(m["editor.action.course_move"](), () => {
       model = moveCourseInModel(current, groupIndex, courseIndex, delta);
     });
     onChange?.();
@@ -278,7 +269,7 @@
     if (group === undefined) return;
     const courseCount = group.courses.length;
     const current = model;
-    act(m["editor.action.course_group_remove"]({ index: groupIndex + 1 }), () => {
+    runAction(m["editor.action.course_group_remove"]({ index: groupIndex + 1 }), () => {
       model = removeGroupFromModel(current, groupIndex);
     });
     expandedKey = null;
@@ -387,7 +378,7 @@
                       return;
                     }
                     const current = model;
-                    act(m["editor.action.course_chart_add"](), () => {
+                    runAction(m["editor.action.course_chart_add"](), () => {
                       addChartToCourse(current, group.groupIndex, item.courseIndex, chart);
                       onChange?.();
                     });
@@ -395,12 +386,12 @@
                   {onNotice}
                   onedit={(mutate, label, mergeKey) => {
                     const courseName = item.course.name.trim() || m["course.unnamed"]();
-                    act(
+                    runAction(
                       label ?? m["editor.action.course_edit"]({ name: courseName }),
                       () => mutate(item.course),
                       mergeKey === undefined
                         ? undefined
-                        : `course:${courseKeyOf(item.course)}:${mergeKey}`
+                        : { key: `course:${courseKeyOf(item.course)}:${mergeKey}` }
                     );
                     onChange?.();
                   }}
