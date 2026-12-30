@@ -13,6 +13,7 @@
   - `file` BMS 谱面文件解码（编码嗅探、MD5/SHA-256、头部字段提取）；
   - `table` 图表视图变换（分组、统计、等级排序、谱面链接）；
   - `transform` 表内容变换；
+  - `history` 编辑会话快照栈（撤销/重做、按 applied 下标跳转、栈目携带操作名与时刻）；
   - `editor` 编辑器纯逻辑与载荷类型（`TableEditPayload`、草稿键）；
   - `header` 头部编辑态拆分（原始 header 与表单字段的映射，独立子模块避免 editor 与 course 循环导入）；
   - `course` 段位（course）逻辑；

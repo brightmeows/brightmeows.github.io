@@ -28,7 +28,7 @@
     | "busy"
     | "notice"
     | "markDirty"
-    | "captureForUndo"
+    | "action"
   >;
 </script>
 
@@ -44,7 +44,7 @@
     disabled={editing ? model.busy || !model.dataReady : false}
     {dropTargetKey}
     onChange={model.markDirty}
-    onBeforeChange={model.captureForUndo}
+    runAction={model.action}
     onNotice={(value: EditorNotice) => (model.notice = value)}
   />
 {/snippet}

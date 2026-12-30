@@ -20,7 +20,9 @@
   import InlineEmpty from "#lib/components/ui/InlineEmpty.svelte";
   import { btnGhost, btnIconDanger } from "#lib/constants/ui-classes.js";
   import type { EditorNotice } from "#lib/controllers/editor.js";
+  import type { RunHistoryAction } from "#lib/data/table-model-history.svelte.js";
   import { m } from "#lib/paraglide/messages.js";
+  import { courseKeyOf } from "#lib/utils/ui/course-key.js";
   import { createDragList } from "#lib/utils/ui/dnd-list.svelte.js";
 
   /**
@@ -44,8 +46,8 @@
     nested?: boolean | undefined;
     disabled?: boolean;
     onChange?: (() => void) | undefined;
-    /** 操作前压撤销快照的出口：mutator 原地改与拖入段位不走 bind setter，须显式压栈。 */
-    onBeforeChange?: (() => void) | undefined;
+    /** 动作事务入口：一次用户动作一条更改记录（同键连续输入可合并）。 */
+    runAction: RunHistoryAction;
     /** 编辑反馈通知的出口（dock notice 区展示）；缺省不通知。 */
     onNotice?: ((notice: EditorNotice) => void) | undefined;
     /** 页面遮罩解析到的活动文件落点 key；编辑态用于行高亮。 */
@@ -62,7 +64,7 @@
     nested = undefined,
     disabled = false,
     onChange,
-    onBeforeChange = undefined,
+    runAction,
     onNotice = undefined,
     dropTargetKey = null,
   }: Props = $props();
@@ -89,23 +91,11 @@
     items: CourseItem[];
   }
 
-  const courseKeys = new WeakMap<EditableCourse, number>();
-  let nextCourseKey = 1;
   let expandedKey = $state<string | null>(null);
   let pendingExpand = $state<{ groupIndex: number; courseIndex: number } | null>(null);
 
-  function keyFor(course: EditableCourse): number {
-    let key = courseKeys.get(course);
-    if (key === undefined) {
-      key = nextCourseKey;
-      nextCourseKey += 1;
-      courseKeys.set(course, key);
-    }
-    return key;
-  }
-
   function editKey(course: EditableCourse): string {
-    return `edit:${keyFor(course)}`;
+    return `edit:${courseKeyOf(course)}`;
   }
 
   function viewKey(groupIndex: number, courseIndex: number): string {
@@ -194,7 +184,15 @@
       ) {
         return;
       }
-      model = moveCourseToIndex(model, source.groupIndex, source.courseIndex, target.courseIndex);
+      const current = model;
+      runAction(m["editor.action.course_move"](), () => {
+        model = moveCourseToIndex(
+          current,
+          source.groupIndex,
+          source.courseIndex,
+          target.courseIndex
+        );
+      });
       onChange?.();
     },
   });
@@ -218,7 +216,9 @@
     if (model === undefined) return;
     const next = addGroupToModel(model);
     pendingExpand = { groupIndex: next.groups.length - 1, courseIndex: 0 };
-    model = next;
+    runAction(m["editor.action.course_group_add"](), () => {
+      model = next;
+    });
     onChange?.();
   }
 
@@ -230,7 +230,9 @@
       groupIndex,
       courseIndex: group === undefined ? 0 : group.courses.length - 1,
     };
-    model = next;
+    runAction(m["editor.action.course_add"](), () => {
+      model = next;
+    });
     onChange?.();
   }
 
@@ -240,7 +242,10 @@
     if (course === undefined) return;
     const name = course.name.trim() || m["course.unnamed"]();
     const key = editKey(course);
-    model = removeCourseFromModel(model, groupIndex, courseIndex);
+    const current = model;
+    runAction(m["editor.action.course_remove"]({ name }), () => {
+      model = removeCourseFromModel(current, groupIndex, courseIndex);
+    });
     if (expandedKey === key) expandedKey = null;
     onChange?.();
     onNotice?.({
@@ -251,7 +256,10 @@
 
   function moveCourse(groupIndex: number, courseIndex: number, delta: number): void {
     if (model === undefined) return;
-    model = moveCourseInModel(model, groupIndex, courseIndex, delta);
+    const current = model;
+    runAction(m["editor.action.course_move"](), () => {
+      model = moveCourseInModel(current, groupIndex, courseIndex, delta);
+    });
     onChange?.();
   }
 
@@ -260,7 +268,10 @@
     const group = model.groups[groupIndex];
     if (group === undefined) return;
     const courseCount = group.courses.length;
-    model = removeGroupFromModel(model, groupIndex);
+    const current = model;
+    runAction(m["editor.action.course_group_remove"]({ index: groupIndex + 1 }), () => {
+      model = removeGroupFromModel(current, groupIndex);
+    });
     expandedKey = null;
     onChange?.();
     onNotice?.({
@@ -363,15 +374,24 @@
                   onMoveDown={() => moveCourse(group.groupIndex, item.courseIndex, 1)}
                   onDropChart={(chart) => {
                     if (model === undefined) return;
-                    onBeforeChange?.();
-                    if (addChartToCourse(model, group.groupIndex, item.courseIndex, chart)) {
-                      onChange?.();
+                    if (model.groups[group.groupIndex]?.courses[item.courseIndex] === undefined) {
+                      return;
                     }
+                    const current = model;
+                    runAction(m["editor.action.course_chart_add"](), () => {
+                      addChartToCourse(current, group.groupIndex, item.courseIndex, chart);
+                      onChange?.();
+                    });
                   }}
                   {onNotice}
-                  onedit={(mutate) => {
-                    onBeforeChange?.();
-                    mutate(item.course);
+                  onedit={(mutate, label, mergeKey) => {
+                    runAction(
+                      label,
+                      () => mutate(item.course),
+                      mergeKey === undefined
+                        ? undefined
+                        : { key: `course:${courseKeyOf(item.course)}:${mergeKey}` }
+                    );
                     onChange?.();
                   }}
                 />

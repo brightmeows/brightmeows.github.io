@@ -9,6 +9,7 @@
   import InlineEmpty from "#lib/components/ui/InlineEmpty.svelte";
   import { btnDisclosure } from "#lib/constants/ui-classes.js";
   import type { EditorNotice } from "#lib/controllers/editor.js";
+  import type { RunHistoryAction } from "#lib/data/table-model-history.svelte.js";
   import { m } from "#lib/paraglide/messages.js";
 
   /**
@@ -35,6 +36,8 @@
     levelRefLoadState?: "idle" | "loading" | "done" | "not-found" | "error";
     disabled?: boolean;
     onchange?: (() => void) | undefined;
+    /** 动作事务入口（等级顺序编辑的更改记录）。 */
+    runAction: RunHistoryAction;
     /** 删除类撤销通知的出口（dock notice 区渲染撤销按钮）；缺省不通知。 */
     onNotice?: ((notice: EditorNotice) => void) | undefined;
   }
@@ -52,6 +55,7 @@
     levelRefLoadState = $bindable("idle"),
     disabled = false,
     onchange,
+    runAction,
     onNotice = undefined,
   }: Props = $props();
 
@@ -180,7 +184,7 @@
       class={editing ? "border-t border-white-10 pt-3" : "border-t border-white-10 pt-2"}
     >
       {#if editing}
-        <LevelOrderEditor bind:levels {disabled} {onchange} {onNotice} />
+        <LevelOrderEditor bind:levels {disabled} {onchange} {runAction} {onNotice} />
       {:else if levels.length > 0}
         <div class="flex flex-wrap gap-2">
           {#each levels as level (level)}

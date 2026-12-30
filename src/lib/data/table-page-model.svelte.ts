@@ -28,7 +28,7 @@ import {
   formatClock,
   type DraftLifecycle,
 } from "#lib/data/table-model-drafts.svelte.js";
-import { createHistoryLifecycle } from "#lib/data/table-model-history.svelte.js";
+import { createHistoryLifecycle, type EditSnapshot } from "#lib/data/table-model-history.svelte.js";
 import { createTableLoader } from "#lib/data/table-model-loader.svelte.js";
 import { m } from "#lib/paraglide/messages.js";
 import { downloadTextFile } from "#lib/utils/infra/download.js";
@@ -74,7 +74,11 @@ export interface TableModelInput {
 }
 
 /** 保存成功后的基线快照：取实际提交的 header 与 data，不用完成时的当前模型。 */
-function savedSnapshot(header: Record<string, unknown>, data: Record<string, unknown>[]) {
+function savedSnapshot(
+  header: Record<string, unknown>,
+  data: Record<string, unknown>[],
+  baselineUpdatedAt: string | undefined
+) {
   const savedHeader = editorHeaderState(header);
   return {
     name: savedHeader.name,
@@ -83,7 +87,9 @@ function savedSnapshot(header: Record<string, unknown>, data: Record<string, unk
     headerMode: savedHeader.mode,
     levels: savedHeader.levels,
     entries: data,
+    extraHeader: savedHeader.extra,
     course: savedHeader.courseModel,
+    baselineUpdatedAt,
   };
 }
 
@@ -98,6 +104,28 @@ async function askConfirm(
   choice: ((message: string) => Promise<boolean>) | undefined
 ): Promise<boolean> {
   return choice !== undefined ? choice(message) : window.confirm(message);
+}
+
+/** 组装编辑会话快照：头部四字段按名收成对象，其余字段类型互异防错位。 */
+function editSnapshot(
+  header: { name: string; symbol: string; tag: string; headerMode: string },
+  levels: string[],
+  entries: ChartData[],
+  extraHeader: Record<string, unknown>,
+  course: CourseModel,
+  baselineUpdatedAt: string | undefined
+): EditSnapshot {
+  return {
+    name: header.name,
+    symbol: header.symbol,
+    tag: header.tag,
+    headerMode: header.headerMode,
+    levels,
+    entries,
+    extraHeader,
+    course,
+    baselineUpdatedAt,
+  };
 }
 
 /**
@@ -226,7 +254,15 @@ export function createTableModel(input: TableModelInput) {
 
   // ---- 编辑会话历史子模型（快照栈、基线与脏标记派生；语义见 table-model-history） ----
   const historyDomain = createHistoryLifecycle({
-    current: () => ({ name, symbol, tag, headerMode, levels, entries, course: courseModel }),
+    current: () =>
+      editSnapshot(
+        { name, symbol, tag, headerMode },
+        levels,
+        entries,
+        extraHeader,
+        courseModel,
+        baselineUpdatedAt
+      ),
     apply: (snapshot) => {
       // 直写模型状态绕公共 setter：setter 会把应用动作再压栈产生自环
       name = snapshot.name;
@@ -235,7 +271,9 @@ export function createTableModel(input: TableModelInput) {
       headerMode = snapshot.headerMode;
       levels = snapshot.levels;
       entries = snapshot.entries;
+      extraHeader = snapshot.extraHeader;
       courseModel = snapshot.course;
+      baselineUpdatedAt = snapshot.baselineUpdatedAt;
     },
     baselineAbsentDirty: () => createMode && draftDataActive,
     baselineReady: () => ready && !draftDataActive,
@@ -243,7 +281,6 @@ export function createTableModel(input: TableModelInput) {
       if (notice?.kind === "ok") notice = null;
     },
     onBaseline: () => {
-      // 回到基线：无未保存修改，旧草稿一并清掉
       drafts.markSaved();
       void deleteDraft(draftKey);
     },
@@ -260,7 +297,6 @@ export function createTableModel(input: TableModelInput) {
     courseModel = state.courseModel;
     extraHeader = state.extra;
   }
-
   function buildHeader(): Record<string, unknown> {
     return buildEditorHeader(
       { name, symbol, tag, mode: headerMode },
@@ -268,11 +304,6 @@ export function createTableModel(input: TableModelInput) {
       serializeCourse(courseModel),
       extraHeader
     );
-  }
-
-  function markDirty(): void {
-    // 脏标记由基线比较派生；error/warn 常驻到被新通知替换，ok 类随下一次编辑清除
-    if (notice?.kind === "ok") notice = null;
   }
 
   /** 草稿内容套用到模型（草稿侧的落账在 createDraftLifecycle.restore）。 */
@@ -284,7 +315,6 @@ export function createTableModel(input: TableModelInput) {
     draftDataActive = true;
     notice = null;
   }
-
   function buildDraftPayload(): DraftPayload {
     return {
       header: buildHeader(),
@@ -371,7 +401,7 @@ export function createTableModel(input: TableModelInput) {
       if (outcome.kind === "saved") {
         if (outcome.nextBaseline !== undefined) baselineUpdatedAt = outcome.nextBaseline;
         drafts.markSaved();
-        historyDomain.commitBaseline(savedSnapshot(plan.header, plan.data));
+        historyDomain.commitBaseline(savedSnapshot(plan.header, plan.data, baselineUpdatedAt));
         notice = { kind: "ok", text: m["editor.save.done"]({ count: outcome.count }) };
       } else {
         notice = { kind: "error", text: outcome.text };
@@ -442,51 +472,53 @@ export function createTableModel(input: TableModelInput) {
     }
   }
 
-  function retryData(): void {
-    draftDataActive = false;
-    loader.retryData();
-  }
-
-  function retryAll(): void {
-    draftDataActive = false;
-    loader.retryAll();
-  }
-
   return {
     // 模型（可写字段：编辑表单经 bind 双向）
     get name() {
       return name;
     },
     set name(v: string) {
-      historyDomain.captureForUndo("header.name");
+      historyDomain.captureForUndo({
+        label: m["editor.action.header_name"](),
+        key: "header.name",
+      });
       name = v;
     },
     get symbol() {
       return symbol;
     },
     set symbol(v: string) {
-      historyDomain.captureForUndo("header.symbol");
+      historyDomain.captureForUndo({
+        label: m["editor.action.header_symbol"](),
+        key: "header.symbol",
+      });
       symbol = v;
     },
     get tag() {
       return tag;
     },
     set tag(v: string) {
-      historyDomain.captureForUndo("header.tag");
+      historyDomain.captureForUndo({
+        label: m["editor.action.header_tag"](),
+        key: "header.tag",
+      });
       tag = v;
     },
     get headerMode() {
       return headerMode;
     },
     set headerMode(v: string) {
-      historyDomain.captureForUndo("header.mode");
+      historyDomain.captureForUndo({
+        label: m["editor.action.header_mode"](),
+        key: "header.mode",
+      });
       headerMode = v;
     },
     get levels() {
       return levels;
     },
     set levels(v: string[]) {
-      historyDomain.captureForUndo();
+      historyDomain.captureForUndo({ label: m["editor.action.levels_paste"]() });
       levels = v;
     },
     get extraHeader() {
@@ -499,14 +531,14 @@ export function createTableModel(input: TableModelInput) {
       return courseModel;
     },
     set courseModel(v: CourseModel) {
-      historyDomain.captureForUndo();
+      historyDomain.captureForUndo({ label: m["editor.action.course_fallback"]() });
       courseModel = v;
     },
     get entries() {
       return entries;
     },
     set entries(v: ChartData[]) {
-      historyDomain.captureForUndo();
+      historyDomain.captureForUndo({ label: m["editor.action.entries_edit"]() });
       entries = v;
     },
     get levelHints() {
@@ -557,8 +589,14 @@ export function createTableModel(input: TableModelInput) {
       return kind;
     },
     loadHeader: loader.loadHeader,
-    retryData,
-    retryAll,
+    retryData: () => {
+      draftDataActive = false;
+      loader.retryData();
+    },
+    retryAll: () => {
+      draftDataActive = false;
+      loader.retryAll();
+    },
     // 派生展示
     get headerRecord() {
       return headerRecord;
@@ -573,17 +611,23 @@ export function createTableModel(input: TableModelInput) {
     get dirty() {
       return historyDomain.isDirty;
     },
-    // 编辑会话历史（快照栈；captureForUndo 供 mutator 原地改的组件显式压栈）
+    // 编辑会话历史（快照栈；完整时间线视图数据经 historyView 暴露）
     get canUndo() {
       return historyDomain.canUndo;
     },
     get canRedo() {
       return historyDomain.canRedo;
     },
-    captureForUndo: historyDomain.captureForUndo,
+    get historyView() {
+      return historyDomain.historyView;
+    },
+    action: historyDomain.runAction,
     // 保存规划与提交期间冻结撤销/重做，快捷键与面板按钮共用此入口。
     undo: () => historyAction(saving, historyDomain.undo),
     redo: () => historyAction(saving, historyDomain.redo),
+    jumpHistory: (applied: number) =>
+      historyAction(saving, () => historyDomain.jumpToApplied(applied)),
+    restoreBaseline: () => historyAction(saving, historyDomain.restoreBaseline),
     get busy() {
       return busy;
     },
@@ -602,7 +646,10 @@ export function createTableModel(input: TableModelInput) {
     set notice(v: EditorNotice | null) {
       notice = v;
     },
-    markDirty,
+    // 脏标记由基线比较派生；error/warn 常驻到被新通知替换，ok 类随下一次编辑清除
+    markDirty: () => {
+      if (notice?.kind === "ok") notice = null;
+    },
     restorePendingDraft: drafts.restorePending,
     discardPendingDraft: drafts.discardPending,
     discardEdits,
@@ -647,6 +694,7 @@ export type EntriesPanelModel = Pick<
   | "loadBytes"
   | "retryData"
   | "markDirty"
+  | "action"
   | "notice"
 > & {
   /** 暂存篮只暴露勾选集合与整包套用代际，adopt/reset 等生命周期不入面。 */

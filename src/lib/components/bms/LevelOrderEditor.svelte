@@ -12,6 +12,7 @@
 
   import { btnGhost, btnIcon, btnIconDanger, inputEditorBase } from "#lib/constants/ui-classes.js";
   import type { EditorNotice } from "#lib/controllers/editor.js";
+  import type { RunHistoryAction } from "#lib/data/table-model-history.svelte.js";
   import { m } from "#lib/paraglide/messages.js";
   import { createDragList } from "#lib/utils/ui/dnd-list.svelte.js";
 
@@ -25,6 +26,8 @@
     levels: string[];
     disabled?: boolean;
     onchange?: (() => void) | undefined;
+    /** 动作事务入口：一次用户动作一条更改记录（同键连续输入可合并）。 */
+    runAction: RunHistoryAction;
     /** 删除类撤销通知的出口（dock notice 区渲染撤销按钮）；缺省不通知。 */
     onNotice?: ((notice: EditorNotice) => void) | undefined;
   }
@@ -33,6 +36,7 @@
     levels = $bindable([]),
     disabled = false,
     onchange,
+    runAction,
     onNotice = undefined,
   }: Props = $props();
 
@@ -42,7 +46,7 @@
 
   const dnd = createDragList({
     enabled: () => !disabled,
-    onMove: (from, to) => commit(moveItem(levels, from, to)),
+    onMove: (from, to) => moveLevel(from, to - from),
   });
 
   function commit(next: string[]): void {
@@ -50,16 +54,25 @@
     onchange?.();
   }
 
+  function moveLevel(index: number, delta: number): void {
+    runAction(m["editor.action.levels_move"](), () =>
+      commit(moveItem(levels, index, index + delta))
+    );
+  }
+
   function handleAdd(): void {
-    const next = addLevel(levels, newLevel);
+    const level = newLevel.trim();
+    const next = addLevel(levels, level);
     if (next.length === levels.length) return;
     newLevel = "";
-    commit(next);
+    runAction(m["editor.action.levels_add"]({ level }), () => commit(next));
   }
 
   function handleRemove(index: number): void {
     const removed = levels[index];
-    commit(removeLevelAt(levels, index));
+    runAction(m["editor.action.levels_remove"]({ level: removed ?? "" }), () =>
+      commit(removeLevelAt(levels, index))
+    );
     if (removed !== undefined) {
       onNotice?.({
         kind: "ok",
@@ -74,7 +87,7 @@
   }
 
   function applyTextMode(): void {
-    commit(textToLevelOrder(textValue) ?? []);
+    runAction(m["editor.action.levels_paste"](), () => commit(textToLevelOrder(textValue) ?? []));
     textMode = false;
   }
 </script>
@@ -124,7 +137,7 @@
             {disabled}
             title={m["editor.level.order_move_up"]()}
             aria-label={m["editor.level.order_move_up"]()}
-            onclick={() => commit(moveItem(levels, index, index - 1))}
+            onclick={() => moveLevel(index, -1)}
           >
             <ChevronUp class="size-4" aria-hidden="true" />
           </button>
@@ -134,7 +147,7 @@
             {disabled}
             title={m["editor.level.order_move_down"]()}
             aria-label={m["editor.level.order_move_down"]()}
-            onclick={() => commit(moveItem(levels, index, index + 1))}
+            onclick={() => moveLevel(index, 1)}
           >
             <ChevronDown class="size-4" aria-hidden="true" />
           </button>

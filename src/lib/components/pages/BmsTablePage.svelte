@@ -24,11 +24,12 @@
    * 显隐条是随文档流的裸按钮行，编辑态显隐条包 GlassPanel 并 sticky 在顶栏
    * 下方，大表表头经 --entries-sticky-top 让到条下。panes 经 PageShell 的
    * paneKeys 按卡 id 键控，增删分区不重挂载其余卡。标题区 hero
-   * 承载标题、符号 meta 与一行常用动作（镜像表的返回列表、原链接与复制导入链接；
-   * 可编辑查看态的编辑主按钮加复制导入链接、查看 header.json、查看 data.json，
-   * 编辑态主按钮切回预览；
+   * 承载标题、符号 meta 与按模式分叉的一行动作：查看态保留镜像返回列表/原链接、
+   * 复制导入链接、header/data JSON 链接与有写资格时的编辑主按钮；编辑态整行换成
+   * 保存（仅共享表作者/新表，自托管无保存通道不渲染）、放弃更改、更改记录列表与
+   * 撤销/重做图标按钮——复制/JSON/镜像链接只在查看态，预览只留 dock 与 Ctrl/Cmd+E。
    * ghost 走 btnGhostMd，复制按钮以原生 title 携带完整导入地址，导入地址不明文
-   * 展示）。hero 之后可渲染一行收录声明（disclaimer prop，路由层拼 i18n 文案传入，
+   * 展示。hero 之后可渲染一行收录声明（disclaimer prop，路由层拼 i18n 文案传入，
    * 镜像表用，空则不渲染；组件不认领镜像专属文案）。编辑态整页文件拖拽按落点路由：
    * 段位行写入该段位，其余位置追加谱面条目。notice：成功类短时自动清除（带动作的
    * 跳过清除），warn/error 常驻到被替换。编辑态条目勾选即暂存，底部居中浮条承载
@@ -40,6 +41,10 @@
    * 编辑会话历史（撤销/重做，模型见 table-model-history）：输入框外 Ctrl+Z 与
    * Ctrl+Shift+Z 及 dock 面板按钮；脏标记由基线比较派生，回基线即视为无未保存
    * 修改（保存按钮隐去、旧草稿清掉）；保存成功清栈，undo 不可撤回已落库内容。
+   * 更改记录列表弹层（EditorHistoryDialog）以同一快照栈为时间线：每次用户动作一条
+   * 记录与一个撤销步，栈目保留显式操作名与时刻；点击操作行跳到该操作完成后的
+   * 状态，基线行恢复起始内容（含草稿恢复等栈空偏离基线场景），打开期间冻结页面
+   * 快捷键。
    */
   import {
     addChartToCourse,
@@ -64,12 +69,16 @@
   import Copy from "@lucide/svelte/icons/copy";
   import Download from "@lucide/svelte/icons/download";
   import ExternalLink from "@lucide/svelte/icons/external-link";
-  import Eye from "@lucide/svelte/icons/eye";
+  import History from "@lucide/svelte/icons/history";
   import ListChecks from "@lucide/svelte/icons/list-checks";
   import Pencil from "@lucide/svelte/icons/pencil";
   import Plus from "@lucide/svelte/icons/plus";
+  import Redo2 from "@lucide/svelte/icons/redo-2";
+  import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
+  import Save from "@lucide/svelte/icons/save";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
+  import Undo2 from "@lucide/svelte/icons/undo-2";
   import X from "@lucide/svelte/icons/x";
   import type { Component, Snippet } from "svelte";
   import { onMount, tick } from "svelte";
@@ -77,6 +86,7 @@
 
   import BmsDropOverlay, { type BmsDropTarget } from "#lib/components/bms/BmsDropOverlay.svelte";
   import CourseCard from "#lib/components/bms/CourseCard.svelte";
+  import EditorHistoryDialog from "#lib/components/bms/EditorHistoryDialog.svelte";
   import EntriesCard from "#lib/components/bms/EntriesCard.svelte";
   import HeaderCard from "#lib/components/bms/HeaderCard.svelte";
   import TableCardBar, { type TableCardBarItem } from "#lib/components/bms/TableCardBar.svelte";
@@ -87,6 +97,7 @@
   import { createConfirmDialog } from "#lib/components/ui/confirm-dialog.svelte.js";
   import ConfirmDialog from "#lib/components/ui/ConfirmDialog.svelte";
   import GlassPanel from "#lib/components/ui/GlassPanel.svelte";
+  import IconButton from "#lib/components/ui/IconButton.svelte";
   import LoadingProgress from "#lib/components/ui/LoadingProgress.svelte";
   import {
     btnDanger,
@@ -175,6 +186,9 @@
   /** 玻璃确认弹层：本页唯一实例，模型与编辑面板共用同一确认原语。 */
   const confirmDialog = createConfirmDialog();
 
+  /** 更改记录列表弹层开关：打开期间冻结页面快捷键。 */
+  let historyOpen = $state(false);
+
   /** 编辑意图：?edit=1 浅层路由；深链与刷新保持编辑态。 */
   let editIntent = $state(false);
 
@@ -220,6 +234,7 @@
   const createMode = $derived(session.session === "create");
   const dataReady = $derived(model.dataReady);
   const headerReady = $derived(model.headerReady);
+  const historyView = $derived(model.historyView);
   /** 查看态主按钮类别：无写资格的表返回 null，hero 与 dock 都不渲染主按钮。 */
   const primaryKind = $derived.by<"edit" | "local" | null>(() => {
     if (createMode) return "edit";
@@ -247,6 +262,9 @@
     if (session.session === "edit") return true;
     // 创建态保持与 editIntent 绑定：新表地址剥掉 ?edit=1 时照旧走查看分支
     return session.session === "create" && editIntent;
+  });
+  $effect(() => {
+    if (!isEdit) historyOpen = false;
   });
 
   function syncModeFromLocation(): void {
@@ -316,9 +334,13 @@
     );
   }
 
+  /** 弹层（确认或更改记录）打开时冻结页面快捷键：避免跨态落地或盖层下改内容。 */
+  function shortcutsBlocked(): boolean {
+    return confirmDialog.open || historyOpen;
+  }
+
   function handleKeydown(event: KeyboardEvent): void {
-    // 确认弹层打开时冻结页面快捷键：待确认操作不得被切模式打断后跨态落地
-    if (confirmDialog.open) return;
+    if (shortcutsBlocked()) return;
     if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
     if (event.key === "s" || event.key === "S") {
       if (event.shiftKey) return;
@@ -374,8 +396,10 @@
   function handleDataDrop(result: BmsDropResult): void {
     const fresh = splitNewEntries(model.entries, result.added);
     if (fresh.added.length > 0) {
-      model.entries = [...model.entries, ...fresh.added];
-      model.levelHints = { ...model.levelHints, ...result.hints };
+      model.action(m["editor.action.entries_add"]({ count: fresh.added.length }), () => {
+        model.entries = [...model.entries, ...fresh.added];
+        model.levelHints = { ...model.levelHints, ...result.hints };
+      });
       model.markDirty();
     }
     model.notice = {
@@ -399,10 +423,11 @@
     const addedCount = fresh.added.length;
     const skippedCount = result.skipped + fresh.skipped;
     if (addedCount > 0) {
-      model.captureForUndo();
-      for (const ref of fresh.added) {
-        addChartToCourse(model.courseModel, target.groupIndex, target.courseIndex, ref);
-      }
+      model.action(m["editor.action.entry_to_course"]({ name: target.label }), () => {
+        for (const ref of fresh.added) {
+          addChartToCourse(model.courseModel, target.groupIndex, target.courseIndex, ref);
+        }
+      });
       model.markDirty();
     }
     const missing = splitNewEntries(model.entries, result.added).added;
@@ -422,8 +447,10 @@
         run: () => {
           const { added, skipped } = splitNewEntries(model.entries, missing);
           if (added.length > 0) {
-            model.entries = [...model.entries, ...added];
-            model.levelHints = { ...model.levelHints, ...hints };
+            model.action(m["editor.action.entries_add"]({ count: added.length }), () => {
+              model.entries = [...model.entries, ...added];
+              model.levelHints = { ...model.levelHints, ...hints };
+            });
             model.markDirty();
           }
           model.notice = {
@@ -465,11 +492,10 @@
   function barAssign(): void {
     if (barLevelChoice === BAR_LEVEL_NONE || barStagedCount === 0) return;
     const parsed = parseLevelFilterOption(barLevelChoice);
-    model.entries = assignLevel(
-      model.entries,
-      [...model.staging.staged],
-      parsed.kind === "level" ? parsed.level : ""
-    );
+    const level = parsed.kind === "level" ? parsed.level : "";
+    model.action(m["editor.action.entries_assign"](), () => {
+      model.entries = assignLevel(model.entries, [...model.staging.staged], level);
+    });
     barLevelChoice = BAR_LEVEL_NONE;
     model.markDirty();
     model.notice = null;
@@ -478,7 +504,9 @@
   function barDelete(): void {
     const count = barStagedCount;
     if (count === 0) return;
-    model.entries = removeIndices(model.entries, [...model.staging.staged]);
+    model.action(m["editor.action.entries_remove"]({ count }), () => {
+      model.entries = removeIndices(model.entries, [...model.staging.staged]);
+    });
     model.markDirty();
     model.notice = { kind: "ok", text: m["editor.undo.entries_deleted"]({ count }) };
   }
@@ -505,7 +533,11 @@
       target.courseIndex,
       refs
     );
-    model.courseModel = result.model;
+    if (result.added > 0) {
+      model.action(m["editor.action.entry_to_course"]({ name: target.label }), () => {
+        model.courseModel = result.model;
+      });
+    }
     model.markDirty();
     model.notice =
       result.added === 0
@@ -847,6 +879,23 @@
 {/if}
 
 <ConfirmDialog dialog={confirmDialog} />
+<EditorHistoryDialog
+  open={historyOpen}
+  undo={historyView.undo}
+  redo={historyView.redo}
+  dirty={historyView.dirty}
+  hasBaseline={historyView.hasBaseline}
+  saving={model.saving}
+  onClose={() => (historyOpen = false)}
+  onJump={(applied) => {
+    model.jumpHistory(applied);
+    historyOpen = false;
+  }}
+  onRestoreBaseline={() => {
+    model.restoreBaseline();
+    historyOpen = false;
+  }}
+/>
 
 <!-- 编辑态全页拖拽接收：与导入折叠段的拖拽区共用同一管线 -->
 {#if isEdit && dataReady}
@@ -974,20 +1023,59 @@
 {/snippet}
 
 {#snippet heroActions()}
-  {#if route.kind === "mirror"}
-    <a class={btnGhostMd} href={resolve("/bms/table/mirror")}>
-      <ArrowLeft class="size-4 shrink-0" aria-hidden="true" />
-      {m["mirror.back_to_list"]()}
-    </a>
-  {/if}
   {#if isEdit}
-    {#if !createMode}
-      <button class={btnPrimary} type="button" onclick={() => handleDockSetMode("view")}>
-        <Eye class="size-4 shrink-0" aria-hidden="true" />
-        {m["editor.dock.preview"]()}
+    {#if sharedMode && sharedCanWrite}
+      <button
+        class={btnPrimary}
+        type="button"
+        disabled={!model.canSave || model.busy || model.saving}
+        title={!dataReady ? m["editor.partial.edit_disabled"]() : undefined}
+        onclick={() => void model.save()}
+      >
+        <Save class="size-4 shrink-0" aria-hidden="true" />
+        {model.saveLabel}
       </button>
     {/if}
+    <button
+      class={btnGhostMd}
+      type="button"
+      disabled={(!model.dirty && !model.staging.dirty) || model.busy || model.saving}
+      onclick={() => void model.discardEdits()}
+    >
+      <RotateCcw class="size-4 shrink-0" aria-hidden="true" />
+      {m["editor.discard.unsaved"]()}
+    </button>
+    <button class={btnGhostMd} type="button" onclick={() => (historyOpen = true)}>
+      <History class="size-4 shrink-0" aria-hidden="true" />
+      {m["editor.history.title"]()}
+    </button>
+    <IconButton
+      skin="outline"
+      size="md"
+      ariaLabel={m["editor.undo.undo"]()}
+      title={m["editor.undo.undo"]()}
+      disabled={!model.canUndo || model.saving}
+      onclick={() => model.undo()}
+    >
+      <Undo2 class="size-4" aria-hidden="true" />
+    </IconButton>
+    <IconButton
+      skin="outline"
+      size="md"
+      ariaLabel={m["editor.undo.redo"]()}
+      title={m["editor.undo.redo"]()}
+      disabled={!model.canRedo || model.saving}
+      onclick={() => model.redo()}
+    >
+      <Redo2 class="size-4" aria-hidden="true" />
+    </IconButton>
   {:else}
+    {#if route.kind === "mirror"}
+      <a class={btnGhostMd} href={resolve("/bms/table/mirror")}>
+        <ArrowLeft class="size-4 shrink-0" aria-hidden="true" />
+        {m["mirror.back_to_list"]()}
+      </a>
+    {/if}
     {#if showPrimary}
       <button
         class={btnPrimary}
@@ -1000,45 +1088,45 @@
         {primaryLabel}
       </button>
     {/if}
-  {/if}
-  {#if importUrl !== null}
-    <button
-      class={!isEdit && !showPrimary ? btnPrimary : btnGhostMd}
-      type="button"
-      title={importUrl}
-      onclick={copyImportUrl}
-    >
-      {#if cb.copied}
-        <Check class="size-4 shrink-0 text-success" aria-hidden="true" />
-      {:else if cb.failed}
-        <TriangleAlert class="size-4 shrink-0 text-error" aria-hidden="true" />
-      {:else}
-        <Copy class="size-4 shrink-0" aria-hidden="true" />
-      {/if}
-      {cb.copied
-        ? m["common.copied"]()
-        : cb.failed
-          ? m["common.copy_failed"]()
-          : m["table.view.copy_import"]()}
-    </button>
-  {/if}
-  {#if route.kind === "mirror" && sourceUrl !== undefined && sourceUrl !== ""}
-    <a class={btnGhostMd} href={sourceUrl} target="_blank" rel="noopener noreferrer">
-      {m["mirror.original_link"]()}
-      <ExternalLink class="size-4 shrink-0" aria-hidden="true" />
-    </a>
-  {/if}
-  {#if headerUrl !== null}
-    <a class={btnGhostMd} href={headerUrl} target="_blank" rel="noopener noreferrer">
-      {m["table.view.header"]()}
-      <ExternalLink class="size-4 shrink-0" aria-hidden="true" />
-    </a>
-  {/if}
-  {#if dataReady && model.dataFetchUrl !== null}
-    <a class={btnGhostMd} href={model.dataFetchUrl} target="_blank" rel="noopener noreferrer">
-      {m["table.view.data"]()}
-      <ExternalLink class="size-4 shrink-0" aria-hidden="true" />
-    </a>
+    {#if importUrl !== null}
+      <button
+        class={!showPrimary ? btnPrimary : btnGhostMd}
+        type="button"
+        title={importUrl}
+        onclick={copyImportUrl}
+      >
+        {#if cb.copied}
+          <Check class="size-4 shrink-0 text-success" aria-hidden="true" />
+        {:else if cb.failed}
+          <TriangleAlert class="size-4 shrink-0 text-error" aria-hidden="true" />
+        {:else}
+          <Copy class="size-4 shrink-0" aria-hidden="true" />
+        {/if}
+        {cb.copied
+          ? m["common.copied"]()
+          : cb.failed
+            ? m["common.copy_failed"]()
+            : m["table.view.copy_import"]()}
+      </button>
+    {/if}
+    {#if route.kind === "mirror" && sourceUrl !== undefined && sourceUrl !== ""}
+      <a class={btnGhostMd} href={sourceUrl} target="_blank" rel="noopener noreferrer">
+        {m["mirror.original_link"]()}
+        <ExternalLink class="size-4 shrink-0" aria-hidden="true" />
+      </a>
+    {/if}
+    {#if headerUrl !== null}
+      <a class={btnGhostMd} href={headerUrl} target="_blank" rel="noopener noreferrer">
+        {m["table.view.header"]()}
+        <ExternalLink class="size-4 shrink-0" aria-hidden="true" />
+      </a>
+    {/if}
+    {#if dataReady && model.dataFetchUrl !== null}
+      <a class={btnGhostMd} href={model.dataFetchUrl} target="_blank" rel="noopener noreferrer">
+        {m["table.view.data"]()}
+        <ExternalLink class="size-4 shrink-0" aria-hidden="true" />
+      </a>
+    {/if}
   {/if}
 {/snippet}
 
@@ -1047,7 +1135,7 @@
     clamp={false}
     titleText={model.pageTitle}
     meta={model.symbol.trim() !== "" ? m["table.page.symbol"]({ symbol: model.symbol }) : undefined}
-    actions={headerReady && !createMode ? heroActions : undefined}
+    actions={headerReady && (isEdit || !createMode) ? heroActions : undefined}
   >
     {#snippet title()}
       {#if isEdit}
@@ -1212,6 +1300,7 @@
       onChange={model.markDirty}
       onNotice={(value: EditorNotice | null) => (model.notice = value)}
       confirm={(message) => confirmDialog.ask(message, { destructive: true })}
+      runAction={model.action}
     />
   {/if}
 {/snippet}

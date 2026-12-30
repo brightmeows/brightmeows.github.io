@@ -44,6 +44,7 @@
     | "dataReady"
     | "notice"
     | "markDirty"
+    | "action"
   >;
 </script>
 
@@ -62,6 +63,7 @@
     bind:levelRefLoadState
     {management}
     onChange={model.markDirty}
+    runAction={model.action}
     onNotice={(value: EditorNotice) => (model.notice = value)}
   />
 {/snippet}

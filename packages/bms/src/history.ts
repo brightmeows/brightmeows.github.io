@@ -9,12 +9,22 @@
  * 再编辑是新操作，不作合并）。
  */
 
-/** 单条栈目：快照与合并键（键 undefined 表示不参与合并）。 */
+/** 操作元数据：展示用操作名与同键连续输入的合并键。 */
+export interface HistoryOp {
+  /** 展示用操作名（显式操作标签，如“删除 3 条条目”）。 */
+  label: string;
+  /** 合并键（如字段路径）；同键且窗口内的连续输入合并为一条；undefined 不合并。 */
+  key?: string | undefined;
+}
+
+/** 单条栈目：快照、操作元数据与时刻。 */
 export interface HistoryEntry<S> {
   snapshot: S;
   /** 操作来源键（如字段路径）；同键且窗口内的连续输入合并为一条。 */
   key: string | undefined;
-  /** 压栈时刻（宿主时钟，毫秒）；仅参与窗口比较。 */
+  /** 展示用操作名；撤销/重做移动条目时原样保留。 */
+  label: string;
+  /** 压栈时刻（宿主时钟，毫秒）；仅参与窗口比较，撤销/重做保留。 */
   at: number;
 }
 
@@ -53,28 +63,28 @@ export function canRedo<S>(state: HistoryState<S>): boolean {
 export function pushSnapshot<S>(
   state: HistoryState<S>,
   snapshot: S,
-  mergeKey: string | undefined,
+  op: HistoryOp,
   now: number,
   limit: number = UNDO_STACK_LIMIT
 ): HistoryState<S> {
   const top = state.undo.at(-1);
   if (
-    mergeKey !== undefined &&
+    op.key !== undefined &&
     state.redo.length === 0 &&
     top !== undefined &&
-    top.key === mergeKey &&
+    top.key === op.key &&
     now - top.at < UNDO_MERGE_WINDOW_MS
   ) {
     const undo = state.undo.slice(0, -1);
-    undo.push({ snapshot: top.snapshot, key: top.key, at: now });
+    undo.push({ snapshot: top.snapshot, key: top.key, label: op.label, at: now });
     return { undo, redo: state.redo };
   }
-  const undo = [...state.undo, { snapshot, key: mergeKey, at: now }];
+  const undo = [...state.undo, { snapshot, key: op.key, label: op.label, at: now }];
   if (undo.length > limit) undo.splice(0, undo.length - limit);
   return { undo, redo: [] };
 }
 
-/** 撤销：弹出栈顶为恢复目标，当前态入 redo。栈空返回 undefined。 */
+/** 撤销：弹出栈顶为恢复目标，当前态连同操作元数据入 redo。栈空返回 undefined。 */
 export function undoSnapshot<S>(
   state: HistoryState<S>,
   current: S
@@ -84,13 +94,13 @@ export function undoSnapshot<S>(
   return {
     state: {
       undo: state.undo.slice(0, -1),
-      redo: [...state.redo, { snapshot: current, key: undefined, at: 0 }],
+      redo: [...state.redo, { snapshot: current, key: undefined, label: top.label, at: top.at }],
     },
     restore: top.snapshot,
   };
 }
 
-/** 重做：弹出 redo 栈顶为恢复目标，当前态入 undo。栈空返回 undefined。 */
+/** 重做：弹出 redo 栈顶为恢复目标，当前态连同操作元数据入 undo。栈空返回 undefined。 */
 export function redoSnapshot<S>(
   state: HistoryState<S>,
   current: S
@@ -99,9 +109,58 @@ export function redoSnapshot<S>(
   if (top === undefined) return undefined;
   return {
     state: {
-      undo: [...state.undo, { snapshot: current, key: undefined, at: 0 }],
+      undo: [...state.undo, { snapshot: current, key: undefined, label: top.label, at: top.at }],
       redo: state.redo.slice(0, -1),
     },
     restore: top.snapshot,
   };
+}
+
+/**
+ * 跳到“完成 applied 个操作”的状态：applied 为撤销栈剩余条目数（0 为基线，
+ * undo.length + redo.length 为最远未来态）。连续撤销/重做复用单步转移，
+ * 操作元数据与时刻原样迁移；当前态（等于 applied）与越界返回 undefined。
+ */
+export function jumpToApplied<S>(
+  state: HistoryState<S>,
+  current: S,
+  applied: number
+): { state: HistoryState<S>; restore: S } | undefined {
+  const currentApplied = state.undo.length;
+  const total = currentApplied + state.redo.length;
+  if (applied < 0 || applied > total || applied === currentApplied) return undefined;
+  let next = state;
+  let snapshot = current;
+  if (applied < currentApplied) {
+    for (let step = 0; step < currentApplied - applied; step += 1) {
+      const result = undoSnapshot(next, snapshot);
+      if (result === undefined) return undefined;
+      next = result.state;
+      snapshot = result.restore;
+    }
+  } else {
+    for (let step = 0; step < applied - currentApplied; step += 1) {
+      const result = redoSnapshot(next, snapshot);
+      if (result === undefined) return undefined;
+      next = result.state;
+      snapshot = result.restore;
+    }
+  }
+  return { state: next, restore: snapshot };
+}
+
+/**
+ * 把当前全部已应用操作移入 redo（undo 清空），栈目元数据与时刻照常迁移；
+ * 不返回恢复快照——真实基线内容可能不在栈底（草稿恢复、栈满裁剪），由宿主提供。
+ */
+export function rewindAll<S>(state: HistoryState<S>, current: S): HistoryState<S> {
+  let next = state;
+  let snapshot = current;
+  for (let step = state.undo.length; step > 0; step -= 1) {
+    const result = undoSnapshot(next, snapshot);
+    if (result === undefined) break;
+    next = result.state;
+    snapshot = result.restore;
+  }
+  return next;
 }

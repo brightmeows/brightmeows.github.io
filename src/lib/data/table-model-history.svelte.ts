@@ -2,9 +2,12 @@ import { serializeCourse, type CourseModel } from "@brightmeows/bms/course";
 import type { ChartData } from "@brightmeows/bms/format";
 import {
   emptyHistory,
+  jumpToApplied as jumpAppliedState,
   pushSnapshot,
   redoSnapshot,
+  rewindAll,
   undoSnapshot,
+  type HistoryOp,
   type HistoryState,
 } from "@brightmeows/bms/history";
 import { untrack } from "svelte";
@@ -22,13 +25,34 @@ export interface EditSnapshot {
   headerMode: string;
   levels: string[];
   entries: ChartData[];
+  extraHeader: Record<string, unknown>;
   course: CourseModel;
+  baselineUpdatedAt: string | undefined;
 }
 
 /** 基线：进入编辑或最近保存的内容参照；course 预序列化供脏比较。 */
 export interface BaselineSnapshot extends EditSnapshot {
   courseSerialized: string;
+  extraHeaderSerialized: string;
 }
+
+/** 时间线单行视图数据（操作名与时刻）。 */
+export interface HistoryEntryView {
+  label: string;
+  at: number;
+}
+
+/** 动作级事务选项：同键连续输入可合并为一条。 */
+export interface RunHistoryActionOptions {
+  key?: string | undefined;
+}
+
+/** 动作级事务入口：进入时抓一次前置快照，函数内的 setter 写入不再单独压栈。 */
+export type RunHistoryAction = (
+  label: string,
+  run: () => void,
+  options?: RunHistoryActionOptions
+) => void;
 
 export interface HistoryLifecycleDeps {
   /** 读取当前模型现值（course 按引用传，供序列化追踪深层变更；不做代理打破）。 */
@@ -45,6 +69,86 @@ export interface HistoryLifecycleDeps {
   onBaseline: () => void;
 }
 
+/**
+ * 动作事务记录器：动作内 setter 的自动压栈退让给事务入口的一次快照；
+ * 嵌套事务并入外层，失败（抛错）不落记录。
+ */
+function createActionRecorder(
+  capture: () => EditSnapshot,
+  read: () => HistoryState<EditSnapshot>,
+  write: (next: HistoryState<EditSnapshot>) => void
+) {
+  let inAction = false;
+
+  /** 操作前压当前快照进撤销栈；同键且静默窗口内的连续输入合并为一条。 */
+  function captureForUndo(op: HistoryOp): void {
+    if (inAction) return;
+    write(pushSnapshot(read(), capture(), op, Date.now()));
+  }
+
+  function runAction(label: string, run: () => void, options?: RunHistoryActionOptions): void {
+    if (inAction) {
+      run();
+      return;
+    }
+    const before = capture();
+    inAction = true;
+    let completed = false;
+    try {
+      run();
+      completed = true;
+    } finally {
+      inAction = false;
+      if (completed) {
+        write(pushSnapshot(read(), before, { label, key: options?.key }, Date.now()));
+      }
+    }
+  }
+
+  return { captureForUndo, runAction };
+}
+
+/**
+ * 脏标记比较（基线比较派生：undo 回基线即恢复“与线上一致”语义）。
+ * entries 的比较是引用相等：依赖“条目数组所有写入都整体换引用”的不变量
+ * （map/spread/removeIndices/moveItem，无原地元素改写；已核对全部写入口）。
+ * 引入原地改写路径时必须同步改这里，否则脏标记与草稿自动落盘会静默失效。
+ */
+function snapshotDirty(
+  current: EditSnapshot,
+  base: BaselineSnapshot | null,
+  absentDirty: boolean
+): boolean {
+  if (base === null) return absentDirty;
+  // buildEditorHeader 对核心文本字段 trim 后落库；基线可能来自已 trim 的保存
+  // 载荷，比较时两侧统一 trim，避免保存后因表单保留空白而永久判脏。
+  return (
+    current.name.trim() !== base.name.trim() ||
+    current.symbol.trim() !== base.symbol.trim() ||
+    current.tag.trim() !== base.tag.trim() ||
+    current.headerMode.trim() !== base.headerMode.trim() ||
+    current.levels.length !== base.levels.length ||
+    current.levels.some((level, index) => base.levels[index] !== level) ||
+    current.entries !== base.entries ||
+    JSON.stringify(serializeCourse(current.course)) !== base.courseSerialized ||
+    JSON.stringify(current.extraHeader) !== base.extraHeaderSerialized
+  );
+}
+
+/** 栈目到时间线视图行的映射。 */
+function toEntryView(entry: { label: string; at: number }): HistoryEntryView {
+  return { label: entry.label, at: entry.at };
+}
+
+/** 基线应用副本：course/extraHeader 克隆防原地编辑写穿，entries 保留引用供脏比较。 */
+function cloneBaseline(baseline: BaselineSnapshot): EditSnapshot {
+  return {
+    ...baseline,
+    extraHeader: $state.snapshot(baseline.extraHeader),
+    course: $state.snapshot(baseline.course),
+  };
+}
+
 /** 编辑会话历史子模型工厂（输入经 getter 保持响应式）。 */
 export function createHistoryLifecycle(deps: HistoryLifecycleDeps) {
   let history = $state<HistoryState<EditSnapshot>>(emptyHistory());
@@ -56,17 +160,24 @@ export function createHistoryLifecycle(deps: HistoryLifecycleDeps) {
   }
 
   function baselineOf(snapshot: EditSnapshot): BaselineSnapshot {
-    return { ...snapshot, courseSerialized: JSON.stringify(serializeCourse(snapshot.course)) };
+    return {
+      ...snapshot,
+      courseSerialized: JSON.stringify(serializeCourse(snapshot.course)),
+      extraHeaderSerialized: JSON.stringify(snapshot.extraHeader),
+    };
   }
 
   function captureBaseline(): BaselineSnapshot {
     return baselineOf(captureSnapshot());
   }
 
-  /** 操作前压当前快照进撤销栈；同键且静默窗口内的连续输入合并为一条。 */
-  function captureForUndo(key?: string): void {
-    history = pushSnapshot(history, captureSnapshot(), key, Date.now());
-  }
+  const recorder = createActionRecorder(
+    captureSnapshot,
+    () => history,
+    (next) => {
+      history = next;
+    }
+  );
 
   function applyAndSettle(snapshot: EditSnapshot): void {
     deps.apply(snapshot);
@@ -92,30 +203,39 @@ export function createHistoryLifecycle(deps: HistoryLifecycleDeps) {
     applyAndSettle(result.restore);
   }
 
-  // ---- 脏标记（基线比较派生：undo 回基线即恢复“与线上一致”语义） ----
-  // entries 的比较是引用相等：依赖“条目数组所有写入都整体换引用”的不变量
-  // （map/spread/removeIndices/moveItem，无原地元素改写；已核对全部写入口）。
-  // 引入原地改写路径时必须同步改这里，否则脏标记与草稿自动落盘会静默失效。
-  const isDirty = $derived.by(() => {
-    const base = baseline;
-    if (base === null) return deps.baselineAbsentDirty();
-    const current = deps.current();
-    // buildEditorHeader 对核心文本字段 trim 后落库；基线可能来自已 trim 的保存
-    // 载荷，比较时两侧统一 trim，避免保存后因表单保留空白而永久判脏。
-    return (
-      current.name.trim() !== base.name.trim() ||
-      current.symbol.trim() !== base.symbol.trim() ||
-      current.tag.trim() !== base.tag.trim() ||
-      current.headerMode.trim() !== base.headerMode.trim() ||
-      current.levels.length !== base.levels.length ||
-      current.levels.some((level, index) => base.levels[index] !== level) ||
-      current.entries !== base.entries ||
-      JSON.stringify(serializeCourse(current.course)) !== base.courseSerialized
-    );
-  });
+  /** 跳到完成 applied 个已应用操作的状态（applied ≥ 1）；基线恢复只走 restoreBaseline。 */
+  function jumpToApplied(applied: number): void {
+    if (applied <= 0) return;
+    const result = jumpAppliedState(history, captureSnapshot(), applied);
+    if (result === undefined) return;
+    history = result.state;
+    applyAndSettle(result.restore);
+  }
+
+  /** 恢复真实基线：已应用操作全部转入可重做区；草稿恢复等栈空场景也直接回基线（设计决策）。 */
+  function restoreBaseline(): void {
+    if (baseline === null) return;
+    history = rewindAll(history, captureSnapshot());
+    deps.apply(cloneBaseline(baseline));
+    deps.clearOkNotice();
+    if (!isDirty) deps.onBaseline();
+  }
+
+  const isDirty = $derived.by(() =>
+    snapshotDirty(deps.current(), baseline, deps.baselineAbsentDirty())
+  );
 
   const canUndoNow = $derived(history.undo.length > 0);
   const canRedoNow = $derived(history.redo.length > 0);
+  /** 时间线视图：undo 按时间正序，redo 反转为可重做的未来正序。 */
+  const historyUndoView = $derived(history.undo.map(toEntryView));
+  const historyRedoView = $derived([...history.redo].reverse().map(toEntryView));
+  const historyView = $derived({
+    undo: historyUndoView,
+    redo: historyRedoView,
+    dirty: isDirty,
+    hasBaseline: baseline !== null,
+  });
 
   // 远端（或种子）内容完整套用且未走草稿：记基线并清会话历史。
   // 草稿恢复不算基线，基线停留远端态，恢复后即为“有修改”。
@@ -145,18 +265,21 @@ export function createHistoryLifecycle(deps: HistoryLifecycleDeps) {
     get isDirty() {
       return isDirty;
     },
-    get baseline() {
-      return baseline;
-    },
     get canUndo() {
       return canUndoNow;
     },
     get canRedo() {
       return canRedoNow;
     },
-    captureForUndo,
+    get historyView() {
+      return historyView;
+    },
+    captureForUndo: recorder.captureForUndo,
+    runAction: recorder.runAction,
     undo,
     redo,
+    jumpToApplied,
+    restoreBaseline,
     commitBaseline,
     resetHistory,
   };
