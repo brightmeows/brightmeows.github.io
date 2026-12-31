@@ -33,8 +33,9 @@
    * disclaimer props，路由层拼 i18n 文案传入，镜像表用，空则不渲染；组件不认领
    * 镜像专属文案），随辅助区 gap-5 排布：挂在 hero 外会被 hero 的 pb-10 与外部
    * margin 叠出空档并贴住下方切换条。编辑态整页文件拖拽按落点路由：
-   * 段位行写入该段位，其余位置追加谱面条目。notice：成功类短时自动清除（带动作的
-   * 跳过清除），warn/error 常驻到被替换。编辑态条目勾选即暂存，底部居中浮条承载
+   * 段位行写入该段位，其余位置追加谱面条目。notice 走顶栏下方 toast：成功类短时
+   * 自动清除（带动作的跳过清除），warn/error 常驻可关；待恢复草稿走 hero 下方
+   * 页内横幅，两态都显示，恢复后自动进入编辑态。编辑态条目勾选即暂存，底部居中浮条承载
    * 落位动作（指派等级、加入段位、删除；见暂存浮条段），浮条渲染在玻璃卡外：
    * 卡片的 backdrop-filter 会劫持 fixed 后代的包含块。保存闸门：save/
    * saveAsSharedNow/Ctrl+S 都以 data 就绪为前置（加载中 entries 为空，误保存会
@@ -105,6 +106,7 @@
     btnDanger,
     btnGhost,
     btnGhostMd,
+    btnGhostSm,
     btnPrimary,
     btnPrimaryLarge,
   } from "#lib/constants/ui-classes.js";
@@ -224,6 +226,18 @@
   });
   const headerUrl = $derived(source.headerUrl);
 
+  /** 成功类 notice 的自动清除时延；带动作的成功类通知跳过自动清除，warn 与 error 常驻可关。 */
+  const NOTICE_OK_TTL_MS = 8000;
+
+  $effect(() => {
+    const notice = model.notice;
+    if (notice === null || notice.kind !== "ok" || notice.action !== undefined) return;
+    const timer = window.setTimeout(() => {
+      if (model.notice === notice) model.notice = null;
+    }, NOTICE_OK_TTL_MS);
+    return () => window.clearTimeout(timer);
+  });
+
   // 来源切换（共享表新建后拿到 R2 地址等）时重置等级参考状态，
   // 让 TableOverviewPanel 重新挂载 LevelRefTable 请求新来源。
   $effect(() => {
@@ -323,6 +337,12 @@
   function handlePrimary(): void {
     if (!dataReady || !showPrimary) return;
     handleDockSetMode("edit");
+  }
+
+  /** 横幅恢复草稿：查看态恢复后自动进入编辑态继续；编辑态就地恢复。 */
+  function restorePendingDraftFromBanner(): void {
+    model.restorePendingDraft();
+    if (!isEdit) handleDockSetMode("edit");
   }
 
   // ---- 键盘快捷键：Ctrl/Cmd+S 保存，Ctrl/Cmd+E 切换查看/编辑 ----
@@ -881,6 +901,45 @@
 {/if}
 
 <ConfirmDialog dialog={confirmDialog} />
+{#if model.notice !== null}
+  {const notice = model.notice}
+  <div
+    class="pointer-events-none fixed top-20 left-1/2 z-999 flex w-full max-w-xl -translate-x-1/2 flex-col items-center gap-2 px-4"
+  >
+    <div
+      class="glass-shadow-float pointer-events-auto flex w-full items-start gap-3 rounded-glass-md border bg-glass px-4 py-3 text-[0.9rem] backdrop-blur {notice.kind ===
+      'ok'
+        ? 'border-success/40 text-success'
+        : notice.kind === 'warn'
+          ? 'border-warning/40 text-warning-light'
+          : 'border-error/40 text-error'}"
+      role={notice.kind === "error" ? "alert" : "status"}
+    >
+      <div class="min-w-0 flex-1">
+        <p class="m-0">{notice.text}</p>
+        {#if notice.action !== undefined && isEdit}
+          <button
+            class="{btnGhostSm} mt-2"
+            type="button"
+            disabled={model.busy || model.saving}
+            onclick={notice.action.run}
+          >
+            {notice.action.label}
+          </button>
+        {/if}
+      </div>
+      <button
+        class="shrink-0 p-1 text-current opacity-70 transition-opacity duration-150 hover:opacity-100"
+        type="button"
+        aria-label={m["common.close"]()}
+        title={m["common.close"]()}
+        onclick={() => (model.notice = null)}
+      >
+        <X class="size-4" aria-hidden="true" />
+      </button>
+    </div>
+  </div>
+{/if}
 <EditorHistoryDialog
   open={historyOpen}
   undo={historyView.undo}
@@ -1174,6 +1233,28 @@
 {/snippet}
 
 {#snippet switcherPane()}
+  {#if model.pendingDraft !== null}
+    <div
+      class="mx-auto mb-4 flex w-full max-w-[1000px] flex-col gap-3 rounded-glass-sm border border-amber-300/40 bg-amber-300/10 px-4 py-3 text-[0.9rem] sm:flex-row sm:items-center sm:justify-between"
+    >
+      <div class="min-w-0">
+        <p class="font-semibold text-amber-200">{m["editor.draft.found_title"]()}</p>
+        <p class="mt-1 text-white-70">
+          {m["editor.draft.found_desc"]({ time: model.formatClock(model.pendingDraft.savedAt) })}
+        </p>
+      </div>
+      <div class="flex shrink-0 flex-wrap items-center gap-2">
+        <button class={btnPrimary} type="button" onclick={restorePendingDraftFromBanner}>
+          <History class="size-4 shrink-0" aria-hidden="true" />
+          {m["editor.draft.restore"]()}
+        </button>
+        <button class={btnGhostMd} type="button" onclick={() => void model.discardPendingDraft()}>
+          <Trash2 class="size-4 shrink-0" aria-hidden="true" />
+          {m["editor.draft.discard"]()}
+        </button>
+      </div>
+    </div>
+  {/if}
   {#if headerReady && actions}
     <div
       class="mx-auto mb-4 flex w-full max-w-[1000px] flex-wrap items-center justify-center gap-2"

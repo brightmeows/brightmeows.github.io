@@ -296,6 +296,8 @@
   "editor.discard.unsaved": "変更を破棄",
   "editor.discard.unsaved_confirm": "未保存の変更を破棄してオンラインの内容に戻しますか？",
   "editor.dock.collapse": "パネルを閉じる",
+  "editor.dock.hint_import": "「メニュー」からヘッダー / データをインポート",
+  "editor.dock.hint_menu": "テーブル操作・インポート・プレビューはこちら",
   "editor.dock.draft_pending": "復元待ちの下書き",
   "editor.dock.menu": "メニュー",
   "editor.dock.notice_error": "エラー",
