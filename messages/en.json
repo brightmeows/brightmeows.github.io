@@ -327,7 +327,7 @@
   "editor.cards.keep_one": "Keep at least one card visible.",
   "editor.entries.assign_hint": "Assign by file level ({count})",
   "editor.entries.assign_hint_done": "Assigned levels to {count} entries.",
-  "editor.entries.batch_apply": "Apply to selected",
+  "editor.entries.batch_actions": "Bulk actions",
   "editor.entries.batch_course_done": "Added {added} to “{name}”.",
   "editor.entries.batch_course_none": "Nothing to add (duplicates or missing hashes).",
   "editor.entries.batch_course_partial": "Added {added} to “{name}”, skipped {skipped} (duplicates or missing hashes).",
