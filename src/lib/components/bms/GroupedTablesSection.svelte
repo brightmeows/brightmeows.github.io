@@ -134,37 +134,54 @@
   }
 </script>
 
+{#snippet tagNav()}
+  <div class="flex flex-wrap items-start gap-x-5 gap-y-2">
+    {#each groups as g (g.tag1)}
+      <div class="flex flex-wrap items-center gap-2">
+        <button class={btnChip} type="button" onclick={() => scrollToTag1(g.tag1)}>
+          {g.tag1}
+        </button>
+        {#each g.subgroups as sg (sg.tag2)}
+          <button class={btnChip} type="button" onclick={() => scrollToTag2(g.tag1, sg.tag2)}>
+            {sg.tag2}
+            <span class={badgeCountMd}>
+              ({sg.items.length})
+            </span>
+          </button>
+        {/each}
+      </div>
+    {/each}
+  </div>
+{/snippet}
+
 {#if groups.length === 0}
   <EmptyState title={m["mirror.empty_title"]()} description={m["mirror.empty_desc"]()} />
 {:else}
   <div class="flex flex-col gap-3">
     <ScrollSyncGroup watchKeys={groups}>
       {#snippet children({ setRef })}
-        <DetailsPanel
-          summary={m["mirror.tag_nav"]()}
-          hint={m["mirror.tag_nav_hint"]({ count: groups.length })}
-          variant="plain"
-          sub={true}
-        >
-          <div class="flex flex-wrap items-center gap-2">
-            {#each groups as g (g.tag1)}
-              <button class={btnChip} type="button" onclick={() => scrollToTag1(g.tag1)}>
-                {g.tag1}
-              </button>
-              {#if g.subgroups.length > 0}
-                <span class="mx-1 text-white-40">|</span>
-              {/if}
-              {#each g.subgroups as sg (sg.tag2)}
-                <button class={btnChip} type="button" onclick={() => scrollToTag2(g.tag1, sg.tag2)}>
-                  {sg.tag2}
-                  <span class={badgeCountMd}>
-                    ({sg.items.length})
-                  </span>
-                </button>
-              {/each}
-            {/each}
-          </div>
-        </DetailsPanel>
+        <!-- 宽屏常显标签导航；窄屏整块标签墙过高，保留折叠以免把列表推到两屏之后 -->
+        <div class="hidden lg:block">
+          <DetailsPanel
+            summary={m["mirror.tag_nav"]()}
+            hint={m["mirror.tag_nav_hint"]({ count: groups.length })}
+            variant="plain"
+            sub={true}
+            collapsible={false}
+          >
+            {@render tagNav()}
+          </DetailsPanel>
+        </div>
+        <div class="lg:hidden">
+          <DetailsPanel
+            summary={m["mirror.tag_nav"]()}
+            hint={m["mirror.tag_nav_hint"]({ count: groups.length })}
+            variant="plain"
+            sub={true}
+          >
+            {@render tagNav()}
+          </DetailsPanel>
+        </div>
 
         <!-- 键盘滚动入口是响应式表格指南的强制项，region 非交互属 a11y 规则误报 -->
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
