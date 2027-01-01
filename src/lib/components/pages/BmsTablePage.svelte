@@ -32,7 +32,9 @@
    * 展示。hero 尾槽（PageHero 的 extra）承载健康警示与收录声明（healthNotice/
    * disclaimer props，路由层拼 i18n 文案传入，镜像表用，空则不渲染；组件不认领
    * 镜像专属文案），随辅助区 gap-5 排布：挂在 hero 外会被 hero 的 pb-10 与外部
-   * margin 叠出空档并贴住下方切换条。编辑态整页文件拖拽按落点路由：
+   * margin 叠出空档并贴住下方切换条。查看态展示未保存修改（dirty）时在 hero 下方
+   * 显示常驻全宽横幅，说明线上未更新并给继续编辑/保存/放弃入口；复制导入链接与
+   * header/data 链接文案标明为“线上”。编辑态整页文件拖拽按落点路由：
    * 段位行写入该段位，其余位置追加谱面条目。notice 走顶栏下方 toast：成功类短时
    * 自动清除（带动作的跳过清除），warn/error 常驻可关；待恢复草稿走 hero 下方
    * 页内横幅，两态都显示，恢复后自动进入编辑态。编辑态条目勾选即暂存，底部居中浮条承载
@@ -1260,6 +1262,50 @@
       class="mx-auto mb-4 flex w-full max-w-[1000px] flex-wrap items-center justify-center gap-2"
     >
       {@render actions()}
+    </div>
+  {/if}
+  {#if !isEdit && model.dirty}
+    <div
+      class="mx-auto mb-4 flex w-full max-w-[1000px] flex-col gap-3 rounded-glass-sm border border-warning/40 bg-warning/10 px-4 py-3 text-[0.9rem] sm:flex-row sm:items-center sm:justify-between"
+      role="status"
+    >
+      <div class="min-w-0">
+        <p class="font-semibold text-warning-light">{m["editor.unsaved_view.title"]()}</p>
+        <p class="mt-1 text-white-70">{m["editor.unsaved_view.desc"]()}</p>
+      </div>
+      <div class="flex shrink-0 flex-wrap items-center gap-2">
+        {#if showPrimary}
+          <button
+            class={btnGhostMd}
+            type="button"
+            disabled={!dataReady}
+            onclick={() => handleDockSetMode("edit")}
+          >
+            <Pencil class="size-4 shrink-0" aria-hidden="true" />
+            {m["editor.dock.continue_edit"]()}
+          </button>
+        {/if}
+        {#if model.canSave}
+          <button
+            class={btnPrimary}
+            type="button"
+            disabled={model.busy || model.saving}
+            onclick={() => void model.save()}
+          >
+            <Save class="size-4 shrink-0" aria-hidden="true" />
+            {model.saveLabel}
+          </button>
+        {/if}
+        <button
+          class={btnGhostMd}
+          type="button"
+          disabled={model.busy || model.saving}
+          onclick={() => void model.discardEdits()}
+        >
+          <RotateCcw class="size-4 shrink-0" aria-hidden="true" />
+          {m["editor.discard.unsaved"]()}
+        </button>
+      </div>
     </div>
   {/if}
   {#if isEdit && sharedMode && !sharedCanWrite}
