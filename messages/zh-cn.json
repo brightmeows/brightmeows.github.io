@@ -296,6 +296,8 @@
   "editor.discard.unsaved": "放弃更改",
   "editor.discard.unsaved_confirm": "放弃未保存的修改并回到线上内容？",
   "editor.dock.collapse": "收起面板",
+  "editor.dock.hint_import": "从“菜单”导入表头 / 数据",
+  "editor.dock.hint_menu": "表操作 · 导入 · 预览在这里",
   "editor.dock.draft_pending": "待恢复草稿",
   "editor.dock.menu": "菜单",
   "editor.dock.notice_error": "错误",

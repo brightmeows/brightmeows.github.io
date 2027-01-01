@@ -296,6 +296,8 @@
   "editor.discard.unsaved": "Discard changes",
   "editor.discard.unsaved_confirm": "Discard unsaved changes and reload the online content?",
   "editor.dock.collapse": "Collapse panel",
+  "editor.dock.hint_import": "Open Menu to import header / data",
+  "editor.dock.hint_menu": "Table actions · Import · Preview here",
   "editor.dock.draft_pending": "Draft pending",
   "editor.dock.menu": "Menu",
   "editor.dock.notice_error": "Error",

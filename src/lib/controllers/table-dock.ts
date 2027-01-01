@@ -2,7 +2,7 @@
  * 难度表页底部操作 dock 的收展状态机（纯决策，无 DOM 依赖）。
  *
  * 收起方向与顶栏滚动显隐共用一套累积语义（utils/ui/scroll-accumulator）：
- * - 初值随模式：编辑态展开、查看态收起；模式切换时整体重置。
+ * - 两态初值恒为收起；模式切换时整体重置，不再自动展开面板。
  * - 展开态下滑累积到阈值收起；中途反向滚动清零累积；停止滚动不改变状态。
  * - 上滑不再展开面板：收起态上滑累积到 DOCK_NUDGE_TRIGGER_PX 时 nudge
  *   计数递增，组件据此让菜单按钮播放一次摇动动画提示存在，面板保持收起；
@@ -39,15 +39,15 @@ export interface DockScrollState {
   nudge: number;
 }
 
-/** 模式对应的初值收展态：编辑态展开、查看态收起。 */
-export function initialDockExpansion(mode: DockMode): DockExpansion {
-  return mode === "edit" ? "expanded" : "collapsed";
+/** 默认初值收展态：编辑态与查看态都收起。 */
+export function initialDockExpansion(): DockExpansion {
+  return "collapsed";
 }
 
-/** 以模式初值创建滚动累积状态；挂载与模式切换重置共用同一入口。 */
-export function createDockScrollState(mode: DockMode): DockScrollState {
+/** 创建默认收起的滚动累积状态；挂载与模式切换重置共用同一入口。 */
+export function createDockScrollState(): DockScrollState {
   return {
-    expansion: initialDockExpansion(mode),
+    expansion: initialDockExpansion(),
     accumulated: 0,
     nudge: 0,
   };
@@ -97,4 +97,54 @@ export function toggleDockExpansion(state: DockScrollState): DockScrollState {
     accumulated: 0,
     nudge: state.nudge,
   };
+}
+
+/** 会话内 dock 引导提示状态：hinted 表示播过完整提示，opened 表示用户打开过菜单。 */
+export interface DockHintState {
+  hinted: boolean;
+  opened: boolean;
+}
+
+/** 进入编辑态时的一次提示档位：full 为完整大范围动画，pulse 为轻量短脉冲。 */
+export type DockHintKind = "full" | "pulse" | "none";
+
+/** 新会话的引导提示初始状态。 */
+export function initialDockHintState(): DockHintState {
+  return { hinted: false, opened: false };
+}
+
+/** 解析 sessionStorage 持久化的提示状态；格式非法回退初始值。 */
+export function parseDockHintState(raw: string | null): DockHintState {
+  if (raw === null) return initialDockHintState();
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (
+      typeof parsed === "object" &&
+      parsed !== null &&
+      "hinted" in parsed &&
+      "opened" in parsed &&
+      typeof parsed.hinted === "boolean" &&
+      typeof parsed.opened === "boolean"
+    ) {
+      return { hinted: parsed.hinted, opened: parsed.opened };
+    }
+  } catch {
+    // 持久化损坏按新会话处理。
+  }
+  return initialDockHintState();
+}
+
+/** 进入编辑态时的提示决策：首次完整提示，之后未开过菜单只播短脉冲，开过菜单不再提示。 */
+export function planDockHintOnEdit(state: DockHintState): {
+  kind: DockHintKind;
+  next: DockHintState;
+} {
+  if (state.opened) return { kind: "none", next: state };
+  if (!state.hinted) return { kind: "full", next: { ...state, hinted: true } };
+  return { kind: "pulse", next: state };
+}
+
+/** 用户打开菜单后标记本会话不再播放引导提示。 */
+export function markDockMenuOpened(state: DockHintState): DockHintState {
+  return { ...state, opened: true };
 }
