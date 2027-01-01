@@ -28,6 +28,7 @@
   import Plus from "@lucide/svelte/icons/plus";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
   import WandSparkles from "@lucide/svelte/icons/wand-sparkles";
+  import X from "@lucide/svelte/icons/x";
   import { onDestroy, onMount, tick, type Component } from "svelte";
 
   import type { AddChartsDrawerProps } from "./AddChartsDrawer.svelte";
@@ -35,12 +36,15 @@
   import BlockRows from "#lib/components/bms/BlockRows.svelte";
   import ChartTableRow from "#lib/components/bms/ChartTableRow.svelte";
   import EntryDetailForm from "#lib/components/bms/EntryDetailForm.svelte";
+  import GlassPanel from "#lib/components/ui/GlassPanel.svelte";
   import JsonPreview from "#lib/components/ui/JsonPreview.svelte";
   import LoadingProgress from "#lib/components/ui/LoadingProgress.svelte";
+  import { popoverLayer } from "#lib/components/ui/popover-layer.js";
   import ToggleJumpChip from "#lib/components/ui/ToggleJumpChip.svelte";
   import {
     btnChipOnWarning,
     btnGhost,
+    btnIcon,
     btnPrimary,
     inputEditorBase,
     inputEditorMono,
@@ -75,6 +79,8 @@
    * 条目表按等级分组、取消分页全量渲染；等级行用 ToggleJumpChip 隐藏/显示组
    * （组件只服务该场景），组头静态；表格无等级列，下载与站点链接合并为链接列，
    * 图标统一并由容器宽度收进“...”菜单。添加谱面抽屉在面板内动态加载。
+   * 窄屏（<800px）点条目编辑打开底部抽屉（含条目名标题、关闭、焦点圈定与 Esc
+   * 关闭，打开期间经回调让页面隐藏底部菜单与暂存浮条）；桌面保持表内行下展开。
    */
   interface Props {
     /** 页面模型窄面（EntriesPanelModel）：条目、暂存篮、加载态与通知出口。 */
@@ -83,6 +89,8 @@
     editing: boolean;
     /** 添加抽屉开合上报：页面据此暂停整页拖拽遮罩。 */
     onAddDrawerOpenChange?: ((open: boolean) => void) | undefined;
+    /** 窄屏条目编辑抽屉开合上报：页面据此隐藏底部菜单与暂存胶囊。 */
+    onEditDrawerOpenChange?: ((open: boolean) => void) | undefined;
     /** 隐藏的等级集合（视图偏好，页面持有）。 */
     hiddenLevels?: Set<string>;
     /** 是否隐藏未指派等级（视图偏好，页面持有）。 */
@@ -93,6 +101,7 @@
     model,
     editing,
     onAddDrawerOpenChange = undefined,
+    onEditDrawerOpenChange = undefined,
     hiddenLevels = $bindable(new Set()),
     hideUnassigned = $bindable(false),
   }: Props = $props();
@@ -128,8 +137,15 @@
   let editingIndex = $state<number | null>(null);
   let editKey = $state(0);
   let innerWidth = $state(0);
-  /** 窄屏（表格容器横向滚动）下编辑表单脱离表格，在表格下方全宽渲染。 */
+  /** 窄屏（<800px）下条目编辑改底部抽屉，保留行上下文且不落回表末尾。 */
   let narrowEditor = $derived(innerWidth < 800);
+  const drawerOpen = $derived(editing && narrowEditor && editingIndex !== null);
+  const editingEntry = $derived(editingIndex === null ? null : (entries[editingIndex] ?? null));
+  const editingLabel = $derived.by(() => {
+    if (editingEntry === null) return "";
+    return entryLabel(editingEntry) || m["editor.entry.unnamed"]();
+  });
+  let drawerEl = $state<HTMLElement | undefined>(undefined);
 
   // 模型侧 undo/redo 与草稿恢复会整体替换 entries：按上一轮数组取出对象身份
   // 重定位编辑中行；暂存篮的迁移在模型子域维护（见 createStagedState），面板
@@ -599,6 +615,23 @@
     if (addOpen) closeAddDrawer();
   });
 
+  // 抽屉打开期间让页面隐藏底部菜单与暂存胶囊；关闭或组件卸载时恢复。
+  $effect(() => {
+    if (!drawerOpen) return;
+    onEditDrawerOpenChange?.(true);
+    return () => onEditDrawerOpenChange?.(false);
+  });
+
+  // 打开时把焦点移入抽屉，关闭时归还到打开前的元素（若仍在文档中）。
+  $effect(() => {
+    if (!drawerOpen) return;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    drawerEl?.focus();
+    return () => {
+      if (previous?.isConnected) previous.focus();
+    };
+  });
+
   $effect(() => {
     if (!urlInitialized || hashApplied || !largeTable || browseRows === undefined) return;
     const id = readHashId(location.hash);
@@ -620,11 +653,39 @@
   function startEdit(index: number): void {
     editingIndex = index;
     editKey += 1;
-    if (narrowEditor) {
-      void tick().then(() => {
-        document.getElementById("entry-edit-panel")?.focus();
-        document.getElementById("entry-edit-panel")?.scrollIntoView({ block: "center" });
-      });
+  }
+
+  const DRAWER_FOCUSABLE =
+    'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+  function handleDrawerKeydown(event: KeyboardEvent): void {
+    if (!drawerOpen) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      cancelDetail();
+      return;
+    }
+    if (event.key !== "Tab" || drawerEl === undefined) return;
+    const nodes = [...drawerEl.querySelectorAll<HTMLElement>(DRAWER_FOCUSABLE)].filter(
+      (node) => node.offsetParent !== null || node === document.activeElement
+    );
+    if (nodes.length === 0) {
+      event.preventDefault();
+      drawerEl.focus();
+      return;
+    }
+    const first = nodes[0];
+    const last = nodes[nodes.length - 1];
+    if (first === undefined || last === undefined) return;
+    const active = document.activeElement;
+    if (event.shiftKey) {
+      if (active === first || active === drawerEl || !drawerEl.contains(active)) {
+        event.preventDefault();
+        last.focus();
+      }
+    } else if (active === last || !drawerEl.contains(active)) {
+      event.preventDefault();
+      first.focus();
     }
   }
 
@@ -820,7 +881,7 @@
   }
 </style>
 
-<svelte:window bind:innerWidth />
+<svelte:window bind:innerWidth onkeydown={handleDrawerKeydown} />
 
 <div class="flex flex-col gap-3">
   {#if loadState === "idle" || loadState === "loading"}
@@ -1167,25 +1228,61 @@
     </div>
     {#if editing && narrowEditor && editingIndex !== null}
       <div
-        id="entry-edit-panel"
-        class="mt-3 rounded-glass-md border border-white-15 bg-glass p-3 outline-none"
-        tabindex="-1"
-        aria-label={m["editor.entry.edit_panel_aria"]()}
+        class="fixed inset-0 z-[1000] flex items-end justify-center"
+        style="position: fixed; inset: 0; width: 100vw; height: 100dvh; margin: 0; padding: 0; border: none; background-color: var(--color-black-30);"
+        role="presentation"
+        {@attach popoverLayer()}
+        onclick={(event) => {
+          if (event.target === event.currentTarget) cancelDetail();
+        }}
       >
-        {#key editKey}
-          <EntryDetailForm
-            entry={entries[editingIndex] ?? null}
-            {levels}
-            {disabled}
-            oncommit={commitDetail}
-            oncancel={cancelDetail}
-            ondelete={deleteEditing}
-            onmoveup={() => moveEditing(-1)}
-            onmovedown={() => moveEditing(1)}
-            canmoveup={editingMove?.canUp ?? false}
-            canmovedown={editingMove?.canDown ?? false}
-          />
-        {/key}
+        <GlassPanel
+          class="max-h-[88dvh] w-full max-w-2xl overflow-y-auto max-sm:rounded-b-none"
+          padding="md"
+          rounded="lg"
+          overflow={false}
+        >
+          <div
+            id="entry-edit-panel"
+            bind:this={drawerEl}
+            class="outline-none"
+            role="dialog"
+            aria-modal="true"
+            aria-label={m["editor.entry.edit_panel_aria"]()}
+            tabindex="-1"
+          >
+            <div class="mb-3 flex items-start justify-between gap-3 border-b border-white-15 pb-3">
+              <div class="min-w-0">
+                <h2 class="m-0 truncate text-[1.1rem] font-semibold text-white">
+                  {editingLabel}
+                </h2>
+              </div>
+              <button
+                class={btnIcon}
+                type="button"
+                aria-label={m["common.close"]()}
+                title={m["common.close"]()}
+                onclick={cancelDetail}
+              >
+                <X class="size-4" aria-hidden="true" />
+              </button>
+            </div>
+            {#key editKey}
+              <EntryDetailForm
+                entry={editingEntry}
+                {levels}
+                {disabled}
+                oncommit={commitDetail}
+                oncancel={cancelDetail}
+                ondelete={deleteEditing}
+                onmoveup={() => moveEditing(-1)}
+                onmovedown={() => moveEditing(1)}
+                canmoveup={editingMove?.canUp ?? false}
+                canmovedown={editingMove?.canDown ?? false}
+              />
+            {/key}
+          </div>
+        </GlassPanel>
       </div>
     {/if}
     <JsonPreview bind:this={chartPreview} />

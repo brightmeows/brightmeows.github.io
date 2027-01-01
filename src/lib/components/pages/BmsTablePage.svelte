@@ -39,8 +39,9 @@
    * 自动清除（带动作的跳过清除），warn/error 常驻可关；待恢复草稿走 hero 下方
    * 页内横幅，两态都显示，恢复后自动进入编辑态。编辑态条目勾选即暂存，底部居中单行胶囊
    * 点开后弹出分组动作面板承载落位动作（指派等级、加入段位、删除、清空；见暂存胶囊段），
-   * 胶囊与面板渲染在玻璃卡外：
-   * 卡片的 backdrop-filter 会劫持 fixed 后代的包含块。保存闸门：save/
+   * 胶囊与面板渲染在玻璃卡外。卡片的 backdrop-filter 会劫持 fixed 后代的包含块。
+   * 窄屏（<800px）点条目编辑打开底部抽屉，抽屉打开时隐藏 bottom dock 与暂存胶囊。
+   * 保存闸门：save/
    * saveAsSharedNow/Ctrl+S 都以 data 就绪为前置（加载中 entries 为空，误保存会
    * 清空共享表）。shared 模式接入整包保存（发布前必须全部指派，保存前比对线上
    * updated_at 并发提示）与同源草稿认领另存；放弃未保存修改在两态都可用。
@@ -629,6 +630,7 @@
 
   let cards = $state<TableCardId[]>([]);
   let addDrawerOpen = $state(false);
+  let editDrawerOpen = $state(false);
   let dropTargetKey = $state<string | null>(null);
   let hiddenLevels = $state<Set<string>>(new Set());
   let hideUnassigned = $state(false);
@@ -869,21 +871,23 @@
 
 <!-- 底部操作 dock：header 就绪即可打开；data 未就绪时编辑与保存禁用 -->
 {#if model.headerReady}
-  <TableDock
-    {model}
-    mode={isEdit ? "edit" : "view"}
-    {createMode}
-    {editHint}
-    {tableActions}
-    {adminActions}
-    importSection={isEdit ? importSection : undefined}
-    onSetMode={handleDockSetMode}
-    {primaryLabel}
-    {showPrimary}
-    primaryDisabled={!dataReady}
-    primaryTitle={!dataReady ? m["editor.partial.edit_disabled"]() : undefined}
-    onPrimary={handlePrimary}
-  />
+  <div class={editDrawerOpen ? "hidden" : ""}>
+    <TableDock
+      {model}
+      mode={isEdit ? "edit" : "view"}
+      {createMode}
+      {editHint}
+      {tableActions}
+      {adminActions}
+      importSection={isEdit ? importSection : undefined}
+      onSetMode={handleDockSetMode}
+      {primaryLabel}
+      {showPrimary}
+      primaryDisabled={!dataReady}
+      primaryTitle={!dataReady ? m["editor.partial.edit_disabled"]() : undefined}
+      onPrimary={handlePrimary}
+    />
+  </div>
 {/if}
 
 <ConfirmDialog dialog={confirmDialog} />
@@ -956,7 +960,7 @@
 {/if}
 
 <!-- 暂存胶囊：形态与玻璃卡外渲染的动机见 StagedActionsBar 头注；底部居中、篮空隐藏 -->
-{#if isEdit && model.dataReady && barStagedCount > 0}
+{#if isEdit && model.dataReady && barStagedCount > 0 && !editDrawerOpen}
   <StagedActionsBar
     count={barStagedCount}
     levels={model.levels}
@@ -1342,6 +1346,7 @@
     editing={isEdit}
     {model}
     onAddDrawerOpenChange={(o) => (addDrawerOpen = o)}
+    onEditDrawerOpenChange={(o) => (editDrawerOpen = o)}
     bind:hiddenLevels
     bind:hideUnassigned
   />

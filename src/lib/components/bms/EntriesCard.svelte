@@ -13,6 +13,7 @@
     editing: boolean;
     model: EntriesPanelModel;
     onAddDrawerOpenChange: (open: boolean) => void;
+    onEditDrawerOpenChange?: ((open: boolean) => void) | undefined;
     hiddenLevels?: Set<string>;
     hideUnassigned?: boolean;
   }
@@ -21,13 +22,21 @@
     editing,
     model,
     onAddDrawerOpenChange,
+    onEditDrawerOpenChange = undefined,
     hiddenLevels = $bindable(new Set<string>()),
     hideUnassigned = $bindable(false),
   }: Props = $props();
 </script>
 
 {#snippet content()}
-  <EntriesPanel {editing} {model} {onAddDrawerOpenChange} bind:hiddenLevels bind:hideUnassigned />
+  <EntriesPanel
+    {editing}
+    {model}
+    {onAddDrawerOpenChange}
+    {onEditDrawerOpenChange}
+    bind:hiddenLevels
+    bind:hideUnassigned
+  />
 {/snippet}
 
 <div id="charts-list" class="scroll-mt-20">
