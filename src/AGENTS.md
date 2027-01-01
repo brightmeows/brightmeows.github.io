@@ -193,10 +193,11 @@ R2 地址单一来源与镜像、共享两对 URL 构造函数都在 `src/lib/co
   镜像单表页 hero 动作行另有“回到镜像列表”与“原链接”入口（原链接来自 Worker 注入的 `mirror-table-meta`，站内导航回退拉清单）。
   创建副本只对有编辑权限的表显示，入口收在 dock 表操作段末尾（共享表作者“创建此表的副本”，自托管表 admin“另存为我的共享表”），不进 hero。
 - 页面协议（两段式加载、三卡分区、hero 动作契约、notice、保存闸门、shared 整包保存与草稿认领另存、放弃修改）见 `src/lib/components/pages/BmsTablePage.svelte` 头注；
-  dock 收展与面板段见 `src/lib/components/bms/TableDock.svelte` 头注；条目表、等级分组与编辑态暂存浮条见 `EntriesPanel` 头注；
+  dock 收展与面板段见 `src/lib/components/bms/TableDock.svelte` 头注；条目表与等级分组见 `EntriesPanel` 头注；
+  编辑态暂存胶囊与分组动作面板见 `src/lib/components/bms/StagedActionsBar.svelte` 头注（单行胶囊点开后在胶囊上方弹出：等级点选即改、段位点选即加、删除、清空；窄屏与右下菜单重叠时胶囊上移一档）；
   三张分区卡（HeaderCard/EntriesCard/CourseCard）承载锚点包装加面板接线，查看态与编辑态共用 `TableCardBar` 显隐条（按可见集合挂载，顺序固定为头部、谱面、段位；查看态默认只显示谱面且切换不持久化，编辑态用 `?show=` 与 sessionStorage 记住组合，两态至少保留一张）；
   页面经 `PageShell` 的 `paneKeys` 按卡 id 键控，增删分区不按索引重挂载其余大面板；等级参考状态、
-  `?show=` 组合、拖拽路由与暂存浮条仍属页面（跨卡消费或 DOM 层叠冻结），经 bind 与 prop 下行；
+  `?show=` 组合、拖拽路由与暂存胶囊仍属页面（跨卡消费或 DOM 层叠冻结），经 bind 与 prop 下行；
   草稿闭环见 `src/lib/data/api/table-drafts.ts` 头注；拖拽管线见 `src/lib/utils/infra/bms-drop.ts` 头注；
   编辑态整页文件拖拽按落点路由，段位行写入该段位，其余位置追加谱面条目。
 - **编辑会话更改记录**：撤销/重做快照栈同时是更改记录列表的数据源；每次用户动作一条记录与一个撤销步（动作级捕获事务合并整包导入等复合写入），

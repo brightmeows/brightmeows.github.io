@@ -37,8 +37,9 @@
    * header/data 链接文案标明为“线上”。编辑态整页文件拖拽按落点路由：
    * 段位行写入该段位，其余位置追加谱面条目。notice 走顶栏下方 toast：成功类短时
    * 自动清除（带动作的跳过清除），warn/error 常驻可关；待恢复草稿走 hero 下方
-   * 页内横幅，两态都显示，恢复后自动进入编辑态。编辑态条目勾选即暂存，底部居中浮条承载
-   * 落位动作（指派等级、加入段位、删除；见暂存浮条段），浮条渲染在玻璃卡外：
+   * 页内横幅，两态都显示，恢复后自动进入编辑态。编辑态条目勾选即暂存，底部居中单行胶囊
+   * 点开后弹出分组动作面板承载落位动作（指派等级、加入段位、删除、清空；见暂存胶囊段），
+   * 胶囊与面板渲染在玻璃卡外：
    * 卡片的 backdrop-filter 会劫持 fixed 后代的包含块。保存闸门：save/
    * saveAsSharedNow/Ctrl+S 都以 data 就绪为前置（加载中 entries 为空，误保存会
    * 清空共享表）。shared 模式接入整包保存（发布前必须全部指派，保存前比对线上
@@ -62,8 +63,6 @@
   } from "@brightmeows/bms/course";
   import {
     assignLevel,
-    encodeLevelFilterOption,
-    parseLevelFilterOption,
     removeIndices,
     splitNewEntries,
     type BmsDropResult,
@@ -75,9 +74,7 @@
   import Download from "@lucide/svelte/icons/download";
   import ExternalLink from "@lucide/svelte/icons/external-link";
   import History from "@lucide/svelte/icons/history";
-  import ListChecks from "@lucide/svelte/icons/list-checks";
   import Pencil from "@lucide/svelte/icons/pencil";
-  import Plus from "@lucide/svelte/icons/plus";
   import Redo2 from "@lucide/svelte/icons/redo-2";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
   import Save from "@lucide/svelte/icons/save";
@@ -87,13 +84,13 @@
   import X from "@lucide/svelte/icons/x";
   import type { Component, Snippet } from "svelte";
   import { onMount, tick } from "svelte";
-  import { fly } from "svelte/transition";
 
   import BmsDropOverlay, { type BmsDropTarget } from "#lib/components/bms/BmsDropOverlay.svelte";
   import CourseCard from "#lib/components/bms/CourseCard.svelte";
   import EditorHistoryDialog from "#lib/components/bms/EditorHistoryDialog.svelte";
   import EntriesCard from "#lib/components/bms/EntriesCard.svelte";
   import HeaderCard from "#lib/components/bms/HeaderCard.svelte";
+  import StagedActionsBar from "#lib/components/bms/StagedActionsBar.svelte";
   import TableCardBar, { type TableCardBarItem } from "#lib/components/bms/TableCardBar.svelte";
   import TableDock from "#lib/components/bms/TableDock.svelte";
   import type { TableImportSectionProps } from "#lib/components/bms/TableImportSection.svelte";
@@ -105,7 +102,6 @@
   import IconButton from "#lib/components/ui/IconButton.svelte";
   import LoadingProgress from "#lib/components/ui/LoadingProgress.svelte";
   import {
-    btnDanger,
     btnGhost,
     btnGhostMd,
     btnGhostSm,
@@ -138,7 +134,6 @@
   import type { TocItem } from "#lib/types/ui.js";
   import { formatTitle } from "#lib/utils/title.js";
   import { clipboardFeedback } from "#lib/utils/ui/clipboard.svelte.js";
-  import { panelFly } from "#lib/utils/ui/transitions.js";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
 
@@ -490,11 +485,8 @@
     model.notice = notice;
   }
 
-  // ---- 暂存浮条（勾选即暂存）：渲染在本组件（玻璃卡外，backdrop-filter 会劫持
-  // fixed 后代的包含块）；动作经模型门面执行，bind 回写触发撤销快照。 ----
-  const BAR_LEVEL_NONE = "__none__";
-  let barLevelChoice = $state(BAR_LEVEL_NONE);
-  let barCourseChoice = $state("");
+  // ---- 暂存胶囊（勾选即暂存）：渲染在玻璃卡外（backdrop-filter 会劫持 fixed 后代）；
+  // 动作经模型门面执行，bind 回写触发撤销快照。 ----
   const barStagedCount = $derived(model.staging.staged.size);
   const barCourseTargets = $derived(
     courseTargetOptions(model.courseModel).map((option) => {
@@ -507,20 +499,12 @@
       };
     })
   );
-  $effect(() => {
-    if (!barCourseTargets.some((item) => item.key === barCourseChoice)) {
-      barCourseChoice = barCourseTargets[0]?.key ?? "";
-    }
-  });
 
-  function barAssign(): void {
-    if (barLevelChoice === BAR_LEVEL_NONE || barStagedCount === 0) return;
-    const parsed = parseLevelFilterOption(barLevelChoice);
-    const level = parsed.kind === "level" ? parsed.level : "";
+  function barAssignLevel(level: string): void {
+    if (barStagedCount === 0) return;
     model.action(m["editor.action.entries_assign"](), () => {
       model.entries = assignLevel(model.entries, [...model.staging.staged], level);
     });
-    barLevelChoice = BAR_LEVEL_NONE;
     model.markDirty();
     model.notice = null;
   }
@@ -539,9 +523,9 @@
     model.staging.staged = new Set();
   }
 
-  function barAddToCourse(): void {
+  function barAddToCourse(targetKey: string): void {
     if (model.courseModel === undefined || barStagedCount === 0) return;
-    const target = barCourseTargets.find((item) => item.key === barCourseChoice);
+    const target = barCourseTargets.find((item) => item.key === targetKey);
     if (target === undefined) return;
     const refs: CourseChartRef[] = [...model.staging.staged].map((index) => {
       const entry = model.entries[index] ?? {};
@@ -971,67 +955,18 @@
   />
 {/if}
 
-<!-- 暂存浮条：形态与玻璃卡外渲染的动机见组件头注；底部居中、篮空隐藏 -->
+<!-- 暂存胶囊：形态与玻璃卡外渲染的动机见 StagedActionsBar 头注；底部居中、篮空隐藏 -->
 {#if isEdit && model.dataReady && barStagedCount > 0}
-  <div
-    class="fixed bottom-4 left-1/2 z-999 max-w-[calc(100vw-2rem)] translate-x-[-50%] max-sm:bottom-24"
-    in:fly={panelFly().in}
-    out:fly={panelFly().out}
-  >
-    <div
-      class="glass-shadow-float flex max-w-full flex-wrap items-center gap-2 rounded-glass-md bg-glass p-3 px-4 backdrop-blur"
-    >
-      <span class="font-semibold whitespace-nowrap text-white">
-        {m["editor.entries.selected"]({ count: barStagedCount })}
-      </span>
-      <select
-        class="rounded-glass-sm border border-white-20 bg-black-30 px-2 py-1 text-[0.85rem] text-white outline-none"
-        bind:value={barLevelChoice}
-        disabled={model.busy}
-        aria-label={m["editor.entries.batch_choose"]()}
-      >
-        <option value={BAR_LEVEL_NONE} disabled>{m["editor.entries.batch_choose"]()}</option>
-        {#each model.levels as level (level)}
-          <option value={encodeLevelFilterOption(level)}>{level}</option>
-        {/each}
-        <option value="">{m["editor.entries.batch_clear"]()}</option>
-      </select>
-      <button
-        class={btnGhost}
-        type="button"
-        disabled={model.busy || barLevelChoice === BAR_LEVEL_NONE}
-        onclick={barAssign}
-      >
-        <ListChecks class="size-4 shrink-0" aria-hidden="true" />
-        {m["editor.entries.batch_apply"]()}
-      </button>
-      {#if barCourseTargets.length > 0}
-        <select
-          class="rounded-glass-sm border border-white-20 bg-black-30 px-2 py-1 text-[0.85rem] text-white outline-none"
-          bind:value={barCourseChoice}
-          disabled={model.busy}
-          aria-label={m["editor.entry.course_add_title"]()}
-        >
-          <option value="" disabled>{m["editor.entry.course_add_title"]()}</option>
-          {#each barCourseTargets as target (target.key)}
-            <option value={target.key}>{target.label}</option>
-          {/each}
-        </select>
-        <button class={btnGhost} type="button" disabled={model.busy} onclick={barAddToCourse}>
-          <Plus class="size-4 shrink-0" aria-hidden="true" />
-          {m["editor.entry.course_add"]()}
-        </button>
-      {/if}
-      <button class={btnDanger} type="button" disabled={model.busy} onclick={barDelete}>
-        <Trash2 class="size-4 shrink-0" aria-hidden="true" />
-        {m["editor.entries.batch_delete"]()}
-      </button>
-      <button class={btnGhost} type="button" disabled={model.busy} onclick={barClear}>
-        <X class="size-4 shrink-0" aria-hidden="true" />
-        {m["editor.entries.clear_selection"]()}
-      </button>
-    </div>
-  </div>
+  <StagedActionsBar
+    count={barStagedCount}
+    levels={model.levels}
+    courseTargets={barCourseTargets}
+    disabled={model.busy}
+    onAssignLevel={barAssignLevel}
+    onAddToCourse={barAddToCourse}
+    onDelete={barDelete}
+    onClear={barClear}
+  />
 {/if}
 
 <!-- 表操作段：导出、格式参考与副本/另存入口（仅可编辑表，排末尾） -->
